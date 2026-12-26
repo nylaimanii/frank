@@ -42,3 +42,16 @@ Same angle, same spot, tries 1, 10, 100, 1,000 and up. Matching the framing is w
 
 ## never
 Fake camera shake, zoom on every beat, meme sounds or pictures, any words at all, emoji, spinning transitions, cutting away before the reaction. If it feels like it's begging for a laugh, cut it.
+
+## what the footage taught us
+From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
+- **Best so far: try 50,604.** He gets to the target, smiles, and backs off the front of the kitchen 0.7 s later. The empty kitchen afterwards is the joke. Hold on it.
+- **Edge falls want `follow`, low and close.** The edge sits across the bottom of the picture, so you see it before he does. A locked camera has to be too wide and he ends up tiny. Works even better tall, for Shorts.
+- **Never `whip` or `crash` on an edge fall.** By the time the camera gets there he's gone.
+- **`push` is best when he tips over early.** It starts wide with the target in frame and lands on his upside down face.
+- **`crash` works on a flip he doesn't get up from.** Wait 0.7 s after the fall, then zoom. Any sooner and you miss the landing.
+- **`lock` is best for try 1.** He walks away from the target, and that only reads if the camera and target both stay still.
+- **Target in the first frame.** The old follow shot cut it in half. Follow now leans toward it and backs up when it's far.
+- **`counter` and `shoulder` are for hands and food.** For walking they just show his back.
+- **`fridge` only works while he's right in front of it.** One or two seconds.
+- `python fails.py` ranks every fail. Trust it for finding them, then look at the frames before calling one great.

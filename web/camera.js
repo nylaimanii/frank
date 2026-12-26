@@ -1,0 +1,117 @@
+// Every camera move. Plain math, no three.js, so `node film.mjs --check` can test all of it without a browser.
+// Sim axes: x along the counter, y toward the back, z up. Front of the kitchen is -y, and we always shoot from there,
+// so left stays left. A "cut" is {from, to, at}: the piece being filmed, and the moment it goes wrong.
+export const SHOTS = ['follow', 'wide', 'face', 'low', 'top', 'orbit', 'pov'];                                  // buttons on the page
+export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'counter', 'plate', 'fridge'];      // the camera crew's own
+
+export const COUNTER = { x: [-1.75, 2.75], y: [.62, 1.35], z: [0, .37] }, FRIDGE = { x: [-2.52, -1.84], y: [.62, 1.32], z: [0, 1.1] };
+const PLATE = [2.1, .92, .38], FACE_Z = .09, D = Math.PI / 180;
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => a.map(v => v * k);
+const len = a => Math.hypot(...a), norm = a => mul(a, 1 / (len(a) || 1)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mix = (a, b, k) => Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * k) : a + (b - a) * k;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => { k = clamp(k, 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
+
+// smooth forwards then backwards, so the camera never lags behind him
+function smooth(a, k) {
+  const o = a.map(v => v.slice()), n = o.length, m = o[0].length;
+  for (let p = 0; p < 2; p++) { for (let i = 1; i < n; i++) for (let j = 0; j < m; j++) o[i][j] = mix(o[i - 1][j], o[i][j], k); for (let i = n - 2; i >= 0; i--) for (let j = 0; j < m; j++) o[i][j] = mix(o[i + 1][j], o[i][j], k); }
+  return o;
+}
+const basis = (pos, at) => { const f = norm(sub(at, pos)), r = norm(cross(f, [0, 0, 1])); return { f, r, u: cross(r, f) }; };
+// where a point lands on screen. -1..1 is inside the frame.
+export function project(c, p, aspect) { const { f, r, u } = basis(c.pos, c.at), d = sub(p, c.pos), z = dot(d, f), h = Math.tan(c.fov * D / 2); return z < .02 ? [9, 9, z] : [dot(d, r) / z / h / aspect, dot(d, u) / z / h, z]; }
+
+export class Cameras {
+  constructor(run, { cut, aspect = 16 / 9 } = {}) {
+    const n = run.pos.length; this.run = run; this.n = n; this.fps = run.fps; this.dur = (n - 1) / run.fps; this.aspect = aspect; this.tracks = {};
+    const fall = run.pos.findIndex(p => p[0][2] < -.1); this.fall = fall < 0 ? n : fall;
+    const ev = (run.meta?.events ?? []).find(e => ['flipped', 'out', 'stuck'].includes(e.type));
+    const at = cut?.at ?? ev?.t; this.at = at ?? this.dur * .5;
+    this.cut = { from: cut?.from ?? (at == null ? 0 : Math.max(0, at - 2.5)), to: cut?.to ?? (at == null ? this.dur : Math.min(this.dur, at + 2)) };
+    // once he drops off the edge the camera stays put and lets him go
+    const spot = run.pos.map((p, i) => { const q = run.pos[Math.min(i, this.fall)][0]; return [q[0], q[1], Math.max(.1, q[2])]; });
+    this.path = smooth(spot, .07); this.near = smooth(spot, .2);
+    this.goal = smooth(run.target.map(t => [t[0], t[1], 0]), .05);
+    // which way he faces, as an angle away from "facing the front". held within 85 degrees so we never end up in the counter
+    const facing = (off) => { let side = 0; return run.quat.map((_, i) => {
+      const [w, x, y, z] = run.quat[Math.min(i, this.fall)][0], a = Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z));
+      let b = a / D + 90 + off; b = ((b + 180) % 360 + 360) % 360 - 180;
+      if (Math.abs(b) <= 85) side = Math.sign(b) || 1; else { if (!side) side = Math.sign(b); if (Math.sign(b) !== side && Math.abs(b) < 140) side = Math.sign(b); b = 85 * side; }
+      return [b];
+    }); };
+    this.back = smooth(facing(180), .05);
+    const ang = facing(0);
+    this.ang = smooth(ang, .05);
+    this.head = smooth(run.quat.map((_, i) => { const [w, x, y, z] = run.quat[Math.min(i, this.fall)][0]; return [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 0]; }), .06);
+  }
+  front(b, r, z) { const a = (b - 90) * D; return [r * Math.cos(a), r * Math.sin(a), z]; }
+  // one camera that never moves and still sees the whole thing: the target, the mistake and where he ends up
+  lock() {
+    if (this.fit) return this.fit;
+    const { to } = this.cut, F = this.fps, gone = this.fall / F < to, from = gone ? Math.max(this.cut.from, this.fall / F - 1.7) : this.cut.from, pts = [], R = this.run, box = (p, r) => { for (const x of [-r, r]) for (const y of [-r, r]) for (const z of [-r * .6, r]) pts.push([p[0] + x, p[1] + y, Math.max(p[2] + z, p[2] < 0 ? -.3 : 0)]); };
+    const a = Math.floor(from * F), b = Math.min(this.n - 1, Math.ceil(to * F));
+    for (let i = a; i <= b; i += 3) { if (i <= this.fall + 6) box(R.pos[i][0], .2); if (i / F <= this.at && !gone) { const p = R.pos[i][0], t = R.target[i], d = Math.hypot(t[0] - p[0], t[1] - p[1]), k = Math.min(1, 1.3 / (d || 1)); pts.push([mix(p[0], t[0], k), mix(p[1], t[1], k), 0]); } }
+    const lo = [0, 1, 2].map(j => Math.min(...pts.map(p => p[j]))), hi = [0, 1, 2].map(j => Math.max(...pts.map(p => p[j]))), c = mix(lo, hi, .5), dir = norm([-.18, -1, .24]), fov = 30;
+    let d = 1.3; for (; d < 7; d += .05) { const cam = { pos: add(c, mul(dir, d)), at: c, fov }; if (pts.every(p => { const [x, y] = project(cam, p, this.aspect); return Math.abs(x) < .88 && Math.abs(y) < .84; })) break; }
+    const pos = add(c, mul(dir, d)); pos[2] = Math.max(.12, pos[2]); return this.fit = { pos, at: c, fov };
+  }
+  // fov that makes something `size` tall fill `part` of the picture from here
+  tight(pos, at, size, part) { return clamp(2 * Math.atan(size / part / 2 / len(sub(at, pos))) / D, 5, 40); }
+
+  raw(shot, i) {
+    const p = this.path[i], q = this.near[i], g = this.goal[i], b = this.ang[i][0], t = i / this.fps, { from, to } = this.cut, L = () => this.lock();
+    switch (shot) {
+      case 'wide': { const w = this.aspect < 1 ? .9 : .25; return { pos: [p[0] * w, -4.5, 1.75], at: [p[0] * (w + .05), .25, .3], fov: 35 }; }
+      case 'face': return { pos: add(q, this.front(b, 1.2, .16)), at: add(q, [0, 0, FACE_Z - .03]), fov: 28 };
+      case 'low': return { pos: [p[0] - .55, p[1] - 1.2, .07], at: add(q, [0, 0, .08]), fov: 34 };
+      case 'top': return { pos: [p[0], p[1] - .5, 2.4], at: p, fov: 34 };
+      case 'orbit': return { pos: add(q, this.front(65 * Math.sin(t * .28 - .9), 1.35, .32)), at: add(q, [0, 0, .06]), fov: 32 };
+      case 'pov': { const h = norm(this.head[i]), e = add(q, [h[0] * .26, h[1] * .26, .16]); e[1] = Math.min(e[1], .54); return { pos: e, at: add(e, [h[0], h[1], -.12]), fov: 75, hide: true }; }
+      case 'lock': return L();                                                                     // dead still. the default for a fail
+      case 'spot': return { pos: [.3, -2.7, .55], at: [.3, -.1, .19], fov: 30 };                     // same frame for every try, for the time lapse
+      case 'push': { const k = ease((t - from) / Math.max(1, to - from)), m = this.ang[clamp(Math.round((from + to) / 2 * this.fps), 0, this.n - 1)][0] * .7; return { pos: add(p, this.front(m, mix(2.3, 1.15, k), mix(.3, .13, k))), at: add(q, [0, 0, .06]), fov: 30 }; }
+      case 'whip': {                                                                               // looks at where he should have gone, then snaps to where he went
+        const l = L(), k = ease((t - this.at) / .3), j = clamp(Math.round(this.at * this.fps), 0, this.n - 1), h = mix(this.path[j], this.goal[j], .5);
+        const a = [mix(l.at[0], h[0], .5), mix(l.at[1], h[1], .5), l.at[2]], z = add(q, [0, 0, .04]); return { pos: l.pos, at: mix(a, z, k), fov: mix(l.fov, this.tight(l.pos, z, .4, .55), k) };
+      }
+      case 'crash': { const l = L(), k = ease((t - this.at - .7) / .35), z = add(q, [0, 0, .03]); return { pos: l.pos, at: mix(l.at, z, k), fov: mix(l.fov, this.tight(l.pos, z, .34, .85), k) }; }
+      case 'shoulder': { const o = this.front(this.back[i][0] + 14, .85, .42), f = norm([-o[0], -o[1], 0]); return { pos: add(p, o), at: add(p, [f[0] * .22, f[1] * .22, .1]), fov: 40 }; }   // from behind him, onto whatever he's working on
+      case 'counter': return { pos: [clamp(p[0] + .35, -1.6, 2.6), .67, .62], at: add(p, [0, 0, .02]), fov: 44 };   // from the worktop, down at him
+      case 'plate': { const d = norm([PLATE[0] - p[0], Math.max(.25, PLATE[1] - p[1]), 0]), e = [PLATE[0] + d[0] * .52, Math.min(1.6, PLATE[1] + d[1] * .52), .66], a = add(p, [0, 0, .05]); return { pos: e, at: a, fov: clamp(this.tight(e, a, .9, 1), 14, 44) }; }
+      case 'fridge': return { pos: [-2.18, 1.12, .36], at: [clamp(p[0], -2.3, -2.05), .2, .17], fov: 58, set: 'fridge' };   // only works while he's right in front of it
+      default: {                                                                                   // follow: keeps the target in the picture too
+        const d = sub(g, p), r = Math.min(1, Math.hypot(d[0], d[1])); return { pos: [p[0] * .95 + .1 + d[0] * .12, p[1] - 1.75 - .45 * r, .56], at: [p[0] + clamp(d[0] * .3, -.45, .45) * (this.aspect < 1 ? .3 : 1), p[1] + .1 + clamp(d[1] * .15, -.2, .2), .14], fov: 34 };
+      }
+    }
+  }
+  // nudge a camera out of anything solid, the shortest way that doesn't go through the floor
+  clear(e, set) {
+    e = e.slice(); if (!set) for (const S of [COUNTER, FRIDGE]) { const m = .06, i = e[0] > S.x[0] - m && e[0] < S.x[1] + m && e[1] > S.y[0] - m && e[1] < S.y[1] + m && e[2] < S.z[1] + m; if (!i) continue; if (S.z[1] + m - e[2] < e[1] - S.y[0] + m) e[2] = S.z[1] + m; else e[1] = S.y[0] - m; }
+    e[2] = Math.max(.05, e[2]); return e;
+  }
+  track(shot) {
+    if (this.tracks[shot]) return this.tracks[shot];
+    let a = Array.from({ length: this.n }, (_, i) => { const c = this.raw(shot, i); return { ...c, pos: this.clear(c.pos, c.set) }; });
+    const fixed = ['lock', 'spot', 'whip', 'crash', 'push'].includes(shot);
+    if (!fixed) { const s = smooth(a.map(c => c.pos), .15); a = a.map((c, i) => ({ ...c, pos: this.clear(s[i], c.set) })); }
+    return this.tracks[shot] = a;
+  }
+  // tall videos see less left and right, so open up the lens
+  lens(fov, shot) { return this.aspect >= 1 || ['lock', 'whip', 'crash'].includes(shot) ? fov : 2 * Math.atan(Math.tan(fov * D / 2) * Math.max(1, .85 / this.aspect)) / D; }
+  at_(shot, i, k) { const T = this.track(shot), a = T[i], b = T[Math.min(this.n - 1, i + 1)]; return { ...a, pos: mix(a.pos, b.pos, k), at: mix(a.at, b.at, k), fov: this.lens(mix(a.fov, b.fov, k), shot) }; }
+
+  // honest report on a shot: does it ever lose him, go through something, or jerk?
+  check(shot) {
+    const inside = (e, S) => ['x', 'y', 'z'].every((k, j) => e[j] > S[k][0] && e[j] < S[k][1]), F = this.fps, a = Math.round(this.cut.from * F), b = Math.min(this.fall, Math.round(this.cut.to * F));
+    let lost = 0, edge = 0, solid = 0, hid = 0, jerk = 0, n = 0, small = 9;
+    for (let i = a; i < b; i++) {
+      const c = this.at_(shot, i, 0), p = this.run.pos[i][0], [x, y, z] = project(c, p, this.aspect), r = .16 / z / Math.tan(c.fov * D / 2); n++;
+      if (!c.hide) { lost += Math.abs(x) > 1 || Math.abs(y) > 1; edge += Math.abs(x) + r / this.aspect > 1.03 || Math.abs(y) + r * .7 > 1.05; small = Math.min(small, r); }
+      if (c.set) { const k = (c.pos[1] - .68) / (c.pos[1] - p[1]), x = mix(c.pos[0], p[0], k); hid += x < -2.42 || x > -1.94; continue; } solid += [COUNTER, FRIDGE].some(S => inside(c.pos, S));
+      if (!c.hide) for (let k = .04; k < .97; k += .04) if ([COUNTER, FRIDGE].some(S => inside(mix(c.pos, p, k), S))) { hid++; break; }
+      if (i > a + 1) { const u = this.at_(shot, i - 1, 0), v = this.at_(shot, i - 2, 0); jerk = Math.max(jerk, len(add(sub(c.pos, mul(u.pos, 2)), v.pos)) * F * F); }
+    }
+    return { shot, lost: lost / n, cropped: edge / n, solid, hidden: hid / n, jerk: +jerk.toFixed(1), size: +small.toFixed(2) };
+  }
+}

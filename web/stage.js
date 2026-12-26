@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { makeFrank } from './frank.js';
 import { makeKitchen } from './kitchen.js';
+import { Cameras, SHOTS, MOVES } from './camera.js';   // every camera move lives there
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const sim2three = v => V(v.x, v.z, -v.y);
-export const SHOTS = ['follow', 'wide', 'face', 'low', 'top', 'orbit', 'pov'];
+export { SHOTS, MOVES };
 
 export class Stage {
   constructor(canvas, { shadows = 2048, ratio = Math.min(2, devicePixelRatio) } = {}) {
@@ -29,17 +30,15 @@ export class Stage {
   }
   size(w, h) { this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
 
-  load(run) {
+  // cut = {from, to, at}: which piece is being filmed and when it goes wrong. the page doesn't need it
+  load(run, cut) {
     const n = run.pos.length, hold = Math.round(run.fps * .35);
     // stop feelings from flickering: each one lasts at least a third of a second
     const f = run.feel.slice(); let start = 0;
     for (let i = 1; i < n; i++) if (f[i] !== f[start]) { if (i - start < hold && start > 0) for (let j = start; j < i; j++) f[j] = f[start - 1]; start = i; }
     this.feelStart = [0]; for (let i = 1; i < n; i++) this.feelStart[i] = f[i] === f[i - 1] ? this.feelStart[i - 1] : i;
     this.feel = f;
-    const head = run.quat.map(q => { const a = V(1, 0, 0).applyQuaternion(new THREE.Quaternion(q[0][1], q[0][2], q[0][3], q[0][0])); return [a.x, a.y, 0]; });
-    const smooth = (a, k) => { const o = a.map(v => v.slice()); for (let p = 0; p < 2; p++) { for (let i = 1; i < n; i++) for (let j = 0; j < 3; j++) o[i][j] = o[i - 1][j] + (o[i][j] - o[i - 1][j]) * k; for (let i = n - 2; i >= 0; i--) for (let j = 0; j < 3; j++) o[i][j] = o[i + 1][j] + (o[i][j] - o[i + 1][j]) * k; } return o; };
-    const spot = run.pos.map(p => [p[0][0], p[0][1], Math.max(.1, p[0][2])]);   // don't chase him off the edge
-    this.path = smooth(spot, .07); this.near = smooth(spot, .2); this.head = smooth(head, .06);
+    this.cut = cut; this.cams = null;
     this.run = run; this.dur = (n - 1) / run.fps;
   }
 
@@ -59,19 +58,17 @@ export class Stage {
   }
 
   camera(t, i, k) {
-    const mix = a => V(...a[i]).lerp(V(...a[i + 1]), k), p = mix(this.path), q = mix(this.near), h = mix(this.head); h.z = 0; h.normalize();
-    let pos, at, fov = 34; this.frank.root.visible = true;
-    switch (this.shot) {
-      case 'wide': pos = V(p.x * .25, -4.5, 1.75); at = V(p.x * .3, .25, .3); fov = 35; break;
-      case 'face': pos = q.clone().addScaledVector(h, 1.15).add(V(-.12 * h.y, .12 * h.x - .1, .2)); at = q.clone().addScaledVector(h, .08).add(V(0, 0, .09)); fov = 27; break;
-      case 'low': pos = V(p.x - .55, p.y - 1.15, .07); at = q.clone().add(V(0, 0, .1)); fov = 34; break;
-      case 'top': pos = V(p.x, p.y - .5, 2.4); at = p.clone(); break;
-      case 'orbit': { const a = -1.4 + t * .45; pos = V(q.x + 1.25 * Math.cos(a), q.y + 1.25 * Math.sin(a), .55); at = q.clone().add(V(0, 0, .06)); break; }
-      case 'pov': pos = q.clone().addScaledVector(h, .26).add(V(0, 0, .16)); at = pos.clone().add(h).add(V(0, 0, -.12)); fov = 75; this.frank.root.visible = false; break;
-      default: pos = V(p.x * .93 + .15, p.y - 1.75, .72); at = p.clone().add(V(0, .12, .12));
-    }
-    pos.z = Math.max(.05, pos.z); if (pos.y > .6 && pos.y < 1.45 && Math.abs(pos.x) < 2.8) pos.z = Math.max(.85, pos.z);
-    const c = this.cam; c.position.copy(sim2three(pos)); c.fov = fov / this.zoom; c.updateProjectionMatrix(); c.lookAt(sim2three(at));
+    const c = this.cam; if (!this.cams || this.cams.aspect !== c.aspect) this.cams = new Cameras(this.run, { cut: this.cut, aspect: c.aspect });
+    const v = this.cams.at_(this.shot, i, k); this.frank.root.visible = !v.hide; this.set(v.set);
+    c.position.copy(sim2three(V(...v.pos))); c.fov = v.fov / this.zoom; c.updateProjectionMatrix(); c.lookAt(sim2three(V(...v.at)));
+  }
+  // the fridge cam: take the fridge away and shoot from inside a liner, like a real film set
+  set(name) {
+    if (!this.liner && !name) return; const f = this.kitchen.props.fridge.group;
+    if (!this.liner) { const m = new THREE.MeshStandardMaterial({ color: '#fbf6ea', roughness: .5, side: THREE.DoubleSide }), g = this.liner = new THREE.Group(); this.world.add(g);
+      const wall = (w, d, h, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), m); b.position.set(x, y, z); g.add(b); };
+wall(.03, .6, .7, -2.49, .96, .35); wall(.03, .6, .7, -1.87, .96, .35); wall(.65, .6, .03, -2.18, .96, .7); wall(.65, .6, .03, -2.18, .96, .015); }
+    this.liner.visible = name === 'fridge'; f.visible = name !== 'fridge';
   }
   draw() { this.r.render(this.scene, this.cam); }
 }

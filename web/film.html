@@ -1,11 +1,17 @@
 <!doctype html><meta charset="utf-8"><title>frank film</title><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
-<style>body{overflow:hidden}.stage{width:100vw;height:100vh}</style><div class="stage"><canvas></canvas><div class="tries"></div></div>
+<style>body{overflow:hidden}.stage{width:100vw;height:100vh}@media(max-aspect-ratio:1/1){.tries{font-size:4cqw}}</style><div class="stage"><canvas></canvas><div class="tries"></div></div>
 <script type="module">
 import { Stage } from './stage.js';
 const box = document.querySelector('.stage'), s = new Stage(document.querySelector('canvas'), { ratio: 1 });
-s.size(innerWidth, innerHeight);
 window.film = { stage: s,
-  async load(id, shot, zoom = 1) { const r = await (await fetch('/runs/' + id + '.json')).json(); s.load(r); document.querySelector('.tries').textContent = Math.max(1, r.meta.attempt).toLocaleString('en-US'); await document.fonts.load('600 20px Fraunces'); s.shot = shot; s.zoom = zoom; return s.dur; },
+  async load(id, shot, zoom = 1, cut) {
+    s.size(innerWidth, innerHeight);
+    const q = await fetch('/runs/' + id + '.json'); if (!q.ok) throw new Error('no run called ' + id);
+    const r = await q.json(); s.load(r, cut); document.querySelector('.tries').textContent = Math.max(1, r.meta.attempt).toLocaleString('en-US');
+    await document.fonts.load('600 20px Fraunces'); s.shot = shot; s.zoom = zoom; s.seek(cut?.from ?? 0);
+    return s.dur; },
+  check: shot => s.cams.check(shot),
+  use(shot) { s.shot = shot; },
   seek(t) { s.seek(t); s.draw(); } };
 window.ready = true;
 </script>
