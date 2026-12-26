@@ -47,7 +47,7 @@ export class Stage {
     });
     const tg = R.target[i];
     this.marker.position.set(tg[0], tg[1], .004); this.marker.scale.setScalar(1 + .08 * Math.sin(t * 5));
-    this.camera(t, i, k); const c = this.cam.position; this.frank.play(x, V(c.x, -c.z, c.y));     // camera goes first, so he can look at it
+    this.camera(t, i, k); const c = this.cam.position; this.frank.play(x, V(c.x, -c.z, c.y), this.cam.fov);     // camera goes first, so he can look at it
   }
 
   camera(t, i, k) {

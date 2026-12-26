@@ -5,27 +5,29 @@ const D = Math.PI / 180, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), step 
 
 // up / lo: where the lid edges sit on the eye, in degrees above the middle. both at -22 is shut.
 // tilt + is sad, - is determined. m*: mouth half width (deg), middle and corner height, lopsided, wobble, open.
-const REST = { upL: 46, upR: 46, lo: -52, tilt: -5, brL: 0, brR: 0, brT: -.12, pup: 1, mw: 21, mm: -.021, me: -.0195, ms: 0, mv: 0, mo: 0, cam: 0, gy: 0, gp: 0, hy: 0, hp: 0, hr: 0, sq: 0, diz: 0 };
+const REST = { upL: 46, upR: 46, lo: -52, tilt: -5, brL: 0, brR: 0, brT: -.12, pup: 1, mw: 21, mm: -.021, me: -.0195, ms: 0, mv: 0, mo: 0, cam: 0, gy: 0, gp: 0, hy: 0, hp: 0, hr: 0, sq: 0, diz: 0,
+  // whole body, so it reads from across the kitchen: head height, chest tilt (+ is proud), puffed up, eyes popped, trembling, bouncing
+  up: 0, lean: 0, puff: 0, eye: 0, jit: 0, bob: 0 };
 const MOOD = {
   focus: {},
   // still trying, but it's a lot
-  frazzled: { upL: 66, upR: 62, lo: -60, tilt: 7, brL: .006, brR: .005, brT: .22, pup: .8, mw: 19, mm: -.020, me: -.0225, mv: .0016 },
-  happy: { upL: 56, upR: 56, lo: -21, tilt: 0, brL: .005, brR: .005, brT: .05, pup: 1.1, mw: 38, mm: -.031, me: -.008, hp: -5, sq: .02 },
-  smug: { upL: 13, upR: 21, lo: -40, tilt: 0, brL: .001, brR: .011, brT: 0, mw: 25, mm: -.022, me: -.016, ms: .006, hp: -7 },
+  frazzled: { upL: 66, upR: 62, lo: -60, tilt: 7, brL: .006, brR: .005, brT: .22, pup: .8, mw: 19, mm: -.020, me: -.0225, mv: .0016, up: .005, puff: .03, eye: .05, jit: .4 },
+  happy: { upL: 56, upR: 56, lo: -21, tilt: 0, brL: .005, brR: .005, brT: .05, pup: 1.1, mw: 38, mm: -.031, me: -.008, hp: -5, sq: .07, up: .02, lean: 6, eye: .05, bob: 1 },
+  smug: { upL: 13, upR: 21, lo: -40, tilt: 0, brL: .001, brR: .011, brT: 0, mw: 25, mm: -.022, me: -.016, ms: .006, hp: -7, up: .012, lean: 11, puff: .05 },
   // he knows
-  expert: { upL: 19, upR: 19, lo: -42, tilt: 0, brL: .001, brR: .001, brT: 0, pup: 1.06, mw: 22, mm: -.0235, me: -.0165, hp: -2 },
+  expert: { upL: 19, upR: 19, lo: -42, tilt: 0, brL: .001, brR: .001, brT: 0, pup: 1.06, mw: 22, mm: -.0235, me: -.0165, hp: -2, up: .005, lean: 4 },
   // standing there, being looked at. only for posed intro shots
   calm: { upL: 33, upR: 33, lo: -47, tilt: 0, brL: .002, brR: .002, brT: 0, pup: 1.1, mw: 25, mm: -.0245, me: -.0145 },
-  sad: { upL: 30, upR: 30, lo: -58, tilt: 15, brL: .001, brR: .001, brT: .42, pup: 1.1, mw: 17, mm: -.019, me: -.0265, gp: -12, hp: 8, sq: -.05 },
-  panic: { upL: 85, upR: 85, lo: -80, tilt: 0, brL: .013, brR: .013, brT: .26, pup: .55, mw: 9, mm: -.022, me: -.024, mo: .8, hp: -8, sq: .03 },
-  dizzy: { upL: 58, upR: 30, lo: -55, tilt: 4, brL: .008, brR: .001, brT: .2, pup: .8, mw: 24, mm: -.021, me: -.021, mv: .0045, diz: 1 },
+  sad: { upL: 30, upR: 30, lo: -58, tilt: 15, brL: .001, brR: .001, brT: .42, pup: 1.1, mw: 17, mm: -.019, me: -.0265, gp: -12, hp: 8, sq: -.12, up: -.022, lean: -7, puff: -.05, eye: -.06 },
+  panic: { upL: 85, upR: 85, lo: -80, tilt: 0, brL: .013, brR: .013, brT: .26, pup: .55, mw: 9, mm: -.022, me: -.024, mo: .8, hp: -8, sq: .05, up: .022, lean: 4, puff: .15, eye: .24, jit: 1 },
+  dizzy: { upL: 58, upR: 30, lo: -55, tilt: 4, brL: .008, brR: .001, brT: .2, pup: .8, mw: 24, mm: -.021, me: -.021, mv: .0045, diz: 1, eye: .04, up: .004 },
   // the look at the camera. nothing moves. that's the joke
-  stare: { upL: 27, upR: 27, lo: -48, tilt: 0, brL: 0, brR: 0, brT: 0, pup: .95, mw: 15, mm: -.0215, me: -.0225, cam: 1 },
+  stare: { upL: 27, upR: 27, lo: -48, tilt: 0, brL: 0, brR: 0, brT: 0, pup: .95, mw: 15, mm: -.0215, me: -.0225, cam: 1, up: .01, eye: .05 },
   // nothing happened. nobody saw that
-  away: { upL: 40, upR: 40, lo: -50, tilt: 0, brL: .005, brR: .005, brT: .05, mw: 12, mm: -.0205, me: -.0205, cam: -1, hp: -4 },
+  away: { upL: 40, upR: 40, lo: -50, tilt: 0, brL: .005, brR: .005, brT: .05, mw: 12, mm: -.0205, me: -.0205, cam: -1, hp: -4, up: .014, lean: 5 },
 };
 // seconds each part takes to get there
-const LAG = { upL: .035, upR: .035, lo: .04, tilt: .05, brL: .05, brR: .05, brT: .05, pup: .07, mw: .05, mm: .05, me: .05, ms: .07, mv: .06, mo: .04, cam: .05, gy: .018, gp: .018, hy: .1, hp: .1, hr: .1, sq: .12, diz: .1 };
+const LAG = { upL: .035, upR: .035, lo: .04, tilt: .05, brL: .05, brR: .05, brT: .05, pup: .07, mw: .05, mm: .05, me: .05, ms: .07, mv: .06, mo: .04, cam: .05, gy: .018, gp: .018, hy: .1, hp: .1, hr: .1, sq: .12, diz: .1, up: .08, lean: .1, puff: .09, eye: .045, jit: .05, bob: .06 };
 
 const unrot = ([w, x, y, z], [a, b, c]) => {      // world direction into Frank's own frame
   x = -x; y = -y; z = -z; const p = 2 * (y * c - z * b), q = 2 * (z * a - x * c), r = 2 * (x * b - y * a);
@@ -109,11 +111,14 @@ export function act(run) {
     if (v0 < -1.15 && v1 - v0 > 1.1 && wait < 0) { blink(i * dt - .04, .24); wait = 1.2; }
   }
 
+  // frogs shut their eyes when the tongue goes out
+  if (run.tongue) for (let i = 1; i < n; i++) if (run.tongue.out[i] > .02 && run.tongue.out[i - 1] <= .02) blink(i * dt - .03, .26);
+
   // ---- breathing: quicker when he's losing it. one big sigh after a fail
   const br = T.br = new Float32Array(n), th = T.th = new Float32Array(n); let a = 0, b = 0;
   for (let i = 0; i < n; i++) {
     const c = calm[i], u = (i * dt - sigh) / 1.0; a += dt * (2.6 - 1.7 * c) * 2 * Math.PI * .55; b += dt * (3.4 - 1.8 * c) * 2 * Math.PI * .8;
-    br[i] = .012 * Math.sin(a) + (u > 0 && u < 1 ? (u < .35 ? .055 * step(0, .35, u) : .055 - .085 * step(.35, .75, u) + .03 * step(.75, 1, u)) : 0); th[i] = .5 + .5 * Math.sin(b);
+    br[i] = .012 * Math.sin(a) * (posed ? 1 : 1 - .95 * Math.max(0, T.cam[i])) + (u > 0 && u < 1 ? (u < .35 ? .055 * step(0, .35, u) : .055 - .085 * step(.35, .75, u) + .03 * step(.75, 1, u)) : 0); th[i] = .5 + .5 * Math.sin(b);
   }
 
   // ---- the hat is a loose fit

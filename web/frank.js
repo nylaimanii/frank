@@ -166,7 +166,7 @@ export function makeFrank() {
   // ---- red bow tie, soft cloth
   const tie = new THREE.Group(), wv = weave(), red = M('#c22a1a', { roughness: .85, clearcoat: 0, sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color('#e2604c'), bumpMap: wv, bumpScale: .6 }), side = THREE.DoubleSide; red.side = side;
   { const d = [Math.cos(-48 * D), 0, Math.sin(-48 * D)], o = [.12, 0, 0], r = reach(o, d); tie.position.set(o[0] + d[0] * (r + .007), 0, o[2] + d[2] * (r + .007)); tie.rotation.y = .42; b.add(tie); }
-  const tieX = tie.position.x;
+  const tieP = tie.position.clone(), tieQ = tie.quaternion.clone();
   for (const y of [1, -1]) mesh(sheet(30, 72, (u, a) => {
     const c = Math.cos(a), s = Math.sin(a), q = step(0, 1, u), H = (.0085 + .0225 * q ** .8) * (1 - .1 * step(.9, 1, u)), shut = Math.sqrt(Math.max(0, 1 - Math.max(0, (u - .82) / .18) ** 2));
     const T = (.0065 + .0065 * Math.sin(Math.PI * Math.min(1, u * 1.05)) ** .8) * (.12 + .88 * shut), fold = 1 + .3 * (1 - u) * Math.cos(s * 9);
@@ -184,36 +184,59 @@ export function makeFrank() {
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { o: { value: 0 } }, vertexShader: 'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; uniform float o; void main(){ float d = max(0., 1. - length(v)); gl_FragColor = vec4(.16, .11, .06, o * d * d); }' }));
   root.add(blob);
 
+  // ---- tongue. comes straight from the physics: where the tip is and if it's stuck to something
+  const wetTongue = M('#ee7d86', { roughness: .35, clearcoat: .8, clearcoatRoughness: .2 }), tongue = new THREE.Group(), strip = mesh(new THREE.CylinderGeometry(.0085, .0115, 1, 20, 1, true), wetTongue, 0, 0, 0, tongue), tip = mesh(new THREE.SphereGeometry(1, 24, 18), wetTongue, 0, 0, 0, tongue);
+  root.add(tongue); let run = null; const p0 = V(), p1 = V(), Y = V(0, 1, 0);
+  function lick(x, far) {
+    const t = run?.tongue; if (!t) return void (tongue.visible = false);
+    const i = Math.min(t.out.length - 1, Math.max(0, Math.floor(x))), j = Math.min(t.out.length - 1, i + 1), k = x - i, out = t.out[i] + (t.out[j] - t.out[i]) * k; tongue.visible = out > .008; if (!tongue.visible) return;
+    p1.set(...t.tip[i]).lerp(w.set(...t.tip[j]), k); p0.copy(gasp.position).sub(NECK).applyQuaternion(neck.quaternion).add(neck.position).applyQuaternion(b.quaternion).add(b.position); p1.z -= root.position.z;
+    const d = w.copy(p1).sub(p0), L = d.length(), thin = 1 - .3 * Math.min(1, L / .34), hit = t.stuck[i] ? 1 : 0; d.normalize();
+    strip.position.copy(p0).addScaledVector(d, L / 2); strip.quaternion.setFromUnitVectors(Y, d); strip.scale.set(thin * (1 + .6 * far), L, thin * (1 + .6 * far));
+    tip.position.copy(p1); tip.quaternion.copy(strip.quaternion); tip.scale.set(.013 + .004 * hit, .013 - .004 * hit, .013 + .004 * hit).multiplyScalar(1 + .5 * far);
+    gasp.visible = true; gasp.scale.setScalar(Math.max(.85, gasp.scale.x)); mouth({ mo: 1 });      // mouth open
+  }
+
   // ---- acting
   let show = null; const inv = new THREE.Quaternion(), up = V(), c = V(), w = V(), eul = new THREE.Euler(0, 0, 0, 'ZYX');
-  const load = run => (show = act(run));
+  const load = r => { run = r; show = act(r); };
   // x: frame number (can be in between), cam: where the camera is, in sim axes
-  function play(x, cam) {
+  // fov: together with the distance it says how small he is on screen. the smaller he is, the more his body acts. his legs and arms always stay true to the run
+  function play(x, cam, fov = 34) {
     if (!show) return; const a = show.at(x);
+    const far = step(.6, 1.25, cam.distanceTo(b.position) * Math.tan(fov * D / 2)), big = .3 + .7 * far, T = a.t;
     c.copy(cam).sub(b.position).applyQuaternion(inv.copy(b.quaternion).invert());      // camera, seen from his body
     const az = Math.atan2(c.y, c.x - HX), el = Math.atan2(c.z - HZ, Math.hypot(c.x - HX, c.y)), front = 1 - (show.posed ? step(28 * D, 70 * D, Math.abs(az)) : step(140 * D, 172 * D, Math.abs(az))), on = Math.max(0, a.cam) * front, off = Math.max(0, -a.cam), shy = az > 0 ? -1 : 1;
-    const hy = a.hy * D * (1 - on) * (1 - off) + on * clamp(az * .5, 24 * D) + off * shy * 20 * D, hp = a.hp * D * (1 - on) - on * clamp(el * .4, 13 * D);
-    neck.quaternion.setFromEuler(eul.set(a.hr * D, hp, hy)); const puff = 1 + a.br, sq = 1 + a.sq; chest.scale.set(1 + a.br * .4, puff * (1 - a.sq * .5), puff * sq);
+    const hy = a.hy * D * (1 - on) * (1 - off) + on * clamp(az * (.5 + .2 * far), (24 + 22 * far) * D) + off * shy * 20 * D, hp = a.hp * D * (1 + far) * (1 - on) - on * clamp(el * .4, 13 * D);
+    neck.quaternion.setFromEuler(eul.set((a.hr * (1 + far) + a.jit * big * 2.2 * Math.sin(T * 57)) * D, hp, hy)); const hop = a.bob * big * .011 * Math.abs(Math.sin(T * 9.5)), puff = 1 + a.br * (1 + 1.4 * far) + a.puff * big, sq = 1 + a.sq * big;
+    chest.scale.set(1 + (puff - 1) * .4, puff * (1 - (sq - 1) * .5), puff * sq); chest.position.set(0, 0, hop + (sq - 1) * .04);
+    chest.quaternion.setFromEuler(eul.set(a.hr * .7 * D * big, (-a.lean * big + a.diz * 5 * far * Math.cos(T * 5.2)) * D, 0));
+    neck.position.copy(NECK).add(w.set(a.lean * -.0006, 0, a.up + a.lean * .0009).multiplyScalar(big)); neck.position.z += hop * 1.5 + (puff - 1) * .03;
     throat.position.copy(THROAT).sub(NECK).add(w.set(.0028, 0, -.0035).multiplyScalar(a.th));
-    c.sub(NECK).applyQuaternion(inv.copy(neck.quaternion).invert()).add(NECK);         // and from his head
+    c.sub(neck.position).applyQuaternion(inv.copy(neck.quaternion).invert()).add(NECK);         // and from his head
     for (const o of eyes) {
       const L = o.y > 0, d = w.copy(c).sub(o.e.position), cy = clamp(Math.atan2(d.y, d.x) - TURN * o.y, .8), cp = clamp(Math.atan2(d.z, Math.hypot(d.x, d.y)), .55);
       const spin = 5.2 * a.t + (L ? 0 : 1.1), gy = (a.gy - hy * (1 - on)) * (1 - off) + off * shy * .6;
       let yaw = clamp(gy - TURN * o.y * .6, .62) * (1 - on) + cy * on, pit = clamp(a.gp + hp * .5, .45) * (1 - on) + cp * on;
       yaw += a.diz * (.32 * Math.sin(spin) - yaw); pit += a.diz * (.32 * Math.cos(spin) - pit);
       o.ball.rotation.set(0, -pit, yaw, 'ZYX'); o.u.uS.value = a.pup; o.u.uA.value.set(1, .24 - .35 * yaw, .32 - .35 * pit).normalize(); o.u.uB.value.set(1, -.24 - .35 * yaw, -.24 - .35 * pit).normalize();
+      o.e.scale.setScalar(1 + a.eye * big);
       const shut = a.bk, up = (L ? a.upL : a.upR) + Math.max(-14, Math.min(8, pit / D * .35)) * (1 - a.diz), u = up + (-23 - up) * shut, lo = a.lo + Math.min(0, pit / D) * .8, l = lo + (-22 - lo) * shut;
       o.up.rotation.set(-a.tilt * D * o.y * (1 - shut), -Math.min(88, u) * D, 0); o.lo.rotation.set(0, Math.PI - Math.max(-88, l) * D, 0);
       o.brow.position.z = (L ? a.brL : a.brR) - .004 * shut; o.brow.rotation.x = -a.brT * o.y;
     }
-    tie.position.x = tieX + Math.max(0, hp) * .06; mouth(a); gasp.visible = a.mo > .03; gasp.scale.setScalar(Math.max(.01, a.mo));
+    // the tie rides on both the chest and the head
+    w.copy(tieP).sub(NECK).applyQuaternion(neck.quaternion).add(neck.position); tie.position.copy(tieP).multiply(chest.scale).applyQuaternion(chest.quaternion).add(chest.position).lerp(w, .7); tie.position.x += Math.max(0, hp) * .05;
+    tie.quaternion.copy(chest.quaternion).slerp(neck.quaternion, .5).multiply(tieQ);
+    mouth(a); gasp.visible = a.mo > .03; gasp.scale.setScalar(Math.max(.01, a.mo * (1 + .5 * far)));
     hat.rotation.set(-.1 - a.ht, .1 + a.hx, 0);
     // on his back, the drawn head is bigger than the physics one. lift the drawing so his face rests on the floor instead of in it
-    let low = 0; const under = (x, y, z, r, flat) => { w.set(x, y, z).sub(NECK).applyQuaternion(neck.quaternion).add(NECK).applyQuaternion(b.quaternion); if (flat) r *= Math.sqrt(Math.max(0, 1 - up.x * up.x)); low = Math.min(low, b.position.z + w.z - r); };
+    let low = 0; const under = (x, y, z, r, flat) => { w.set(x, y, z).sub(NECK).applyQuaternion(neck.quaternion).add(neck.position).applyQuaternion(b.quaternion); if (flat) r *= Math.sqrt(Math.max(0, 1 - up.x * up.x)); low = Math.min(low, b.position.z + w.z - r); };
     up.set(0, 0, 1).applyQuaternion(inv.copy(b.quaternion).invert()).applyQuaternion(inv.copy(neck.quaternion).invert());
     for (const y of [1, -1]) { under(EYE[0] - .014, EYE[1] * y, EYE[2] - .008, .051); under(EYE[0] + .051, EYE[1] * y * 1.12, EYE[2], .05, true); under(EYE[0] + .02, EYE[1] * y, EYE[2] + .052, .006); }
     under(hat.position.x, 0, hat.position.z + .042, .034);
     root.position.z = b.position.z > -.05 && Math.abs(b.position.x) < 2.7 && b.position.y > -1.2 ? -low : 0;
+    lick(x, far);
     const z = b.position.z, over = Math.abs(b.position.x) < 2.65 && b.position.y > -1.1 && b.position.y < .75; blob.visible = over; blob.position.set(b.position.x, b.position.y, .003 - root.position.z); blob.scale.setScalar(.52 + z * .5); blob.material.uniforms.o.value = .75 * step(.42, .08, z);
   }
   // film light comes from many directions at once, so tiny sharp highlights would show up as dots
