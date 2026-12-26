@@ -33,13 +33,14 @@ export class Stage {
 
   // cut = {from, to, at}: which piece is being filmed and when it goes wrong. the page doesn't need it
   load(run, cut) {
-    const n = run.pos.length; this.frank.load(run);     // works out his acting for the whole run, see acting.js
+    const n = run.pos.length; this.kitchen.load(run); this.frank.load(run);     // works out his acting for the whole run, see acting.js
     this.cut = cut; this.cams = null;
     this.run = run; this.dur = (n - 1) / run.fps;
   }
 
   seek(t) {
     const R = this.run; if (!R) return; const x = Math.min(this.dur, Math.max(0, t)) * R.fps, i = Math.min(R.pos.length - 2, Math.floor(x)), k = x - i;
+    this.kitchen.seek(x, t);                          // food, stove, steam
     const A = V(), B = V(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
     R.bodies.forEach((n, b) => {
       const g = this.frank.parts[n]; g.position.copy(A.set(...R.pos[i][b]).lerp(B.set(...R.pos[i + 1][b]), k));
