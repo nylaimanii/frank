@@ -11,7 +11,7 @@ import torch
 from .brain import Brain, grow, ppo
 from .env import Classroom, FrankEnv, OBS, ACT
 from .lessons import BY_ID
-from . import recorder
+from . import logbook, recorder
 from .notify import tell
 
 if "FRANK_RUNS" in os.environ:      # a test run. never text nyla about those
@@ -27,9 +27,9 @@ EARLY = [10, 30, 60, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000, 
 TWICE = (10, 100, 1000, 3000)       # two different tries of these
 
 
-def test(brain, lesson, n=48):
+def test(brain, lesson, n=48, seed=12345):
     """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping."""
-    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=12345)
+    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
     for _ in range(env.T):
         with torch.no_grad():
@@ -152,8 +152,14 @@ def main():
                                         attempts=attempts, t=time.time(), **kept)) + "\n")
             print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
             save(); status(rate=rate, calm=calm)
+            if "FRANK_RUNS" not in os.environ: logbook.write()
             if rate > best + .03: best, best_at, warned = rate, steps, False
-            if rate >= BY_ID[lesson]["pass_at"]:
+            passing = rate >= BY_ID[lesson]["pass_at"]
+            if passing and lesson > 4:            # 48 tries can be luck (that's how he passed lesson 4), so check on 200 new ones
+                again = test(brain, lesson, 200, seed=777)[0]
+                passing = again >= BY_ID[lesson]["pass_at"]
+                print(f"  second quiz, 200 new tries: {again:.0%}", flush=True)
+            if passing:
                 recorder.save(brain, lesson, steps, attempts, "passed")
                 if args.lapse: save(); print('passed, time lapse done', flush=True); return
                 passed.append(lesson)

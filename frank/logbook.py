@@ -1,0 +1,209 @@
+"""Writes video/frank_log.md for nyla, and video/frank_log.json with the same thing for the page.
+
+  python -m frank.logbook
+
+The trainer calls this after every quiz, and ready.py while he waits for a lesson. Numbers come from runs/progress.jsonl,
+runs/index.jsonl and runs/practice/. Words come from logtext.py. If something isn't known it says so.
+"""
+import json, os, time
+from pathlib import Path
+from .env import DT
+from .lessons import LESSONS
+from . import logtext as W
+
+ROOT = Path(__file__).resolve().parent.parent
+RUNS, OUT = ROOT / "runs", ROOT / "video"
+QUIZ = 48
+hrs = lambda steps: steps * DT / 3600
+pct = lambda v: f"{v:.0%}"
+
+
+def rows(p):
+    try: lines = p.read_text().splitlines()
+    except OSError: return []
+    out = []
+    for l in lines:
+        try: out.append(json.loads(l))
+        except ValueError: pass
+    return out
+
+
+def practice_stats():
+    """side runs on copies of him"""
+    m = json.loads((RUNS / "practice" / "measured.json").read_text())
+    for k in ("grow", "forget"): m[k] = {a: ", ".join(pct(x) for x in v) for a, v in m[k].items()} | {"raw": m[k]}
+    m["forget3"], m["forget3b"] = pct(m["forget"]["raw"]["after"][2]), pct(m["forget"]["raw"]["before"][2])
+    m["true4"] = pct(m["passed4"][3])
+    m["grab_a"] = {k: pct(v) if k in ("near", "stuck") else v for k, v in m["grab_a"].items()}
+    m["open_a"] = {k: pct(v) if k in ("door", "lid") else v for k, v in m["open_a"].items()}
+    for f in (RUNS / "practice").glob("L0*.jsonl"):
+        r = rows(f)
+        if not r: continue
+        m["_".join(f.stem.split("_")[:2])] = dict(best=pct(max(d["rate"] for d in r)), hours=f"{hrs(r[-1]['steps'] - r[0]['steps']):.0f}",
+                                                 kept=next((pct(d["kept"]) for d in reversed(r) if "kept" in d), "not known"))
+    return m
+
+
+def split(quiz, runs):
+    """one dict per lesson he has started"""
+    out = []
+    start = dict(steps=0, attempts=0, t=min((m["made"] for m in runs), default=quiz[0]["t"] if quiz else 0))
+    for L in LESSONS:
+        q = [d for d in quiz if d["lesson"] == L["id"]]
+        day = next((m for m in runs if m["lesson"] == L["id"] and m["tag"] == "day_one"), None)
+        if not q and not day: break
+        s = dict(start)
+        if day: s = dict(steps=day["steps"], attempts=day["attempt"], t=day["made"])
+        waited = max(0, s["t"] - start["t"]) if out else 0
+        end = q[-1] if q else s
+        out.append(dict(L=L, q=q, s=s, end=end, waited=waited, runs=[m for m in runs if m["lesson"] == L["id"]],
+                        passed=any(m["lesson"] == L["id"] and m["tag"] == "passed" for m in runs)))
+        start = end
+    return out
+
+
+def points(x):
+    """turning points, found the same way for every lesson"""
+    q, s, out = x["q"], x["s"], []
+    def add(kind, d, text):
+        near = min(x["runs"], key=lambda m: abs(m["steps"] - d["steps"]), default=None)
+        out.append(dict(id=f"L{x['L']['id']:02d}-{kind.split()[-1]}-{d['steps']}", kind=kind, hour=round(hrs(d["steps"] - s["steps"]), 1),
+                        tries=d["attempts"], steps=d["steps"], rate=d["rate"], text=text, run=near and near["id"], clip=None))
+    if not q: return out
+    hit = next((d for d in q if d["rate"] > 0), None)
+    if hit: add("first progress", hit, f"First quiz where he passed anything: {pct(hit['rate'])}.")
+    big = next((d for d in q if d["rate"] >= .5), None)
+    if big and big is not hit: add("clicked", big, f"First quiz where he passed at least half: {pct(big['rate'])}.")
+    best, best_d, stuck = -1, dict(steps=s["steps"]), None
+    for i, d in enumerate(q):
+        if d["rate"] > best:
+            if stuck: stuck = None
+            best, best_d = d["rate"], d
+        elif d["steps"] - best_d["steps"] >= 1_000_000 and not stuck:
+            stuck = True
+            nxt = next((e for e in q[i:] if e["rate"] > best), None)
+            how = f"for {hrs((nxt or q[-1])['steps'] - best_d['steps']):.0f} frank hours" + ("" if nxt else (" so far" if not x["passed"] else ""))
+            add("got stuck", best_d, f"No better than {pct(best)} {how}.")
+    # every slide of 10 points or more from a high, whether it was one bad quiz or slow
+    top, low = q[0], None
+    def slid(back):
+        end = f"Back up by frank hour {hrs(back['steps'] - s['steps']):.1f}." if back else "He hadn't recovered by the newest quiz." if not x["passed"] else ""
+        n = 1 + q.index(low) - q.index(top)
+        luck = " Small and short, so it may just be luck." if back and n == 2 and top["rate"] - low["rate"] < .18 else ""
+        add("got worse", low, f"Slid from {pct(top['rate'])} to {pct(low['rate'])} in {hrs(low['steps'] - top['steps']):.1f} frank hours. {end}{luck}".strip())
+    for d in q[1:]:
+        if low and d["rate"] >= top["rate"] - .04: slid(d); top, low = d, None
+        elif d["rate"] >= top["rate"]: top = d
+        elif d["rate"] <= top["rate"] - .10 and (not low or d["rate"] < low["rate"]): low = d
+    if low: slid(None)
+    if x["passed"]: add("passed", q[-1], f"Passed the lesson with {pct(q[-1]['rate'])}.")
+    return sorted(out, key=lambda p: (p["steps"], p["kind"] == "passed"))
+
+
+def doing(x, a, b, first):
+    """one plain sentence, only from what was recorded between steps a and b"""
+    r = [m for m in x["runs"] if (a < m["steps"] <= b or (first and m["steps"] == a)) and m["tag"] != "passed"]
+    if not r: return "No recordings from this stretch."
+    n, one = len(r), len(r) == 1
+    back = sum(m["end"] == "stuck" for m in r); out = sum(m["end"] == "out" for m in r)
+    got = sum(any(e["type"] == "reached" for e in m["events"]) for m in r)
+    word = {4: "grabbed food", 5: "opened something"}.get(x["L"]["id"], "reached a target")
+    bits = [f"{word} in {got}" if got else f"never {word}"]
+    if back: bits.append(f"ended stuck on his back in {back}")
+    if out: bits.append(f"left the floor in {out}")
+    if one: bits = [f"he {word}" if got else f"he never {word}"] + (["ended stuck on his back"] if back else []) + (["left the floor"] if out else [])
+    return f"In the {'one recording' if one else f'{n} recordings'} we have, " + ("" if one else "he ") + (", ".join(bits[:-1]) + " and " if len(bits) > 1 else "") + bits[-1] + "."
+
+
+def by_hour(x):
+    """quizzes come about every 1.4 frank hours. neighbours within 5 points are one line"""
+    groups, s = [], x["s"]["steps"]
+    for d in x["q"]:
+        if groups and abs(d["rate"] - groups[-1][0]["rate"]) <= .05: groups[-1].append(d)
+        else: groups.append([d])
+    out, a = [], s
+    for i, g in enumerate(groups):
+        b = g[-1]["steps"]; r = [d["rate"] for d in g]; c = [d["calm"] for d in g]
+        span = lambda v: pct(v[0]) if pct(min(v)) == pct(max(v)) else f"{pct(min(v))} to {pct(max(v))}"
+        out.append(dict(hours=f"{hrs(a - s):.1f} to {hrs(b - s):.1f}", rate=span(r), calm=span(c), doing=doing(x, a, b, i == 0)))
+        a = b
+    return out
+
+
+def build():
+    quiz, runs = rows(RUNS / "progress.jsonl"), [m for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]
+    P = practice_stats(); les = split(quiz, runs)
+    clips = {}
+    try: clips = json.loads((OUT / "frank_log_clips.json").read_text())
+    except (OSError, ValueError): pass
+    four = next((x for x in les if x["L"]["id"] == 4), None)
+    P["pass4"], P["prev4"] = (pct(four["q"][-1]["rate"]), pct(four["q"][-2]["rate"])) if four and len(four["q"]) > 1 else ("not known",) * 2
+    fill = lambda c: {k: v.format(**P) if isinstance(v, str) else v for k, v in c.items()} | dict(clip=clips.get(c["id"]))
+    doc = dict(made=time.time(), seconds_per_step=DT, before_mac=[fill(c) for c in W.BEFORE_MAC], lessons=[])
+    for x in les:
+        L, q, s, e = x["L"], x["q"], x["s"], x["end"]
+        t = dict(hours=round(hrs(e["steps"] - s["steps"]), 1), minutes=round((e["t"] - s["t"]) / 60, 1), tries=e["attempts"] - s["attempts"],
+                 waited=round(x["waited"] / 60, 1), first_try=s["attempts"], last_try=e["attempts"])
+        P2 = {**P, "tries": f"{t['tries']:,}", "hours": t["hours"], "minutes": t["minutes"]}
+        if q:
+            top = max(q, key=lambda d: d["calm"]); z = next((d for d in q if d["rate"] > 0), q[-1])
+            P2 |= dict(first=pct(q[0]["rate"]), last=pct(q[-1]["rate"]), calmest=pct(top["calm"]), calmest_rate=pct(top["rate"]), zero_hours=f"{hrs(z['steps'] - s['steps']):.0f}")
+        pts = points(x)
+        for p in pts: p["clip"] = clips.get(p["id"])
+        doc["lessons"].append(dict(id=L["id"], title=L["title"], passed=x["passed"], pass_at=L.get("pass_at"), totals=t, points=pts, by_hour=by_hour(x),
+                                   line=[[round(hrs(d["steps"] - s["steps"]), 2), d["rate"], d["calm"]] for d in q],
+                                   changes=[fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
+                                   facts=[f.format(**P2) for f in W.FACTS.get(L["id"], [])] if x["passed"] else []))
+    done = {l["id"] for l in doc["lessons"]}
+    nxt = next((L for L in LESSONS if L["id"] not in done), None)
+    doc["next"] = nxt and dict(id=nxt["id"], title=nxt["title"], changes=[fill(c) for c in W.CHANGES if c["lesson"] == nxt["id"]], tech=W.TECH.get(nxt["id"], []))
+    return doc
+
+
+def md(d):
+    o = ["# frank's log", "", f"Updated by itself, last on {time.strftime('%b %d at %I:%M %p', time.localtime(d['made'])).lower()}. Numbers come from his saved training records.", "",
+         "**How to read it**", "",
+         f"- A frank hour is practice time added up over all the copies of him that practise at once: steps x {d['seconds_per_step']} seconds. Real minutes are ours.",
+         f"- A quiz is {QUIZ} tries with nobody helping. The pass rate is how many he passed. A few points up or down is luck.",
+         "- Calm goes from 0% (losing it) to 100% (not a twitch). Standing still is very calm, so high calm early on isn't a good sign.",
+         "- From lesson 4 on, 1 in 5 of the copies review old lessons. Their time counts in frank hours, their tries don't count as tries.", ""]
+    def change(c):
+        where = " · ".join(v for v in (c.get("at"), c.get("frog") and f"tested on: {c['frog']}", c["kind"]) if v)
+        o.extend([f"**{c['title']}** ({where})", "", f"- What was wrong: {c['wrong']}", f"- How we could tell: {c['tell']}", f"- What we changed: {c['did']}",
+                  f"- Before: {c['before']}", f"- After: {c['after']}", f"- Did it work: {c['worked']}"] + ([f"- Clip: {c['clip']}"] if c["clip"] else []) + [""])
+    o += ["## before this mac: test franks, not this one", ""]
+    for c in d["before_mac"]: change(c)
+    for l in d["lessons"]:
+        t = l["totals"]
+        o += [f"## lesson {l['id']}: {l['title']}" + ("" if l["passed"] else " (still learning)"), "", "### totals", "",
+              f"- {t['hours']} frank hours", f"- {t['minutes']} real minutes" + (f", after waiting {t['waited']} minutes for the lesson to be built" if t["waited"] > 1 else ""),
+              f"- {t['tries']:,} tries (number {t['first_try']:,} to {t['last_try']:,})", f"- passing bar: {pct(l['pass_at'])}", ""]
+        o += ["### hour by hour", "", "| frank hours | pass rate | calm | what he was doing |", "|---|---|---|---|"] + [f"| {h['hours']} | {h['rate']} | {h['calm']} | {h['doing']} |" for h in l["by_hour"]] + [""]
+        o += ["### turning points", ""] + [f"- **{p['kind']}**, frank hour {p['hour']}, try {p['tries']:,}. {p['text']}" + (f" Clip: {p['clip']}" if p["clip"] else "") for p in l["points"]] + [""]
+        o += ["### what we changed", ""]
+        if l["changes"]:
+            for c in l["changes"]: change(c)
+        else: o += ["Nothing. He learned this one with the setup he already had.", ""]
+        o += ["### the technical part", ""] + [f"- {x}" for x in l["tech"]] + [""]
+        o += ["### worth saying out loud", ""] + ([f"{i}. {f}" for i, f in enumerate(l["facts"], 1)] if l["facts"] else ["Comes when he passes."]) + [""]
+    if d["next"]:
+        o += [f"## next, lesson {d['next']['id']}: {d['next']['title']}", "", "He hasn't started this one. It's being tested on copies of him first.", ""]
+        for c in d["next"]["changes"]: change(c)
+    return "\n".join(o)
+
+
+def write():
+    """never lets a log problem stop his training"""
+    try:
+        d = build(); OUT.mkdir(exist_ok=True)
+        for name, text in (("frank_log.md", md(d)), ("frank_log.json", json.dumps(d, indent=1))):
+            tmp = OUT / f".{name}.{os.getpid()}.tmp"; tmp.write_text(text); tmp.rename(OUT / name)
+        return d
+    except Exception as x:
+        print("the log didn't update:", type(x).__name__, x, flush=True)
+
+
+if __name__ == "__main__":
+    d = write()
+    if d: print("wrote video/frank_log.md,", len(d["lessons"]), "lessons,", sum(len(l["points"]) for l in d["lessons"]), "turning points")
+    else: raise SystemExit(1)
