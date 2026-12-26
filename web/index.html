@@ -22,6 +22,14 @@ input[type=range]{display:block;width:100%;margin:0;accent-color:var(--ember)}
 .clip{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);gap:20px;align-items:start}#list .thumb{display:block;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden}.thumb video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--line);pointer-events:none}
 .notes{font-size:13px;display:grid;gap:6px;justify-items:start}.notes h3{font:650 18px/1.15 Fraunces,serif}.notes p{color:var(--soft)}.notes p:not([class]),.notes p[class=""]{color:var(--ink)}.notes .type{color:var(--soft);opacity:1}.notes .fail{color:var(--ember)}.notes .win{color:var(--green)}.notes .watch{color:var(--soft);text-align:left}
 #list .angles button{border-radius:99px;padding:4px 12px}.angles{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.angles button{padding:4px 12px}.angles:empty{display:none}
+#list.log{display:block;max-width:900px}.log section{margin-bottom:56px}.log h2{margin:0 0 4px}.log .sum{color:var(--soft);font-size:13px;margin-bottom:14px}
+.plot{position:relative}.plot svg{height:auto;overflow:visible}.plot .tip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bone);border-radius:8px;padding:5px 9px;font-size:12px;white-space:nowrap}.plot .tip[hidden]{display:none}
+.plot .mark circle{fill:var(--ink)}.plot .mark text{fill:var(--bone);font-size:11px;text-anchor:middle}
+.log ol{list-style:none;padding:0;margin:12px 0}.log li{display:grid;grid-template-columns:24px 1fr auto;gap:10px;padding:8px 0;border-top:1px solid var(--line);align-items:start}.log li>i{font:11px/20px JB;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bone);text-align:center}
+.log li small,.log .change small{color:var(--soft);opacity:1}#list.log button{border-radius:99px;padding:4px 12px}
+.log details{border-top:1px solid var(--line);padding:10px 0}.log summary{cursor:pointer;font:650 17px Fraunces,serif}.log details p,.log .facts p{margin-top:8px}.log .facts p{font:500 19px/1.35 Fraunces,serif}
+.log table{border-collapse:collapse;width:100%;margin-top:8px;font-size:13px}.log td,.log th{text-align:left;vertical-align:top;padding:6px 14px 6px 0;border-top:1px solid var(--line);font-weight:400}.log th{color:var(--soft);border:0}
+.change{padding:10px 0;border-top:1px solid var(--line)}.change:first-of-type{border:0}
 #big{margin:auto;width:min(96vw,1700px);max-width:none;max-height:94vh;border:0;border-radius:18px;padding:18px;background:var(--bone);color:var(--ink)}#big[open]{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px;align-items:start}#big::backdrop{background:#231c16b0}#big video{width:100%;max-height:80vh;border-radius:12px;display:block}#big .notes{font-size:14px;gap:10px}#big h3{font-size:24px}#big .watch{border-radius:12px;padding:7px 12px}#big .shut{margin-top:10px}
 .lesson{border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--soft)}.lesson.done{background:#dfe8cc;border-color:#c3d1a8;color:var(--ink)}.lesson.now{border-color:var(--ink);color:var(--ink)}
 #chart{grid-column:1/-1}svg{width:100%;height:190px;display:block}svg text{font:12px JB;fill:var(--soft)}
@@ -36,7 +44,7 @@ footer{display:flex;gap:12px;align-items:center;margin-top:40px;font-size:13px;c
 <input id="clip" type="range" min="0" max="1" step="0.001" value="0" aria-label="this clip">
 <div id="time"><button id="first">first try</button><input id="when" type="range" min="0" max="1" value="1" aria-label="first try to now"><button id="live" class="on">now</button></div>
 <div class="row"><button id="play">pause</button><button id="slow">slow mo</button><span id="shots"></span><span class="sp"></span><button id="film">film this angle</button></div>
-<div class="row" id="tabs"><button data-tab="fails" class="on">fails</button><button data-tab="best">best</button><button data-tab="videos">videos</button><button data-tab="school">school</button></div>
+<div class="row" id="tabs"><button data-tab="fails" class="on">fails</button><button data-tab="best">best</button><button data-tab="videos">videos</button><button data-tab="school">school</button><button data-tab="log">log</button></div>
 <div id="list"></div><button id="more" hidden>more</button>
 <footer hidden><span id="tg"></span><button id="test">test</button></footer></main><dialog id="big"></dialog>
 <script type="module" src="index.js"></script></html>

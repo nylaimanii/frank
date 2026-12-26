@@ -37,8 +37,13 @@ def small(m):
 
 
 def progress():
-    pr = rows(RUNS / "progress.jsonl"); step = max(1, len(pr) // 400)
-    return pr[::step] + (pr[-1:] if (len(pr) - 1) % step else [])
+    """Up to 200 points a lesson, always with its first and last, so long lessons don't blur the short ones."""
+    by = {}
+    for r in rows(RUNS / "progress.jsonl"): by.setdefault(r["lesson"], []).append(r)
+    out = []
+    for rs in by.values():
+        step = max(1, len(rs) // 200); out += rs[::step] + (rs[-1:] if (len(rs) - 1) % step else [])
+    return sorted(out, key=lambda r: r["steps"])
 
 
 def need(st):
@@ -63,7 +68,7 @@ def state():
     st = load(RUNS / "status.json")
     vids = sorted((p for p in FOOTAGE.rglob("*.mp4") if ".part" not in p.name), key=lambda p: p.stat().st_mtime)
     with lock:
-        return dict(now=time.time(), status=st, lessons=school(), need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"),
+        return dict(now=time.time(), status=st, lessons=school(), need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"), log=mtime(RUNS / "frank_log.json"),
                     progress=cached(RUNS / "progress.jsonl", progress),
                     runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
                     clips=cached(FOOTAGE / "clips.json", clips),

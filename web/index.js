@@ -60,7 +60,7 @@ $('#ok').onclick = async () => { if (await post('/api/ok')) $('#need').hidden = 
 // ---- the tabs
 const WHY = { flipped: 'flipped', out: 'fell out', stuck: 'stuck' };
 const failOf = m => m.fail ?? m.events?.find(e => WHY[e.type]);
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shown = 24; document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); list(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shown = 24; if (tab === 'log') loadLog(); document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); list(); });
 $('#more').onclick = () => { shown += 24; list(); };
 const mark = () => { for (const b of $('#list').children) if (b.dataset.id) b.classList.toggle('on', !cur?.live && b.dataset.id === cur?.id); };
 function card(m) {
@@ -121,14 +121,79 @@ function story() {             // one card per moment: the wide, with its other 
     out.push(...cs.filter(c => !shut || !spare.includes(c)).map(clipCard)); if (spare.length && shut) out.push(more('more')); return out;
   });
 }
+
+// ---- frank's log. the words come from runs/frank_log.json, the lines straight from his progress
+let log = null, logText = '';
+async function loadLog() { try { const r = await fetch('/runs/frank_log.json'); if (!r.ok) return; const x = await r.text(); if (x === logText) return; log = JSON.parse(x); logText = x; if (tab === 'log') list(); } catch { } }
+const pct = v => v == null ? '' : typeof v === 'number' ? Math.round(v * 100) + '%' : v, hrs = h => (+h).toFixed(1), unfolded = new Set();
+const HOUR = 3600 / .04;      // steps in one frank hour
+function openClip(file) {
+  const all = filmed(), c = all.find(x => x.file === file); if (!c) return null;
+  const root = { ...(all.find(x => x.file === c.wide) ?? c) }; root.alts = all.filter(x => x.wide && x.wide === root.file);
+  return () => big(root, root.alts.find(x => x.file === file) ?? root);
+}
+const clipButton = f => { const go = f && openClip(f); if (!go) return ''; const b = el('button', '', 'watch'); b.onclick = go; return b; };
+const S = (t, a, x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; return e; };
+function line(rows, start, points) {       // how often he passes, over frank hours, with numbered marks
+  const box = el('div', 'plot'), W = Math.min(900, $('#list').clientWidth), H = 190, L = 42, R = 12, T = points.length ? 34 : 10, B = 24;
+  const at = rows.map(q => [(q.steps - start) / HOUR, q.rate, q]), end = Math.max(at.at(-1)[0], ...points.map(p => p.hour), .1), X = h => L + h / end * (W - L - R), Y = v => H - B - v * (H - B - T);
+  const g = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'how often he passes, by frank hour' });
+  for (const v of [0, .5, 1]) g.append(S('line', { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: '#e6dac6' }), S('text', { x: 0, y: Y(v) + 4 }, v * 100 + '%'));
+  const step = [.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(k => end / k <= (W < 500 ? 4 : 8)) ?? end;
+  for (let h = 0; h <= end; h += step) g.append(S('text', { x: X(h), y: H - 6, 'text-anchor': h ? 'middle' : 'start' }, h + (h ? '' : ' hours')));
+  g.append(S('path', { d: at.map((a, i) => (i ? 'L' : 'M') + X(a[0]).toFixed(1) + ' ' + Y(a[1]).toFixed(1)).join(''), fill: 'none', stroke: '#d8472b', 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  if (at.length < 2) g.append(S('circle', { cx: X(at[0][0]), cy: Y(at[0][1]), r: 4, fill: '#d8472b' }));
+  const rate = h => { const i = at.findIndex(a => a[0] >= h); if (i < 0) return at.at(-1)[1]; if (!i) return at[0][1]; const [a, b] = [at[i - 1], at[i]]; return a[1] + (b[1] - a[1]) * (h - a[0]) / Math.max(1e-6, b[0] - a[0]); };
+  const spots = points.map(p => Math.max(L, X(p.hour))); for (let i = 1; i < spots.length; i++) spots[i] = Math.max(spots[i], spots[i - 1] + 21);
+  let lim = W - 10; for (let i = spots.length - 1; i >= 0; i--) { spots[i] = Math.min(spots[i], lim); lim = spots[i] - 21; }       // marks never sit on each other
+  points.forEach((p, i) => { const m = S('g', { class: 'mark' }), y = Y(rate(p.hour)); m.append(S('path', { d: `M${spots[i]} 20L${X(p.hour)} ${T - 6}V${y}`, fill: 'none', stroke: '#231c16', 'stroke-width': 1, opacity: .35 }), S('circle', { cx: X(p.hour), cy: y, r: 3 }), S('circle', { cx: spots[i], cy: 11, r: 9 }), S('text', { x: spots[i], y: 15 }, i + 1)); g.append(m); });
+  const tip = el('div', 'tip'), hair = S('line', { y1: T, y2: H - B, stroke: '#6e6153', opacity: 0 }); tip.hidden = true; g.append(hair);
+  g.onpointermove = e => {
+    const b = g.getBoundingClientRect(), h = ((e.clientX - b.left) * W / b.width - L) / (W - L - R) * end, a = at.reduce((m, a) => Math.abs(a[0] - h) < Math.abs(m[0] - h) ? a : m), x = X(a[0]);
+    hair.setAttribute('x1', x); hair.setAttribute('x2', x); hair.setAttribute('opacity', .5); tip.hidden = false; tip.textContent = `hour ${hrs(a[0])}, ${pct(a[1])}, ${num(a[2].attempts)} tries`;
+    tip.style.left = Math.min(b.width - tip.offsetWidth, Math.max(0, x * b.width / W - tip.offsetWidth / 2)) + 'px'; tip.style.top = T * b.height / H + 'px';
+  };
+  g.onpointerleave = () => { tip.hidden = true; hair.setAttribute('opacity', 0); };
+  box.append(g, tip); return box;
+}
+function fold(key, title, ...kids) { const d = el('details'); d.open = unfolded.has(key); d.ontoggle = () => unfolded[d.open ? 'add' : 'delete'](key); d.append(el('summary', '', title), ...kids); return d; }
+function change(c) {
+  const d = el('div', 'change'), did = c.worked === true ? 'worked' : c.worked === false ? "didn't work" : 'not known yet';
+  d.append(el('small', '', [c.kind, c.hour != null && 'hour ' + hrs(c.hour), did].filter(Boolean).join(', ')));
+  for (const [k, x] of [['wrong: ', c.wrong], ['how we knew: ', c.saw], ['what we did: ', c.did], ['', c.before != null && c.after != null && `${pct(c.before)} before, ${pct(c.after)} after`]]) if (x) d.append(el('p', '', k + x));
+  d.append(clipButton(c.clip)); return d;
+}
+function table(rows) {
+  const t = el('table'), tr = (tag, xs) => { const r = el('tr'); r.append(...xs.map(x => el(tag, '', x))); t.append(r); }; tr('th', ['hour', 'passes', 'calm', '']);
+  for (const h of rows) tr('td', [`${+(+h.from).toFixed(1)} to ${+(+h.to).toFixed(1)}`, pct(h.rate), pct(h.calm), h.text]); return t;
+}
+function logPage() {
+  const by = new Map(); for (const q of data.progress) by.set(q.lesson, [...(by.get(q.lesson) ?? []), q]);
+  const out = []; let start = 0, tried = 0;
+  for (const id of [...new Set([...by.keys(), ...(log?.lessons ?? []).map(l => l.lesson)])].sort((a, b) => a - b)) {
+    const rows = by.get(id) ?? [], w = log?.lessons?.find(l => l.lesson === id) ?? {}, sec = el('section'), z = rows.at(-1), k = 'l' + id;
+    const pts = (w.points ?? []).filter(p => p.hour != null).sort((a, b) => a.hour - b.hour), hours = w.hours ?? (z && (z.steps - start) / HOUR), tries = w.tries ?? (z && z.attempts - tried);
+    sec.append(el('h2', '', data.lessons.find(l => l.id === id)?.title ?? 'lesson ' + id), el('div', 'sum', [hours != null && hrs(hours) + ' frank hours', w.minutes != null && Math.max(1, Math.round(w.minutes)) + ' real minutes', tries != null && num(tries) + ' tries'].filter(Boolean).join(', ')));
+    if (z) { sec.append(line(rows, start, pts)); start = z.steps; tried = z.attempts; }
+    if (pts.length) { const ol = el('ol'); pts.forEach((p, i) => { const li = el('li'), d = el('div'); d.append(el('small', '', [p.kind, 'hour ' + hrs(p.hour), p.tries != null && 'try ' + num(p.tries)].filter(Boolean).join(', ')), el('div', '', p.text)); li.append(el('i', '', i + 1), d, clipButton(p.clip)); ol.append(li); }); sec.append(ol); }
+    if (w.facts?.length) { const f = el('div', 'facts'); f.append(...w.facts.map(x => el('p', '', x))); f.style.margin = '18px 0'; sec.append(f); }
+    if (w.hourly?.length) sec.append(fold(k + 'h', 'hour by hour', table(w.hourly)));
+    if (w.changes?.length) sec.append(fold(k + 'c', 'what we changed', ...w.changes.map(change)));
+    if (w.how?.length) sec.append(fold(k + 't', 'how it works', ...w.how.map(x => el('p', '', x.plain + (x.term ? ` (${x.term})` : '')))));
+    out.push(sec);
+  }
+  const b = log?.before; if (b) { const sec = el('section'); sec.append(el('h2', '', b.title ?? 'test franks, before this mac'), ...(b.text ? [el('p', '', b.text)] : []), ...(b.changes ?? []).map(change)); out.unshift(sec); }
+  return out;
+}
 function list() {
-  const L = $('#list'), st = data.status; let all = []; L.className = tab === 'videos' ? 'vids' : '';
+  const L = $('#list'), st = data.status; let all = []; L.className = { videos: 'vids', log: 'log' }[tab] ?? '';
   if (tab === 'fails') all = data.runs.filter(failOf).sort((a, b) => b.silly - a.silly);
   if (tab === 'best') all = [...data.runs].sort((a, b) => b.lesson - a.lesson || b.total - a.total);
   if (tab === 'school') {
     L.replaceChildren(Object.assign(el('div'), { id: 'chart' }), ...data.lessons.map(l => { const done = st?.passed.includes(l.id); return el('div', 'lesson' + (done ? ' done' : st?.lesson === l.id ? ' now' : ''), l.title); }));
     chart(data.progress);
   } else if (tab === 'videos') L.replaceChildren(...story());
+  else if (tab === 'log') L.replaceChildren(...logPage());
   else L.replaceChildren(...all.slice(0, shown).map(card));
   $('#more').hidden = all.length <= shown; mark();
 }
@@ -152,6 +217,7 @@ async function poll() {
   $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';
   const k = [data.runs.length, data.footage.length, data.progress.length, st?.lesson, JSON.stringify(data.clips ?? '')].join();
   if (k !== key) { key = k; timeline(); list(); }
+  if (tab === 'log') loadLog();
   newest();
 }
 (function tick(n) {
