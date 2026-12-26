@@ -47,7 +47,7 @@ def need(st):
     a = next((a for a in reversed(rows(RUNS / "alerts.jsonl")) if a.get("needs_you")), None)
     if not a or a["t"] <= told.get("_ok", 0) or ("key" in a and a["key"] not in told): return None
     # he moved on by himself
-    if st and re.search(r"isn't built yet|crashed", a["text"]) and st["updated"] > a["t"] + 60: return None
+    if st and (a.get("key") == "crash" or "isn't built yet" in a["text"]) and st["updated"] > a["t"] + 60: return None
     return a
 
 
@@ -134,7 +134,7 @@ class H(SimpleHTTPRequestHandler):
             with lock:
                 if time.time() - last_test[0] < 5: return self.send(429, {})
                 last_test[0] = time.time()
-            return self.send(200, dict(ok=notify.send("test, frank says hi")))
+            return self.send(200, dict(ok=notify.test()))
         self.send(404, {})
 
     def film(self, q):

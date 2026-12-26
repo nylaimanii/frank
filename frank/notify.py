@@ -1,5 +1,13 @@
 """Texts Nyla on Telegram, only when it matters. Always logs to runs/alerts.jsonl too.
 
+  say("passed", lesson=4, total=81200)      he passed a lesson
+  say("stuck", lesson=5, rate=.31)          he's stuck and needs her
+  say("trainer") say("camera") say("crash") something stopped
+  say("video", what="the walking time lapse")   a big video is ready. `what` is 5 words max
+
+Those are the only things that text her. Anything else goes through tell() and just shows on the page.
+The rules for the lines are at the bottom of ORDERS.md: fact first, 15 words, dry, roast frank and never nyla.
+
 Never says the same thing twice: every alert has a key, remembered in runs/told.json.
 clear(key) lets it speak again, for things that get fixed and can break again later.
 
@@ -7,7 +15,7 @@ Put these in a file called .env (never commit it):
   TELEGRAM_BOT_TOKEN=...
   TELEGRAM_CHAT_ID=...
 """
-import contextlib, fcntl, json, os, re, sys, time, urllib.parse, urllib.request
+import contextlib, fcntl, json, os, random, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
@@ -48,37 +56,160 @@ def clear(*keys):
         for k in keys: d.pop(k, None)
 
 
+# lesson: (frank can ___, he's stuck on ___)
+WORDS = {1: ("walk", "walking"), 2: ("stay in the kitchen", "staying in the kitchen"), 3: ("find everything", "finding things"),
+         4: ("grab things", "grabbing things"), 5: ("open things", "opening things"), 6: ("turn on the stove", "the stove"),
+         7: ("use a knife", "the knife"), 8: ("cook a patty", "the patty"), 9: ("toast buns", "the buns"),
+         10: ("stack a burger", "stacking the burger"), 11: ("make a whole burger", "the whole burger"), 12: ("cook calmly", "staying calm")}
+LINES = {
+    "passed": [
+        "frank can {can} now. took him {n} tries. proud, i guess.",
+        "frank can {can} now. {n} tries. nobody clapped.",
+        "frank can {can} now. {n} tries. please don't encourage him.",
+        "frank can {can} now. {n} tries. he's already smug.",
+        "frank can {can}. it took {n} tries. he's calling it talent.",
+        "frank can finally {can}. {n} tries. i need a nap.",
+        "frank learned to {can}. {n} tries. i aged.",
+        "frank can {can} now. {n} tries. he'd like a day off.",
+        "frank can {can} now. {n} tries. let's not count them.",
+        "frank can {can} now. {n} tries. he wants a raise.",
+        "frank passed. he can {can} now. {n} tries. anyway.",
+        "frank can {can} now. {n} tries. he's telling everyone.",
+        "frank can {can} now. i'm as surprised as you.",
+        "frank can {can} now. he's already bored of it."],
+    "stuck": [
+        "frank's stuck on {on}. he thinks it's going great. tell box A.",
+        "frank's stuck on {on}. his best is {pct}. tell box A.",
+        "frank's stuck on {on}. i can't watch this alone. tell box A.",
+        "frank's stuck on {on}. staring at him didn't help. tell box A.",
+        "frank's stuck on {on}. he's made peace with it. tell box A.",
+        "frank's stuck on {on}. best so far, {pct}. bless him. tell box A.",
+        "frank's stuck on {on}. confidence is not the problem. tell box A.",
+        "frank's stuck on {on}. no thoughts in there today. tell box A."],
+    "crash": [
+        "training crashed twice in a row. tell box A. frank says it wasn't him.",
+        "training crashed twice in a row. tell box A. frank saw nothing.",
+        "training keeps crashing. tell box A. frank's enjoying the break.",
+        "training keeps crashing. tell box A. frank's no help.",
+        "training crashed, then crashed again. tell box A. frank's napping.",
+        "training crashed twice in a row. tell box A. i'm blaming frank."],
+    "trainer": [
+        "training stopped. tell box A. frank's thrilled.",
+        "training stopped. tell box A. frank has not noticed.",
+        "training stopped. tell box A. frank's calling it a holiday.",
+        "training stopped. tell box A. frank's learning nothing. more than usual.",
+        "training stopped. tell box A. frank says take your time.",
+        "training stopped. tell box A. frank's just sitting there."],
+    "camera": [
+        "filming stopped. tell box E. frank's still posing.",
+        "filming stopped. tell box E. frank's falling over for nobody.",
+        "filming stopped. tell box E. frank wants to speak to someone.",
+        "filming stopped. tell box E. frank hasn't noticed.",
+        "filming stopped. tell box E. frank's best work, unseen.",
+        "filming stopped. tell box E. frank's taking it personally."],
+    "video": [
+        "{what} is ready. it's on the page. frank thinks he's the star.",
+        "{what} is ready. it's on the page. frank falls a lot.",
+        "{what} is ready. it's on the page. frank's asking for reviews.",
+        "{what} is ready. it's on the page. frank's watched it twice.",
+        "{what} is ready. it's on the page. frank wants royalties.",
+        "{what} is ready. it's on the page. i've seen enough of him."],
+    "test": [
+        "this is a test. texts work. frank contributed nothing.",
+        "this is a test. texts work. unlike frank.",
+        "this is a test. texts work. frank's not involved."],
+}
+NEEDS = {"stuck", "crash", "trainer", "camera"}
+
+
+def fits(x): return len(x.split()) <= 15 and x.count("\n") < 3 and "!" not in x and x.isascii()
+
+
+def line(kind, facts, used):
+    """A line that hasn't been used lately. Lines missing a fact are skipped, numbers never get made up."""
+    ok = []
+    for i, t in enumerate(LINES[kind]):
+        try: x = t.format(**facts)
+        except KeyError: continue
+        if fits(x): ok.append((i, x))
+    if not ok: return None
+    fresh = [o for o in ok if o[0] not in used] or [o for o in ok if o[0] != used[-1]] or ok
+    i, x = random.choice(fresh)
+    if i in used: used.clear()
+    used.append(i); return x
+
+
+def lesson_tries(lesson, total):
+    """Tries for this lesson alone: the count now minus the count when he passed the one before."""
+    if lesson == 1: return total
+    for l in reversed((RUNS / "index.jsonl").read_text().splitlines() if (RUNS / "index.jsonl").exists() else []):
+        try: m = json.loads(l)
+        except ValueError: continue
+        if m.get("lesson") == lesson - 1 and m.get("tag") == "passed" and m["attempt"] < total: return total - m["attempt"]
+
+
 def send(text):
+    if "FRANK_RUNS" in os.environ: return False        # a test run. never text her about those
     e = _env(); tok, chat = e.get("TELEGRAM_BOT_TOKEN"), e.get("TELEGRAM_CHAT_ID")
     if not (tok and chat): return False
-    try:
-        data = urllib.parse.urlencode(dict(chat_id=chat, text=text)).encode()
-        urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data, timeout=10).read()
-        return True
-    except Exception as x:
-        print("telegram didn't send:", type(x).__name__, flush=True)   # never print the token
-        return False
+    data = urllib.parse.urlencode(dict(chat_id=chat, text=text)).encode()
+    for again in (True, False):
+        try: urllib.request.urlopen(f"https://api.telegram.org/bot{tok}/sendMessage", data, timeout=10).read(); return True
+        except Exception as x: print("telegram didn't send:", type(x).__name__, flush=True)   # never print the token
+        if again: time.sleep(3)
+    return False
+
+
+def _log(text, needs_you, key):
+    with open(RUNS / "alerts.jsonl", "a") as f:
+        f.write(json.dumps(dict(t=time.time(), text=text, needs_you=needs_you, key=key)) + "\n")
+    print(("NEEDS YOU: " if needs_you else "") + text, flush=True)
+
+
+def say(kind, lesson=None, total=None, rate=None, what=None, detail=""):
+    """Texts her, once per thing. Returns True if it went out."""
+    f = {}
+    if lesson in WORDS: f["can"], f["on"] = WORDS[lesson]
+    if total and kind == "passed" and (n := lesson_tries(lesson, total)): f["n"] = f"{n:,}"
+    if rate is not None: f["pct"] = f"{rate:.0%}"
+    if what: f["what"] = what
+    key = " ".join(str(x) for x in (kind, lesson, what) if x is not None)
+    with _told() as d:
+        if kind == "crash":                        # the first one restarts itself, no need to bother her
+            prev, d["_crash"] = d.get("_crash", 0), time.time()
+            if time.time() - prev > CRASH_GAP: d.pop("crash", None); return False
+        if key in d: return False
+        text = line(kind, f, d.setdefault("_used", {}).setdefault(kind, []))
+        if not text: print("no line fits", kind, f, flush=True); return False
+        d[key] = time.time()
+        if kind == "passed": d.pop(f"stuck {lesson}", None)
+    if detail: print(detail, flush=True)
+    _log(text, kind in NEEDS, key)
+    return send(text)
 
 
 def tell(text, needs_you=False, key=None):
-    now, crash = time.time(), text.startswith("training crashed")
-    # same words with a different number is still the same alert
-    key = key or ("crash" if crash else re.sub(r"\d[\d,.]*", "#", text))
+    """The old way in. Things she wants texts about get turned into say(), the rest only shows on the page."""
+    if m := re.match(r"frank passed lesson (\d+).*?took ([\d,]+) tries", text):
+        return say("passed", lesson=int(m[1]), total=int(m[2].replace(",", "")))
+    if m := re.match(r"frank's been stuck on (.+) at (\d+)%", text):
+        from .lessons import LESSONS
+        n = next((l["id"] for l in LESSONS if l["title"] == m[1]), None)
+        if n: return say("stuck", lesson=n, rate=int(m[2]) / 100)
+    if text.startswith("training crashed"): print(text, flush=True); return say("crash")
+    key = key or re.sub(r"\d[\d,.]*", "#", text)       # same words with a different number is still the same alert
     with _told() as d:
-        if crash:
-            prev, d["_crash"] = d.get("_crash", 0), now
-            if now - prev > CRASH_GAP:             # first one. it restarts itself, no need to bother her
-                d.pop("crash", None); print(text, flush=True); return False
-            text = "training crashed twice in a row. " + text.split("(", 1)[-1].rsplit(")", 1)[0]
-        if key in d: print("(already said)", text, flush=True); return False
-        d[key] = now
-    with open(RUNS / "alerts.jsonl", "a") as f:
-        f.write(json.dumps(dict(t=now, text=text, needs_you=needs_you, key=key)) + "\n")
-    print(("NEEDS YOU: " if needs_you else "") + text, flush=True)
-    return send(("needs you: " if needs_you else "") + text)
+        if key in d: return False
+        d[key] = time.time()
+    _log(text, needs_you, key); return False
+
+
+def test():
+    with _told() as d: text = line("test", {}, d.setdefault("_used", {}).setdefault("test", []))
+    return send(text)
 
 
 if __name__ == "__main__":
     words = " ".join(a for a in sys.argv[1:] if a != "--needs-you")
-    ok = tell(words, "--needs-you" in sys.argv) if words else send("test, frank says hi")
+    ok = tell(words, "--needs-you" in sys.argv) if words else test()
     print("sent to telegram" if ok else "not sent" if ready() else "telegram not set up")

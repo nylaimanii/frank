@@ -1,7 +1,7 @@
 """Keeps an eye on the machine. Runs inside the page server, looks once a minute."""
 import json, shutil, time
 from pathlib import Path
-from .notify import tell, clear
+from .notify import say, tell, clear
 ROOT = Path(__file__).resolve().parent.parent
 RUNS, FOOTAGE = ROOT / "runs", ROOT / "footage"
 QUIET, BEHIND, DISK = 10, 3600, 10      # looks with no change, seconds, GB
@@ -44,24 +44,26 @@ class Watch:
         n = n + 1 if busy and sign == old else 0
         self.seen[name] = (sign, n); return n >= QUIET
 
-    def alert(self, key, bad, text):
-        tell(text, True, key) if bad else clear(key)
+    def alert(self, key, bad, text=None):
+        """No text means she gets a text about it. With text it only shows on the page."""
+        if not bad: clear(key)
+        elif text: tell(text, True, key)
+        else: say(key)
 
     def look(self, lesson_ready):
         st = load(RUNS / "status.json")
         # waiting for the next lesson to be built is not stopped
         busy = bool(st) and lesson_ready(st["lesson"])
-        self.alert("trainer", self.quiet("trainer", st and st["updated"], busy),
-                   "training stopped 10 minutes ago. run bash start.sh stop, then bash start.sh")
+        self.alert("trainer", self.quiet("trainer", st and st["updated"], busy))
         waiting = to_film()
         sign = max([mtime(RUNS / "filmed.json")] + [mtime(p) for p in FOOTAGE.rglob("*.mp4")])
         dead = self.quiet("camera", sign, bool(waiting))
-        self.alert("camera", dead, "the camera crew stopped 10 minutes ago. run bash start.sh stop, then bash start.sh")
+        self.alert("camera", dead)
         late = bool(waiting) and time.time() - min(waiting) > BEHIND
-        if not dead: self.alert("behind", late, "the camera crew is over an hour behind.")
+        if not dead: self.alert("behind", late, "filming is over an hour behind. tell box E.")
         free = shutil.disk_usage(ROOT).free / 1e9
         # a little slack so it doesn't flip back and forth around 10
-        if free < DISK or free > DISK + 2: self.alert("disk", free < DISK, "under 10 GB left on this mac. make some room or filming stops.")
+        if free < DISK or free > DISK + 2: self.alert("disk", free < DISK, "under 10 GB left on this mac. delete something big.")
 
     def forever(self, lesson_ready):
         while True:

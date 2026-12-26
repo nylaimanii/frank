@@ -70,7 +70,7 @@ function card(m) {
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
 const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
+const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
