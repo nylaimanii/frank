@@ -123,16 +123,23 @@ function story() {             // one card per moment: the wide, with its other 
 }
 
 // ---- frank's log. the words come from runs/frank_log.json, the lines straight from his progress
-let log = null, logText = '';
-async function loadLog() { try { const r = await fetch('/runs/frank_log.json'); if (!r.ok) return; const x = await r.text(); if (x === logText) return; log = JSON.parse(x); logText = x; if (tab === 'log') list(); } catch { } }
+let log = null, logClips = {}, logText = '';
+async function loadLog() {
+  const get = async f => { try { const r = await fetch(`/runs/${f}.json`); return r.ok ? await r.text() : ''; } catch { return ''; } }, [a, b] = await Promise.all([get('frank_log'), get('log_clips')]);
+  if (a + b === logText) return; try { log = a ? JSON.parse(a) : log; logClips = b ? JSON.parse(b) : logClips; logText = a + b; } catch { return; } if (tab === 'log') list();
+}
 const pct = v => v == null ? '' : typeof v === 'number' ? Math.round(v * 100) + '%' : v, hrs = h => (+h).toFixed(1), unfolded = new Set();
 const HOUR = 3600 / .04;      // steps in one frank hour
 function openClip(file) {
-  const all = filmed(), c = all.find(x => x.file === file); if (!c) return null;
+  const all = filmed(), c = all.find(x => x.file === file) ?? (data.footage.includes(file) && { file, title: 'frank' }); if (!c) return null;
   const root = { ...(all.find(x => x.file === c.wide) ?? c) }; root.alts = all.filter(x => x.wide && x.wide === root.file);
   return () => big(root, root.alts.find(x => x.file === file) ?? root);
 }
-const clipButton = f => { const go = f && openClip(f); if (!go) return ''; const b = el('button', '', 'watch'); b.onclick = go; return b; };
+function clipButton(p) {        // the camera crew's clips for this moment, and how far off they are
+  const d = el('div', 'watchers'), mine = logClips[p.id], cs = mine?.clips?.length ? mine.clips : p.clip ? [{ file: p.clip }] : [];
+  for (const c of cs) for (const [f, t] of [[c.file, c.when && c.when !== 'then' ? 'watch ' + c.when : 'watch'], [c.fail?.file ?? c.fail, 'the fail']]) { const go = typeof f === 'string' && openClip(f); if (!go) continue; const b = el('button', '', t); b.onclick = go; d.append(b); if (f === c.file && c.off) d.append(el('small', '', c.off)); }
+  if (mine?.note) d.append(el('small', '', mine.note)); return d;
+}
 const S = (t, a, x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; return e; };
 function line(rows, start, points) {       // how often he passes, over frank hours, with numbered marks
   const box = el('div', 'plot'), W = Math.min(900, $('#list').clientWidth), H = 190, L = 42, R = 12, T = points.length ? 34 : 10, B = 24;
@@ -161,7 +168,7 @@ function change(c) {
   const d = el('div', 'change'), did = c.worked === true ? 'worked' : c.worked === false ? "didn't work" : 'not known yet';
   d.append(el('small', '', [c.kind, c.hour != null && 'hour ' + hrs(c.hour), did].filter(Boolean).join(', ')));
   for (const [k, x] of [['wrong: ', c.wrong], ['how we knew: ', c.saw], ['what we did: ', c.did], ['', c.before != null && c.after != null && `${pct(c.before)} before, ${pct(c.after)} after`]]) if (x) d.append(el('p', '', k + x));
-  d.append(clipButton(c.clip)); return d;
+  d.append(clipButton(c)); return d;
 }
 function table(rows) {
   const t = el('table'), tr = (tag, xs) => { const r = el('tr'); r.append(...xs.map(x => el(tag, '', x))); t.append(r); }; tr('th', ['hour', 'passes', 'calm', '']);
@@ -175,7 +182,7 @@ function logPage() {
     const pts = (w.points ?? []).filter(p => p.hour != null).sort((a, b) => a.hour - b.hour), hours = w.hours ?? (z && (z.steps - start) / HOUR), tries = w.tries ?? (z && z.attempts - tried);
     sec.append(el('h2', '', data.lessons.find(l => l.id === id)?.title ?? 'lesson ' + id), el('div', 'sum', [hours != null && hrs(hours) + ' frank hours', w.minutes != null && Math.max(1, Math.round(w.minutes)) + ' real minutes', tries != null && num(tries) + ' tries'].filter(Boolean).join(', ')));
     if (z) { sec.append(line(rows, start, pts)); start = z.steps; tried = z.attempts; }
-    if (pts.length) { const ol = el('ol'); pts.forEach((p, i) => { const li = el('li'), d = el('div'); d.append(el('small', '', [p.kind, 'hour ' + hrs(p.hour), p.tries != null && 'try ' + num(p.tries)].filter(Boolean).join(', ')), el('div', '', p.text)); li.append(el('i', '', i + 1), d, clipButton(p.clip)); ol.append(li); }); sec.append(ol); }
+    if (pts.length) { const ol = el('ol'); pts.forEach((p, i) => { const li = el('li'), d = el('div'); d.append(el('small', '', [p.kind, 'hour ' + hrs(p.hour), p.tries != null && 'try ' + num(p.tries)].filter(Boolean).join(', ')), el('div', '', p.text)); li.append(el('i', '', i + 1), d, clipButton(p)); ol.append(li); }); sec.append(ol); }
     if (w.facts?.length) { const f = el('div', 'facts'); f.append(...w.facts.map(x => el('p', '', x))); f.style.margin = '18px 0'; sec.append(f); }
     if (w.hourly?.length) sec.append(fold(k + 'h', 'hour by hour', table(w.hourly)));
     if (w.changes?.length) sec.append(fold(k + 'c', 'what we changed', ...w.changes.map(change)));

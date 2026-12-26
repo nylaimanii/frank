@@ -68,7 +68,7 @@ def state():
     st = load(RUNS / "status.json")
     vids = sorted((p for p in FOOTAGE.rglob("*.mp4") if ".part" not in p.name), key=lambda p: p.stat().st_mtime)
     with lock:
-        return dict(now=time.time(), status=st, lessons=school(), need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"), log=mtime(RUNS / "frank_log.json"),
+        return dict(now=time.time(), status=st, lessons=school(), need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"),
                     progress=cached(RUNS / "progress.jsonl", progress),
                     runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
                     clips=cached(FOOTAGE / "clips.json", clips),
