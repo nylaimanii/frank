@@ -154,10 +154,10 @@ def main():
             save(); status(rate=rate, calm=calm)
             if rate > best + .03: best, best_at, warned = rate, steps, False
             if rate >= BY_ID[lesson]["pass_at"]:
-                m = recorder.save(brain, lesson, steps, attempts, "passed")
+                recorder.save(brain, lesson, steps, attempts, "passed")
                 if args.lapse: save(); print('passed, time lapse done', flush=True); return
                 passed.append(lesson)
-                tell(f"frank passed lesson {lesson}, {BY_ID[lesson]['title']}! took {attempts:,} tries. score {m['total']}/100")
+                tell(f"frank passed lesson {lesson}, {BY_ID[lesson]['title']}. took {attempts:,} tries.", key=f"passed-{lesson}")
                 lesson += 1; best, best_at, warned = 0., steps, False
                 save(); status(rate=0, calm=calm)
                 if not BY_ID[lesson]["ready"]:
@@ -167,7 +167,7 @@ def main():
                 env = classroom()
             elif steps - best_at > 8_000_000 and not warned:
                 warned = True
-                tell(f"frank's been stuck on {BY_ID[lesson]['title']} at {best:.0%} for a while. ask the training agent to look.", True)
+                tell(f"frank's stuck on {BY_ID[lesson]['title']}, {best:.0%} right. check box A.", True, key=f"stuck-{lesson}")
         if time.time() - last_rec > args.record_every * 60:
             recorder.save(brain, lesson, steps, attempts, seed=it, noise=.05); last_rec = time.time()
         if args.minutes and time.time() - t0 > args.minutes * 60:
