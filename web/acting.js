@@ -15,7 +15,7 @@ const MOOD = {
   // he knows
   expert: { upL: 19, upR: 19, lo: -42, tilt: 0, brL: .001, brR: .001, brT: 0, pup: 1.06, mw: 22, mm: -.0235, me: -.0165, hp: -2 },
   // standing there, being looked at. only for posed intro shots
-  calm: { upL: 33, upR: 33, lo: -47, tilt: 0, brL: .002, brR: .002, brT: 0, pup: 1.1, mw: 23, mm: -.0235, me: -.0165 },
+  calm: { upL: 33, upR: 33, lo: -47, tilt: 0, brL: .002, brR: .002, brT: 0, pup: 1.1, mw: 25, mm: -.0245, me: -.0145 },
   sad: { upL: 30, upR: 30, lo: -58, tilt: 15, brL: .001, brR: .001, brT: .42, pup: 1.1, mw: 17, mm: -.019, me: -.0265, gp: -12, hp: 8, sq: -.05 },
   panic: { upL: 85, upR: 85, lo: -80, tilt: 0, brL: .013, brR: .013, brT: .26, pup: .55, mw: 9, mm: -.022, me: -.024, mo: .8, hp: -8, sq: .03 },
   dizzy: { upL: 58, upR: 30, lo: -55, tilt: 4, brL: .008, brR: .001, brT: .2, pup: .8, mw: 24, mm: -.021, me: -.021, mv: .0045, diz: 1 },

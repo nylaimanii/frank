@@ -12,7 +12,7 @@ export function mesh(geo, mat, x = 0, y = 0, z = 0, p) {
 }
 
 // ---- colors. skin is a little bit wet
-const GREEN = new THREE.Color('#7cb85a'), DEEP = new THREE.Color('#62a044'), CREAM = new THREE.Color('#fff3c9'), BLUSH = new THREE.Color('#ef8f7d'), PAD = new THREE.Color('#f0a764');
+const GREEN = new THREE.Color('#6fae4c'), DEEP = new THREE.Color('#58963c'), CREAM = new THREE.Color('#fff3c9'), BLUSH = new THREE.Color('#ef8f7d'), PAD = new THREE.Color('#f0a764');
 const WET = { roughness: .48, clearcoat: .55, clearcoatRoughness: .3 };
 const skin = M('#fff', { vertexColors: true, ...WET }), lidMat = M(GREEN, WET), lidEdge = M('#4d8236', { roughness: .6 }), browMat = M('#477a32', { roughness: .6 });
 const line = new THREE.MeshStandardMaterial({ color: '#46281f', roughness: .7 }), tongueMat = M('#ef7f86');
@@ -141,7 +141,7 @@ export function makeFrank() {
   }
 
   // ---- eyes and glasses
-  const frame = M('#3a2418', { roughness: .22, clearcoat: 1, clearcoatRoughness: .1 }), lens = M('#fff', { transparent: true, opacity: .07, roughness: 0, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
+  const frame = M('#3a2418', { roughness: .22, clearcoat: 1, clearcoatRoughness: .1 }), lens = M('#000', { transparent: true, opacity: .05, roughness: 0, clearcoat: 1, clearcoatRoughness: 0, depthWrite: false });
   const rod = (pts, r, mat, p, n = 40) => { const m = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(v => V(...v))), n, r, 12), mat, 0, 0, 0, p); for (const e of [pts[0], pts[pts.length - 1]]) mesh(new THREE.SphereGeometry(r, 12, 10), mat, ...e, p); return m; };
   const R = .0472, shell = new THREE.SphereGeometry(R, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2); shell.rotateX(Math.PI / 2);
   const eyes = [1, -1].map(y => {
@@ -164,7 +164,7 @@ export function makeFrank() {
   { const m = mesh(new THREE.SphereGeometry(1, 28, 20), line, 0, 0, 0, gasp); m.scale.set(.0055, .02, .0155); m.castShadow = false; const t = mesh(new THREE.SphereGeometry(1, 20, 14), tongueMat, .0012, 0, -.0075, gasp); t.scale.set(.0048, .0115, .0055); t.castShadow = false; }
 
   // ---- red bow tie, soft cloth
-  const tie = new THREE.Group(), wv = weave(), red = M('#d23f27', { roughness: .82, clearcoat: 0, sheen: 1, sheenRoughness: .5, sheenColor: new THREE.Color('#ff9c86'), bumpMap: wv, bumpScale: .6 }), side = THREE.DoubleSide; red.side = side;
+  const tie = new THREE.Group(), wv = weave(), red = M('#c22a1a', { roughness: .85, clearcoat: 0, sheen: .5, sheenRoughness: .5, sheenColor: new THREE.Color('#e2604c'), bumpMap: wv, bumpScale: .6 }), side = THREE.DoubleSide; red.side = side;
   { const d = [Math.cos(-48 * D), 0, Math.sin(-48 * D)], o = [.12, 0, 0], r = reach(o, d); tie.position.set(o[0] + d[0] * (r + .007), 0, o[2] + d[2] * (r + .007)); tie.rotation.y = .42; b.add(tie); }
   const tieX = tie.position.x;
   for (const y of [1, -1]) mesh(sheet(30, 72, (u, a) => {
@@ -172,7 +172,7 @@ export function makeFrank() {
     const T = (.0065 + .0065 * Math.sin(Math.PI * Math.min(1, u * 1.05)) ** .8) * (.12 + .88 * shut), fold = 1 + .3 * (1 - u) * Math.cos(s * 9);
     return [Math.sign(c) * Math.abs(c) ** .8 * T * fold, y * (.004 + .058 * u + .004 * Math.abs(s) * u), s * H * (.985 + .015 * shut)];
   }), red, 0, 0, 0, tie);
-  { const k = mesh(sheet(24, 40, (u, a) => { const f = (u - .5) * Math.PI, e = Math.cos(f) ** .5; return [.0115 * e * Math.cos(a), .0098 * e * Math.sin(a) * (1 + .06 * Math.cos(f * 2)), .0135 * Math.sin(f)]; }), red.clone(), .002, 0, 0, tie); k.material.color.set('#b9341f'); }
+  { const k = mesh(sheet(24, 40, (u, a) => { const f = (u - .5) * Math.PI, e = Math.cos(f) ** .5; return [.0115 * e * Math.cos(a), .0098 * e * Math.sin(a) * (1 + .06 * Math.cos(f * 2)), .0135 * Math.sin(f)]; }), red.clone(), .002, 0, 0, tie); k.material.color.set('#a82416'); }
 
   // ---- the ridiculously tiny hat
   const hat = new THREE.Group(); hat.position.set(HX + .004, 0, 0); hat.position.z = reach([HX + .004, 0, .05], [0, 0, 1]) + .05 - .004; hat.scale.setScalar(1.3); head.add(hat);
