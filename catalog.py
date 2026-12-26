@@ -2,7 +2,7 @@
 
   python catalog.py           film what's missing, fails first, then write both files
   python catalog.py --write   only write the files
-  python catalog.py --refilm  film the whole story again, for when frank or the kitchen looks different
+  python catalog.py --refilm intro   film those again, for when frank or the kitchen looks different. no name = everything
 
 Every sentence comes from the run data. If a clip has no reason, it isn't listed.
 """
@@ -158,6 +158,25 @@ def intro(p):
     return out
 
 
+def log_links(runs, listed):
+    """Frank's log: the clip that goes with each turning point and each fix. A writes video/turning_points.json, this answers in footage/log_clips.json.
+    Always a real recording. If the closest one is from a different moment, it says how far off."""
+    try: points = json.loads((ROOT / "video" / "turning_points.json").read_text())
+    except (OSError, ValueError): return
+    def near(L, steps, after=None):
+        rs = [r for r in runs if r["lesson"] == L and (after is None or (r["steps"] >= steps if after else r["steps"] <= steps)) and f"L{L:02d}/{r['id']}_whole_wide.mp4" in listed]
+        if not rs: return None
+        r = min(rs, key=lambda r: (abs(r["steps"] - steps), r["id"])); d = r["steps"] - steps; h = abs(d) * .04 / 3600; how = f"{h:.1f} frank hours" if h >= 1 else f"{h * 60:.0f} frank minutes"
+        fails_ = [e for e in listed.values() if e["run"] == r["id"] and e["type"] == "fail" and e["wide"] is None and "_whole" not in e["file"]]
+        return dict(file=f"L{L:02d}/{r['id']}_whole_wide.mp4", tries=tries(r), what=result(r), fail=fails_[0]["file"] if fails_ else None, off="right then" if h * 60 < 1 else f"closest recording, {how} {'later' if d > 0 else 'earlier'}")
+    out = {}
+    for p in points:
+        if p.get("test_frank"): out[p["id"]] = dict(clips=[], note="No clip. That was a test frank before this mac, and he wasn't recorded."); continue
+        got = [near(p["lesson"], p["steps"], False), near(p["lesson"], p["steps"], True)] if p.get("fix") else [near(p["lesson"], p["steps"])]
+        out[p["id"]] = dict(clips=[dict(c, when=w) for c, w in zip(got, ("before", "after") if p.get("fix") else ("then",)) if c], note="" if any(got) else "No recording of this lesson yet.")
+    f = FOOT / "log_clips.json.tmp"; f.write_text(json.dumps(out, indent=1)); f.rename(FOOT / "log_clips.json")
+
+
 def asked(by):
     """Angles Nyla asked for on the page."""
     q = ROOT / "runs" / "film_queue.jsonl"
@@ -185,7 +204,7 @@ def piece(r, s, v):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--write", action="store_true"); ap.add_argument("--refilm", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--write", action="store_true"); ap.add_argument("--refilm", nargs="?", const="", metavar="PART"); a = ap.parse_args()
     runs = fails.index(); FOOT.mkdir(exist_ok=True); montage.CLIPS.mkdir(parents=True, exist_ok=True)
     if not runs: return
     lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); by = {r["id"]: r for r in runs}; moments = {r["id"]: fails.find(fails.load(r["id"])) for r in runs}
@@ -200,7 +219,7 @@ def main():
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
     fresh = set()
-    there = lambda e: (FOOT / e["file"]).exists() and (not a.refilm or e["file"] in fresh)
+    there = lambda e: (FOOT / e["file"]).exists() and (a.refilm is None or a.refilm not in e["file"] or e["file"] in fresh)
     sig = lambda e: [piece(*p).name for p in e["parts"]]; strip = lambda e: {k: v for k, v in e.items() if k not in ("job", "parts", "sig")}
     def write():
         have = {str(p.relative_to(FOOT)) for p in FOOT.rglob("*.mp4") if not p.name.endswith(".part.mp4")}; listed = {e["file"]: strip(e) for e in want if e["file"] in have}
@@ -210,12 +229,12 @@ def main():
         listed = {f: e for f, e in listed.items() if not e.get("wide") or e["wide"] in listed}          # never an alternate without its wide
         rank = lambda e: (order.index(e["group"]), e["extra"]); rows = sorted(listed.values(), key=rank); tmp = FOOT / "clips.json.tmp"; tmp.write_text(json.dumps(rows, indent=1)); tmp.rename(FOOT / "clips.json")
         if not a.write: KEEP.write_text(json.dumps(known))
-        story(rows, missing, order); print(f"{len(rows)} clips listed, {sum(not e['extra'] for e in rows)} in the story", flush=True)
+        log_links(runs, listed); story(rows, missing, order); print(f"{len(rows)} clips listed, {sum(not e['extra'] for e in rows)} in the story", flush=True)
     order = ["the whole journey", "meet frank", *(l["title"] for l in LESSONS)]
     if a.write: return write()
     def shoot(es):
         es = [e for e in es if not there(e)]; montage.shoot([dict(job=dict(e["job"], width=1920, height=1080, out=str(FOOT / e["file"])), secs=e["secs"]) for e in es]); fresh.update(e["file"] for e in es)
-    if a.refilm: montage.FORCE = True
+    if a.refilm is not None: montage.FORCE = True
     jobs = [e for e in want if "job" in e]; whole = [e for e in jobs if e["file"].endswith("_whole_wide.mp4")]
     shoot(whole)
     for e in (e for e in want if "parts" in e):                              # time lapses first, they only need the whole run wides

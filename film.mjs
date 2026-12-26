@@ -15,7 +15,7 @@ let chromium;
 
 async function camera() {
   chromium ??= (await import(process.env.PLAYWRIGHT || 'playwright-core').then(m => m.default ?? m)).chromium;
-  const flags = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+  const flags = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--force-color-profile=srgb'] : ['--force-color-profile=srgb', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const o = { args: flags }; let b; try { b = await chromium.launch({ ...o, channel: 'chrome' }); } catch { b = await chromium.launch(o); }
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   await p.goto(URL_ + '/film.html'); await p.waitForFunction('window.ready', null, { timeout: 90000 }); return { b, p };
@@ -43,12 +43,13 @@ if (arg('watch', false)) {
   const doneF = path.join(RUNS, 'filmed.json'); let done; try { done = new Set(JSON.parse(fs.readFileSync(doneF, 'utf8'))); } catch { done = new Set(); }
   const mark = ks => { for (const k of ks) done.add(k); fs.writeFileSync(doneF, JSON.stringify([...done])); }, sleep = s => new Promise(r => setTimeout(r, s * 1000)), born = age();
   const run = f => new Promise(ok => { const log = fs.openSync(path.join(RUNS, 'camera.log'), 'a'); spawn(PY, ['-u', f], { cwd: ROOT, stdio: ['ignore', log, log] }).on('close', c => { fs.closeSync(log); console.log(c ? `${f} failed, see runs/camera.log` : `${f} done`); ok(!c); }).on('error', () => ok(false)); });
-  console.log('camera crew is rolling'); let edit = !fs.existsSync(path.join(ROOT, 'video', 'rough_cut.mp4')), tries = 0;
+  console.log('camera crew is rolling'); let edit = !fs.existsSync(path.join(ROOT, 'video', 'rough_cut.mp4')), tries = 0, points = 0; const stamp = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
   for (;;) {
     if (age() !== born) { console.log('new camera, restarting'); process.exit(0); }   // start.sh brings it right back
-    const asked = read('film_queue.jsonl').map((j, i) => [`q${i}_${j.id}`, j]).filter(([k]) => !done.has(k)), fresh = read('index.jsonl').map(m => m.id).filter(k => !done.has(k));
+    const asked = read('film_queue.jsonl').map((j, i) => [`q${i}_${j.id}`, j]).filter(([k]) => !done.has(k)), fresh = read('index.jsonl').map(m => m.id).filter(k => !done.has(k)); const pts = stamp(path.join(ROOT, 'video/turning_points.json'));
     if (asked.length) { let cam; for (const [k, j] of asked) { try { cam ??= await camera(); await film(cam.p, { id: j.id, shot: j.shot, slow: j.slow ? 4 : 1 }); } catch (e) { console.error('camera problem:', e.message.split('\n')[0]); await cam?.b.close().catch(() => {}); cam = null; } mark([k]); } await cam?.b.close().catch(() => {}); }
-    if (fresh.length || asked.length) {
+    if (fresh.length || asked.length || pts !== points) {
+      points = pts;
       if (await run('catalog.py') || ++tries > 3) { tries = 0; mark(fresh); if (fresh.some(k => /^L\d+_\d+_passed$/.test(k))) edit = true; } else { await sleep(20); continue; }
     } else if (edit) { edit = !(await run('montage.py')) && ++tries < 3; if (!edit) tries = 0; }
     await sleep(5);

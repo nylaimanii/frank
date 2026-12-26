@@ -101,11 +101,10 @@ def shoot(clips):
     if any([p.wait() for p in ps]): sys.exit("some clips didn't film, so nothing was put together. run it again to pick up where it stopped")
 
 
-def tell_nyla(name, secs, lesson):
-    """Once per passed lesson, never for a plain rebuild. The words are notify.py's job, this only hands over the facts."""
-    try: from frank.notify import video
-    except ImportError: print("notify.py has no video() yet, so nobody was texted", flush=True); return
-    video(name=name, secs=round(secs), lesson=lesson, key=f"video_{name}_L{lesson:02d}")
+def tell_nyla(name, lesson):
+    """Once per passed lesson, never for a plain rebuild. notify.py picks the words and remembers what it already said."""
+    from frank.notify import say
+    say("video", what="the whole burger video" if name == "final_burger" else f"the cut through lesson {lesson}")
 
 
 tc = lambda s: f"{int(s // 60):02d}:{s % 60:04.1f}"
@@ -147,7 +146,7 @@ def main():
     shoot([c for cs in cuts.values() for c in cs])
     for k, c in cuts.items(): build(k, c)
     if not a.only: (OUT / "shotlist.md").write_text("\n".join(doc))
-    if not a.only and passed: tell_nyla("final_burger" if fb else "rough_cut", sum(c["secs"] for c in (fb or story)), max(passed))
+    if not a.only and passed: tell_nyla("final_burger" if fb else "rough_cut", max(passed))
     print("built", ", ".join(cuts), flush=True)
 
 
