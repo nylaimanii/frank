@@ -4,6 +4,7 @@ const num = n => Math.max(1, n).toLocaleString('en-US'), phone = matchMedia('(ma
 const box = $('.stage'), s = new Stage($('.stage canvas'), phone ? { shadows: 1024 } : {});
 let data = { runs: [], lessons: [], footage: [], progress: [] }, t = 0, speed = 1, playing = true, hold = 0, last = performance.now(), dirty = true, seen = true;
 let cur = null, live = true, liveAt = 0, next = null, want = 0, tab = 'fails', shown = 24, key = '';
+s.shot = 'wide'; const frame = () => box.classList.toggle('wide', s.shot === 'wide'); frame();
 const fit = () => { s.size(box.clientWidth, box.clientHeight); dirty = true; }; new ResizeObserver(fit).observe(box); fit();
 new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(box);      // don't draw what nobody sees, he needs the computer to train
 
@@ -45,7 +46,7 @@ $('#first').onclick = () => { if (!stops.length) return; goLive(false); $('#when
 $('#live').onclick = () => { play(true); goLive(true); };
 
 // ---- buttons
-for (const n of SHOTS) { const b = el('button', n === s.shot ? 'on' : '', n); b.onclick = () => { s.shot = n; dirty = true; for (const x of $('#shots').children) x.classList.toggle('on', x === b); }; $('#shots').append(b); }
+for (const n of [...SHOTS].sort((a, b) => (b === 'wide') - (a === 'wide'))) { const b = el('button', n === s.shot ? 'on' : '', n); b.onclick = () => { s.shot = n; frame(); dirty = true; for (const x of $('#shots').children) x.classList.toggle('on', x === b); }; $('#shots').append(b); }
 $('#play').onclick = () => play(!playing);
 $('#slow').onclick = () => { speed = speed === 1 ? .25 : 1; $('#slow').classList.toggle('on', speed !== 1); };
 $('#clip').oninput = e => { t = e.target.value * (s.dur || 0); dirty = true; play(false); };
@@ -79,28 +80,45 @@ function notes(c, v) {         // the words beside a video. with v, the moments 
   }
   return d;
 }
-function big(c) {
-  const v = el('video'), x = el('button', 'shut', 'close'); v.src = vid(c.file); v.controls = v.playsInline = v.autoplay = v.loop = true;
-  x.onclick = () => $('#big').close(); const n = notes(c, v); n.append(x); $('#big').replaceChildren(v, n); $('#big').showModal(); play(false);
+const angle = c => c.slow > 1 ? 'slow mo' : c.angle ?? 'wide';
+function angles(m, on, pick) { const d = el('div', 'angles'); if (m.alts.length) for (const c of [m, ...m.alts]) { const b = el('button', c === on ? 'on' : '', angle(c)); b.onclick = () => pick(c); d.append(b); } return d; }
+function big(m, first = m) {   // one moment. switching angle stays at the same second
+  const v = el('video'), side = el('div'), left = el('div'); let now = null;
+  v.controls = v.playsInline = v.autoplay = v.loop = true;
+  const pick = c => {
+    const at = now ? v.currentTime / (now.slow || 1) * (c.slow || 1) : 0, x = el('button', 'shut', 'close'); now = c;
+    v.src = vid(c.file); v.onloadedmetadata = () => { v.currentTime = Math.min(at, v.duration - .05); }; x.onclick = () => $('#big').close();
+    const n = notes(c, v); n.append(x); side.replaceChildren(n); left.replaceChildren(v, angles(m, c, pick)); v.play().catch(() => { });
+  };
+  pick(first); $('#big').replaceChildren(left, side); $('#big').showModal(); play(false);
 }
 $('#big').onclose = () => { $('#big').replaceChildren(); play(true); };
 $('#big').onclick = e => { if (e.target === $('#big')) $('#big').close(); };
 function clipCard(c) {
   const d = el('article', 'clip'), b = el('button', 'thumb'), v = el('video'); b.setAttribute('aria-label', 'play ' + c.title);
-  v.dataset.src = vid(c.file) + '#t=0.1'; v.muted = v.playsInline = true; v.preload = 'metadata'; v.tabIndex = -1; near.observe(v); b.append(v); b.onclick = () => big(c); d.append(b, notes(c)); return d;
+  v.dataset.src = vid(c.file) + '#t=0.1'; v.muted = v.playsInline = true; v.preload = 'metadata'; v.tabIndex = -1; near.observe(v); b.append(v); b.onclick = () => big(c);
+  const left = el('div'); left.append(b, angles(c, null, a => big(c, a))); d.append(left, notes(c)); return d;
 }
 const opened = new Set();
-function story() {             // clips.json is already in story order. until it exists, just show what's been filmed
-  const have = new Set(data.footage), groups = new Map(); let cs = (data.clips ?? []).filter(c => have.has(c.file));
-  if (!cs.length) cs = data.footage.filter(f => !f.includes('.part')).map(f => {
-    const id = f.split('/').pop().replace('.mp4', ''), m = data.runs.find(r => id === r.id || id.startsWith(r.id + '_'));
-    return { file: f, group: 'no notes yet', title: m?.title ?? 'frank', tries: m?.attempt, type: /FAIL/.test(id) ? 'fail' : undefined };
+function filmed() {            // until clips.json exists, just show what's been filmed
+  const have = new Set(data.footage), cs = (data.clips ?? []).filter(c => have.has(c.file)); if (cs.length) return cs;
+  return data.footage.filter(f => !f.includes('.part')).map(f => {
+    const id = f.split('/').pop().replace('.mp4', ''), m = data.runs.find(r => id === r.id || id.startsWith(r.id + '_')), fail = /FAIL/.test(id);
+    return { file: f, group: m?.title ?? 'no notes yet', title: m?.title ?? 'frank', tries: m?.attempt, run: m?.id, secs: fail ? 'fail' : 'all', type: fail ? 'fail' : undefined, slow: /slow$/.test(id) ? 4 : 1, angle: id.split('_').pop() };
   });
-  for (const c of cs) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
-  return [...groups].flatMap(([name, all]) => {
-    const spare = all.filter(c => c.extra), out = [el('h2', '', name), ...all.filter(c => !c.extra || opened.has(name)).map(clipCard)];
-    if (spare.length && !opened.has(name)) { const b = el('button', 'spare', 'more angles'); b.onclick = () => { opened.add(name); list(); }; out.push(b); }
-    return out;
+}
+function story() {             // one card per moment: the wide, with its other angles under it. time lapses first, then story order
+  const all = filmed().map(c => ({ ...c, alts: [] })), lapse = c => /lapse/.test(c.type ?? ''), main = c => lapse(c) || c.posed || (!c.wide && c.angle === 'wide' && !(c.slow > 1));
+  const wides = all.filter(main), by = new Map(wides.map(c => [c.file, c])), groups = new Map([['time lapses', []]]), lost = [];
+  const real = c => typeof c.secs === 'number' ? c.secs / (c.slow || 1) : c.secs, same = (a, b) => a === b || Math.abs(a - b) < .15;
+  for (const c of all) if (!main(c)) { const w = by.get(c.wide) ?? (c.wide ? null : wides.find(w => w.run && w.run === c.run && !lapse(w) && same(real(w), real(c)))); w ? w.alts.push(c) : lost.push(c); }
+  for (const c of wides) { if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
+  if (lost.length) groups.set('no wide yet', lost);
+  return [...groups].filter(([, cs]) => cs.length).flatMap(([name, cs]) => {
+    const spare = cs.some(c => !c.extra) && name !== 'no wide yet' ? cs.filter(c => c.extra) : [], shut = !opened.has(name), out = [el('h2', '', name)];
+    const more = t => { const b = el('button', 'spare', t); b.onclick = () => { opened.add(name); list(); }; return b; };
+    if (name === 'no wide yet' && shut) return [...out, more(`show ${cs.length}`)];
+    out.push(...cs.filter(c => !shut || !spare.includes(c)).map(clipCard)); if (spare.length && shut) out.push(more('more')); return out;
   });
 }
 function list() {
