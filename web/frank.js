@@ -125,6 +125,7 @@ export function makeFrank() {
   const bod = new THREE.SkinnedMesh(bodyGeo(), skin); bod.castShadow = bod.receiveShadow = true; bod.frustumCulled = false; b.add(bod); bod.add(chest, neck); bod.updateMatrixWorld(true); bod.bind(new THREE.Skeleton([chest, neck, throat]));
   const head = new THREE.Group(); head.position.copy(NECK).negate(); neck.add(head);
 
+  const paws = {}, soles = {};
   // ---- limbs. 4 fingers in front, 5 webbed toes in back, like a real one
   for (const s of ['l', 'r']) {
     const y = s === 'l' ? 1 : -1;
@@ -133,11 +134,13 @@ export function makeFrank() {
     const f = new Clay().limb([0, 0, 0], [.045, .006 * y, -.012], .0205, .017), toes = [];
     for (let i = 0; i < 5; i++) { const t = i / 2 - 1, L = .142 - .03 * t * t, a = t * .5 + .06 * y, tip = [L * Math.cos(a), L * Math.sin(a), -.0185]; toes.push(tip); f.limb([.03, .004 * y + t * .012, -.012], tip, .0125, .0075).ball(1, tip, PAD, [.0155, .0155, .0105]); }
     const web = new THREE.Shape(); web.moveTo(.02, -.012); toes.forEach((p, i) => { const k = .84; if (!i) web.lineTo(p[0] * k, p[1] * k); else { const q = toes[i - 1]; web.quadraticCurveTo((p[0] + q[0]) * .33, (p[1] + q[1]) * .33, p[0] * k, p[1] * k); } }); web.lineTo(.02, .012);
-    f.add(new THREE.ExtrudeGeometry(web, { depth: .004, bevelEnabled: false, curveSegments: 8 }), new THREE.Matrix4().makeTranslation(0, 0, -.0215), DEEP).mesh(skin, parts[s + '_foot']);
+    f.add(new THREE.ExtrudeGeometry(web, { depth: .004, bevelEnabled: false, curveSegments: 8 }), new THREE.Matrix4().makeTranslation(0, 0, -.0215), DEEP).mesh(skin, soles[s] = new THREE.Group()); parts[s + '_foot'].add(soles[s]);
     new Clay().limb([0, 0, 0], [-.01, .03 * y, -.055], .0305, .0195).mesh(skin, parts[s + '_arm']);
-    const h = new Clay().limb([0, 0, 0], [.02, 0, -.045], .0195, .015);
-    for (let i = 0; i < 4; i++) { const t = (i - 1.5) / 1.5, a = t * .85, L = .05 - .008 * t * t, tip = [.016 + L * Math.cos(a), L * Math.sin(a), -.064]; h.limb([.018, t * .006, -.05], tip, .0105, .0068).ball(1, tip, PAD, [.0122, .0122, .0095]); }
-    h.mesh(skin, parts[s + '_hand']);
+    new Clay().limb([0, 0, 0], [.022, 0, -.049], .0195, .0145).mesh(skin, parts[s + '_hand']);
+    // fingers bend at the wrist, so they lie flat when the palm is on the floor
+    const paw = paws[s] = new THREE.Group(), h = new Clay(); paw.position.set(.025, 0, -.05); parts[s + '_hand'].add(paw);
+    for (let i = 0; i < 4; i++) { const t = (i - 1.5) / 1.5, a = t * .85, L = .05 - .008 * t * t, tip = [-.009 + L * Math.cos(a), L * Math.sin(a), -.0165]; h.limb([-.005, t * .006, -.002], tip, .0115, .0068).ball(1, tip, PAD, [.0122, .0122, .0095]); }
+    h.mesh(skin, paw);
   }
 
   // ---- eyes and glasses
@@ -198,7 +201,7 @@ export function makeFrank() {
   }
 
   // ---- acting
-  let show = null; const inv = new THREE.Quaternion(), up = V(), c = V(), w = V(), eul = new THREE.Euler(0, 0, 0, 'ZYX');
+  let show = null; const inv = new THREE.Quaternion(), up = V(), Z = V(0, 0, 1), bend = new THREE.Quaternion(), c = V(), w = V(), eul = new THREE.Euler(0, 0, 0, 'ZYX');
   const load = r => { run = r; show = act(r); };
   // x: frame number (can be in between), cam: where the camera is, in sim axes
   // fov: together with the distance it says how small he is on screen. the smaller he is, the more his body acts. his legs and arms always stay true to the run
@@ -236,6 +239,14 @@ export function makeFrank() {
     for (const y of [1, -1]) { under(EYE[0] - .014, EYE[1] * y, EYE[2] - .008, .051); under(EYE[0] + .051, EYE[1] * y * 1.12, EYE[2], .05, true); under(EYE[0] + .02, EYE[1] * y, EYE[2] + .052, .006); }
     under(hat.position.x, 0, hat.position.z + .042, .034);
     root.position.z = b.position.z > -.05 && Math.abs(b.position.x) < 2.7 && b.position.y > -1.2 ? -low : 0;
+    for (const s in paws) {
+      const h = parts[s + '_hand'], paw = paws[s]; w.copy(paw.position).applyQuaternion(h.quaternion).add(h.position);
+      up.set(0, 0, 1).applyQuaternion(inv.copy(h.quaternion).invert()); const ang = up.angleTo(Z), down = step(.055, .03, w.z) * step(-.03, .0, w.z) * step(80 * D, 55 * D, ang);
+      paw.quaternion.identity().slerp(bend.setFromUnitVectors(Z, up), down);
+      // the physics foot rests on its heel. lay the drawn one flat, unless he's pushing off
+      const f = parts[s + '_foot'], sole = soles[s], fz = f.position.z; up.set(0, 0, 1).applyQuaternion(inv.copy(f.quaternion).invert());
+      const flat = step(.046, .034, fz) * step(-.01, .015, fz) * step(45 * D, 28 * D, up.angleTo(Z)); sole.quaternion.identity().slerp(bend.setFromUnitVectors(Z, up), flat); sole.position.copy(up).multiplyScalar((.029 - fz) * flat);
+    }
     lick(x, far);
     const z = b.position.z, over = Math.abs(b.position.x) < 2.65 && b.position.y > -1.1 && b.position.y < .75; blob.visible = over; blob.position.set(b.position.x, b.position.y, .003 - root.position.z); blob.scale.setScalar(.52 + z * .5); blob.material.uniforms.o.value = .75 * step(.42, .08, z);
   }
