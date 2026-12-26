@@ -9,7 +9,7 @@ Every sentence comes from the run data. If a clip has no reason, it isn't listed
 import argparse, fcntl, hashlib, json, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-import fails, montage
+import fails, montage, timelapse
 from frank.lessons import BY_ID, LESSONS
 
 ROOT = Path(__file__).resolve().parent
@@ -159,7 +159,7 @@ def intro(p):
 
 
 def log_links(runs, listed):
-    """Frank's log: the clip that goes with each turning point and each fix. A writes video/turning_points.json, this answers in footage/log_clips.json.
+    """Frank's log: the clip that goes with each turning point and each fix. A writes video/turning_points.json, this answers in runs/log_clips.json (all the details) and video/frank_log_clips.json (one clip each, for the log).
     Always a real recording. If the closest one is from a different moment, it says how far off."""
     try: points = json.loads((ROOT / "video" / "turning_points.json").read_text())
     except (OSError, ValueError): return
@@ -168,13 +168,14 @@ def log_links(runs, listed):
         if not rs: return None
         r = min(rs, key=lambda r: (abs(r["steps"] - steps), r["id"])); d = r["steps"] - steps; h = abs(d) * .04 / 3600; how = f"{h:.1f} frank hours" if h >= 1 else f"{h * 60:.0f} frank minutes"
         fails_ = [e for e in listed.values() if e["run"] == r["id"] and e["type"] == "fail" and e["wide"] is None and "_whole" not in e["file"]]
-        return dict(file=f"L{L:02d}/{r['id']}_whole_wide.mp4", tries=tries(r), what=result(r), fail=fails_[0]["file"] if fails_ else None, off="right then" if h * 60 < 1 else f"closest recording, {how} {'later' if d > 0 else 'earlier'}")
+        return dict(near=h <= 2, file=f"L{L:02d}/{r['id']}_whole_wide.mp4", tries=tries(r), what=result(r), fail=fails_[0]["file"] if fails_ else None, off="right then" if h * 60 < 1 else f"closest recording, {how} {'later' if d > 0 else 'earlier'}")
     out = {}
     for p in points:
         if p.get("test_frank"): out[p["id"]] = dict(clips=[], note="No clip. That was a test frank before this mac, and he wasn't recorded."); continue
         got = [near(p["lesson"], p["steps"], False), near(p["lesson"], p["steps"], True)] if p.get("fix") else [near(p["lesson"], p["steps"])]
         out[p["id"]] = dict(clips=[dict(c, when=w) for c, w in zip(got, ("before", "after") if p.get("fix") else ("then",)) if c], note="" if any(got) else "No recording of this lesson yet.")
-    f = FOOT / "log_clips.json.tmp"; f.write_text(json.dumps(out, indent=1)); f.rename(FOOT / "log_clips.json")
+    for f, d in ((ROOT / "runs" / "log_clips.json", out), (ROOT / "video" / "frank_log_clips.json", {k: v["clips"][0]["file"] for k, v in out.items() if v["clips"] and v["clips"][0]["near"] and v["clips"][0]["when"] == "then"})):
+        t = f.with_suffix(".tmp"); t.write_text(json.dumps(d, indent=1)); t.replace(f)      # the log page wants one clip each, and only if it's really from around then. fixes were tested on copies, so they have no clip there
 
 
 def asked(by):
@@ -185,6 +186,26 @@ def asked(by):
         if not r or (j["shot"] == "wide" and slow == 1): continue
         e = moment(r, "whole", "progress", f"try {tries(r):,}", result(r), "", alts=[(j["shot"], slow, "You asked for this angle.")] if j["shot"] != "wide" else [("wide", slow, "You asked for this angle.")])[-1]
         e.update(file=f"L{r['lesson']:02d}/{r['id']}_{j['shot']}{'_slow' if slow > 1 else ''}.mp4", wide=f"L{r['lesson']:02d}/{r['id']}_whole_wide.mp4", extra=True, title=f"try {tries(r):,}, {j['shot']}{', slow motion' if slow > 1 else ''}"); e.pop("job"); yield e
+
+
+def tries_lapse(name, title, group, L, key):
+    """The real time lapse (timelapse.py), or nothing if there aren't enough tries yet."""
+    p = timelapse.best(key)
+    if not p: return None
+    n = len(p["ids"]); e = dict(file=f"timelapse/{name}_tries.mp4", moment=f"{name}_tries", wide=None, group=group, type="time lapse", title=title, lesson=L, tries=p["last"], angle="wide", angle_why="the camera is locked in one spot, so he's the only thing that changes", slow=1, speed="12x, slows to 6x, normal speed for the turning points", posed=False, fact=None, step=None, extra=False, run=None,
+                    what=f"{n} different tries flying by, from try {p['first']:,} to try {p['last']:,}. It slows down for {p['moments']} turning points and plays those at normal speed." + ("" if p["frank"] == "first" else " This is a second frank who learned from zero the same way, not the real one."),
+                    why="Shows him getting better without anyone explaining it.", watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], secs=round(len(p["frames"]) / 30, 1), frank=p["frank"], timecodes=p["codes"], had=p["had"], source=p["source"], passed=key != "journey" and timelapse.finished(key, p["frank"] == "second"))
+    e["plan"] = p; return e
+
+
+def film_tries(e):
+    """Filmed in pieces at the same time, then joined. A piece always starts on a new try."""
+    p, fr = e["plan"], e["plan"]["frames"]; n = montage.WORKERS * 2; cuts = [0]
+    for k in range(1, n):
+        i = next((i for i in range(len(fr) * k // n, len(fr)) if fr[i][0] != fr[i - 1][0]), len(fr))
+        if i > cuts[-1] and i < len(fr): cuts.append(i)
+    key = hashlib.sha1((json.dumps([p["ids"], fr]) + montage.LOOK).encode()).hexdigest()[:12]; parts = [dict(job=dict(id="tries", shot="wide", ids=p["ids"], frames=fr[a:b], out=str(montage.CLIPS / f"t{key}_{a}.mp4")), secs=(b - a) / 30) for a, b in zip(cuts, [*cuts[1:], len(fr)])]
+    timelapse.unpack(p["ids"]); montage.shoot(parts); timelapse.tidy(p["ids"]); n = "tmp_" + Path(e["file"]).stem; montage.build(n, parts); f = FOOT / e["file"]; f.parent.mkdir(exist_ok=True); shutil.move(montage.OUT / f"{n}.mp4", f); timelapse.write_codes(f.with_suffix(".md"), e["title"], p)
 
 
 def assemble(e, lapse_ids):
@@ -209,21 +230,26 @@ def main():
     if not runs: return
     lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); by = {r["id"]: r for r in runs}; moments = {r["id"]: fails.find(fails.load(r["id"])) for r in runs}
     missing, sets, laps = {}, [], []; second = fails.index(lapse=True); lapse_ids = {r["id"] for r in second}
-    laps += lapse("journey", runs, "the whole journey so far", "the whole journey", None, 60, 90)
-    for L in sorted({r["lesson"] for r in runs}):
-        rs = [r for r in runs if r["lesson"] == L]; s, missing[L] = lesson_set(L, rs, [m for r in rs for m in moments[r["id"]]]); sets += s
-        lr = [r for r in second if r["lesson"] == L]; e = lapse(f"L{L:02d}_{BY_ID[L]['key']}", lr or rs, f"{BY_ID[L]['title']}, first try to newest", BY_ID[L]["title"], L, 30, 60)
-        if e and lr: e[0]["what"] += " Recorded with a second frank who learned from zero the same way, just for this time lapse."
-        laps += e
-    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets
+    def lap(name, title, group, L, key, old):
+        e = tries_lapse(name, title, group, L, key); f = f"timelapse/{name}_tries.mp4"; was = known.get(f)
+        if e and was and (FOOT / f).exists() and (was.get("frank"), was.get("source")) == (e["frank"], e["source"]) and e["had"] < was["had"] * 1.25 and e["passed"] == was["passed"] and not a.refilm: e = dict(was)      # only redo it when there's a lot more to show, or he passed
+        if e and (a.write and not (FOOT / f).exists()): return old()
+        return [e] if e else old()                                          # the old kind stays up until there are enough tries
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
+    laps += lap("journey", "the whole journey so far", "the whole journey", None, "journey", lambda: lapse("journey", runs, "the whole journey so far", "the whole journey", None, 60, 90))
+    for L in sorted({r["lesson"] for r in runs}):
+        rs = [r for r in runs if r["lesson"] == L]; s, missing[L] = lesson_set(L, rs, [m for r in rs for m in moments[r["id"]]]); sets += s
+        name = f"L{L:02d}_{BY_ID[L]['key']}"; title = f"{BY_ID[L]['title']}, first try to newest"
+        laps += lap(name, title, BY_ID[L]["title"], L, L, lambda: lapse(name, rs, title, BY_ID[L]["title"], L, 30, 60))
+    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets
     fresh = set()
     there = lambda e: (FOOT / e["file"]).exists() and (a.refilm is None or a.refilm not in e["file"] or e["file"] in fresh)
-    sig = lambda e: [piece(*p).name for p in e["parts"]]; strip = lambda e: {k: v for k, v in e.items() if k not in ("job", "parts", "sig")}
+    sig = lambda e: [piece(*p).name for p in e["parts"]]; strip = lambda e: {k: v for k, v in e.items() if k not in ("job", "parts", "sig", "plan")}
     def write():
-        have = {str(p.relative_to(FOOT)) for p in FOOT.rglob("*.mp4") if not p.name.endswith(".part.mp4")}; listed = {e["file"]: strip(e) for e in want if e["file"] in have}
-        for e in want:
+        now = [known[e["file"]] if "plan" in e and e["file"] not in fresh and e["file"] in known else e for e in want]
+        have = {str(p.relative_to(FOOT)) for p in FOOT.rglob("*.mp4") if not p.name.endswith(".part.mp4")}; listed = {e["file"]: strip(e) for e in now if e["file"] in have}
+        for e in now:
             if e["file"] in have: known[e["file"]] = dict(strip(e), sig=known.get(e["file"], {}).get("sig"))
         for e in [dict(e, extra=True) for e in known.values() if e["type"] != "time lapse"] + list(asked(by)): e["file"] in have and listed.setdefault(e["file"], strip(e))
         listed = {f: e for f, e in listed.items() if not e.get("wide") or e["wide"] in listed}          # never an alternate without its wide
@@ -241,6 +267,8 @@ def main():
         if there(e) and known.get(e["file"], {}).get("sig") == sig(e): continue
         assemble(e, lapse_ids); fresh.add(e["file"]); known[e["file"]] = dict(strip(e), sig=sig(e))
     write(); shoot([e for e in jobs if e["posed"]]); write()
+    for e in want:
+        if "plan" in e: film_tries(e); fresh.add(e["file"]); write()
     shoot([e for e in jobs if e["wide"] is None]); write()                   # every wide before any alternate
     shoot(jobs); write()
 
@@ -253,7 +281,7 @@ def story(rows, missing, order):
         out += [f"## {g}", ""]
         for e in mine:
             n += 1; t = "posed" if e["posed"] else f"{e['tries']:,} {'try' if e['tries'] == 1 else 'tries'} in"; w = e["watch"][0]
-            out += [f"{n}. **{e['title']}** ({e['type']}, {t}, {e['secs']:.0f} s) `{e['file']}`", f"   - what: {e['what']}", f"   - why it's here: {e['why']}", f"   - camera: {e['angle_why']}", "   - watch for: " + ", ".join(f"{w['see']} at {w['t']:.1f} s" for w in e["watch"])] + ([f"   - frog fact: {e['fact']}"] if e["fact"] else []) + [f"   - alternate, same seconds: `{x['file']}`. {x['why']}" for x in rows if x["wide"] == e["file"] and not x["posed"]] + ([f"   - speed: {e['speed']}"] if e["speed"] else [])
+            out += [f"{n}. **{e['title']}** ({e['type']}, {t}, {e['secs']:.0f} s) `{e['file']}`", f"   - what: {e['what']}", f"   - why it's here: {e['why']}", f"   - camera: {e['angle_why']}", "   - watch for: " + ", ".join(f"{w['see']} at {w['t']:.1f} s" for w in e["watch"])] + ([f"   - frog fact: {e['fact']}"] if e["fact"] else []) + [f"   - alternate, same seconds: `{x['file']}`. {x['why']}" for x in rows if x["wide"] == e["file"] and not x["posed"]] + ([f"   - speed: {e['speed']}"] if e["speed"] else []) + (["   - timecodes:"] + [f"     - {l}" for l in timelapse.lines(e["timecodes"])] if e.get("timecodes") else [])
         miss = [m for L, ms in missing.items() if BY_ID[L]["title"] == g for m in ms]
         out += ["", *(["Don't have yet: " + ". ".join(miss) + ".", ""] if miss else [])]
     out += ["## still to come", "", "Each burger step gets its own close up once he can do it for real.", ""] + [f"- step {i}, {s}: lesson {L}, {BY_ID[L]['title']}" for i, s, L in STEPS if not any(e["step"] == i for e in rows)]

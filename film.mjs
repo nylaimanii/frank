@@ -34,6 +34,15 @@ export async function film(p, { id, shot = 'wide', from = 0, to, at, slow = 1, z
   for (let i = 0; i < n; i++) { await p.evaluate(t => window.film.seek(t), from + i / FPS / slow); const j = await p.screenshot({ type: 'jpeg', quality: 93 }); if (!ff.stdin.write(j)) await new Promise(r => ff.stdin.once('drain', r)); }
   ff.stdin.end(); await done; fs.renameSync(tmp, out); console.log('filmed', path.basename(out)); return out;
 }
+// a time lapse: one frame after another, each from its own try. job = {ids: [run ids], frames: [[which id, second in it], ...], out}
+export async function flick(p, { ids, frames, out }) {
+  const v = p.viewportSize(); if (v.width !== 1920 || v.height !== 1080) await p.setViewportSize({ width: 1920, height: 1080 });
+  fs.mkdirSync(path.dirname(out), { recursive: true }); const tmp = out.replace(/\.mp4$/, '.part.mp4');
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', 30, '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const done = new Promise((ok, no) => { ff.on('close', c => c ? no(new Error('ffmpeg failed')) : ok()); ff.on('error', no); }); ff.stdin.on('error', () => {}); let cur = -1;
+  for (const [k, t] of frames) { if (k !== cur) { await p.evaluate(i => window.film.load(i, 'wide', 1), ids[k]); cur = k; } await p.evaluate(t => window.film.seek(t), t); if (!ff.stdin.write(await p.screenshot({ type: 'jpeg', quality: 93 }))) await new Promise(r => ff.stdin.once('drain', r)); }
+  ff.stdin.end(); await done; fs.renameSync(tmp, out); console.log('filmed', path.basename(out));
+}
 const read = f => { try { return fs.readFileSync(path.join(RUNS, f), 'utf8').trim().split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch { return []; } };
 
 const PY = fs.existsSync(path.join(ROOT, '.venv/bin/python')) ? path.join(ROOT, '.venv/bin/python') : 'python3';
@@ -42,16 +51,16 @@ const mine = ['film.mjs'].map(f => path.join(ROOT, f)), age = () => mine.map(f =
 if (arg('watch', false)) {
   const doneF = path.join(RUNS, 'filmed.json'); let done; try { done = new Set(JSON.parse(fs.readFileSync(doneF, 'utf8'))); } catch { done = new Set(); }
   const mark = ks => { for (const k of ks) done.add(k); fs.writeFileSync(doneF, JSON.stringify([...done])); }, sleep = s => new Promise(r => setTimeout(r, s * 1000)), born = age();
-  const run = f => new Promise(ok => { const log = fs.openSync(path.join(RUNS, 'camera.log'), 'a'); spawn(PY, ['-u', f], { cwd: ROOT, stdio: ['ignore', log, log] }).on('close', c => { fs.closeSync(log); console.log(c ? `${f} failed, see runs/camera.log` : `${f} done`); ok(!c); }).on('error', () => ok(false)); });
+  const run = (f, ...more) => new Promise(ok => { const log = fs.openSync(path.join(RUNS, 'camera.log'), 'a'); spawn(PY, ['-u', f, ...more], { cwd: ROOT, stdio: ['ignore', log, log] }).on('close', c => { fs.closeSync(log); console.log(c ? `${f} failed, see runs/camera.log` : `${f} done`); ok(!c); }).on('error', () => ok(false)); });
   console.log('camera crew is rolling'); let edit = !fs.existsSync(path.join(ROOT, 'video', 'rough_cut.mp4')), tries = 0, points = 0; const stamp = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
   for (;;) {
     if (age() !== born) { console.log('new camera, restarting'); process.exit(0); }   // start.sh brings it right back
-    const asked = read('film_queue.jsonl').map((j, i) => [`q${i}_${j.id}`, j]).filter(([k]) => !done.has(k)), fresh = read('index.jsonl').map(m => m.id).filter(k => !done.has(k)); const pts = stamp(path.join(ROOT, 'video/turning_points.json'));
+    const asked = read('film_queue.jsonl').map((j, i) => [`q${i}_${j.id}`, j]).filter(([k]) => !done.has(k)), fresh = read('index.jsonl').map(m => m.id).filter(k => !done.has(k)); const pts = stamp(path.join(ROOT, 'video/turning_points.json')) + stamp(path.join(RUNS, 'tries/second/turning_points.json'));
     if (asked.length) { let cam; for (const [k, j] of asked) { try { cam ??= await camera(); await film(cam.p, { id: j.id, shot: j.shot, slow: j.slow ? 4 : 1 }); } catch (e) { console.error('camera problem:', e.message.split('\n')[0]); await cam?.b.close().catch(() => {}); cam = null; } mark([k]); } await cam?.b.close().catch(() => {}); }
     if (fresh.length || asked.length || pts !== points) {
       points = pts;
       if (await run('catalog.py') || ++tries > 3) { tries = 0; mark(fresh); if (fresh.some(k => /^L\d+_\d+_passed$/.test(k))) edit = true; } else { await sleep(20); continue; }
-    } else if (edit) { edit = !(await run('montage.py')) && ++tries < 3; if (!edit) tries = 0; }
+    } else if (edit) { edit = !(await run('montage.py', '--tell')) && ++tries < 3; if (!edit) tries = 0; }
     await sleep(5);
   }
 } else if (arg('check', false)) {
@@ -60,7 +69,7 @@ if (arg('watch', false)) {
   console.log(bad ? bad + ' problems' : 'every move is clean'); process.exit(bad ? 1 : 0);
 } else if (arg('jobs', false)) {
   const jobs = JSON.parse(fs.readFileSync(arg('jobs'), 'utf8')); let cam = await camera(), failed = 0;
-  for (const j of jobs) for (let go = 0; go < 2; go++) { try { await film(cam.p, j); break; } catch (e) { console.error('camera problem:', j.id, j.shot, e.message.split('\n')[0]); await cam.b.close().catch(() => {}); cam = await camera(); failed += go; } }
+  for (const j of jobs) for (let go = 0; go < 2; go++) { try { await (j.frames ? flick : film)(cam.p, j); break; } catch (e) { console.error('camera problem:', j.id, j.shot, e.message.split('\n')[0]); await cam.b.close().catch(() => {}); cam = await camera(); failed += go; } }
   await cam.b.close(); process.exit(failed ? 1 : 0);
 } else if (arg('id', false)) {
   const { b, p } = await camera(), num = n => arg(n, undefined) === undefined ? undefined : +arg(n);

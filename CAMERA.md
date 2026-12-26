@@ -4,7 +4,7 @@
 - **Every moment gets a wide first**: whole counter, all of frank, camera locked. That's the main clip.
 - **Face, low and top are alternates** of exactly the same seconds, and only when they add something. Never one without its wide.
 - Low = a fall. Face = his reaction. Top = his path, or a gap to a target. Slow motion = a replay, only for the best fail of a lesson.
-- **The time lapse** is the same locked wide, first try to newest. It starts at normal speed, each try is faster than the last, and the newest plays at normal speed.
+- **The time lapse** is the same locked wide, hundreds of different tries in order. More about it at the bottom.
 - Posed is for the intro only, and it has no try number because it isn't a try.
 - `catalog.py` does all of this and writes down why each clip exists. If there's no reason, it doesn't get listed.
 
@@ -46,7 +46,15 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 - The final burger is mostly long, smooth shots. Slow, steady, quiet. He's an expert now and the camera knows it.
 
 ## the time lapse
-The locked wide, first try to newest. Matching the framing is what makes the progress hit. The try number in the corner does the rest.
+`timelapse.py` plans it from the data, `catalog.py` films it.
+
+- hundreds of different tries flying by in order. never one try sped up. the try number is always the real one
+- three speeds: 12x with a split second of each try, easing to 6x and then 2x near a turning point, and normal speed for the whole moment plus a second after. then it speeds up again
+- 4 to 8 moments, all found in the data: firsts, a weird phase, getting worse, a breakthrough. "first time" is only said when every try before it was saved (the first 500 of a lesson). after that it says "first saved try"
+- it ends on a good try at normal speed
+- one frank per time lapse, never both. the timecode list says which one
+- practice stops the instant he tips over, so the second after a fall is the last frame, held. the list says so
+- the timecodes are next to the video in a .md and in video/story.md
 
 ## never
 Fake camera shake, zoom on every beat, meme sounds or pictures, any words at all, emoji, spinning transitions, cutting away before the reaction. If it feels like it's begging for a laugh, cut it.

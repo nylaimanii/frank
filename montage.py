@@ -119,7 +119,7 @@ def table(name, clips):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--only"); ap.add_argument("--list", action="store_true"); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--only"); ap.add_argument("--list", action="store_true"); ap.add_argument("--tell", action="store_true", help="text nyla when it's done. the watcher does this"); a = ap.parse_args()
     runs = fails.index(); by = {r["id"]: r for r in runs}; moments = [m for r in runs for m in fails.find(fails.load(r["id"]))]
     if not runs: sys.exit("no runs yet")
     passed = [r["lesson"] for r in runs if r["tag"] == "passed"]
@@ -146,7 +146,7 @@ def main():
     shoot([c for cs in cuts.values() for c in cs])
     for k, c in cuts.items(): build(k, c)
     if not a.only: (OUT / "shotlist.md").write_text("\n".join(doc))
-    if not a.only and passed: tell_nyla("final_burger" if fb else "rough_cut", max(passed))
+    if a.tell and not a.only and passed: tell_nyla("final_burger" if fb else "rough_cut", max(passed))
     print("built", ", ".join(cuts), flush=True)
 
 
