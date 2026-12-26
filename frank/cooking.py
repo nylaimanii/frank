@@ -8,9 +8,11 @@ Cooking values: 0 raw, 1 perfect, 2 burnt. Seasoning: 0 none, 1 good, 2 way too 
 import numpy as np
 
 TOP = .36                              # worktop height
-PLATE = (2.10, .92, TOP + .008)        # where food lands, middle of the plate
-PAN = (.35, .95, TOP + .053)           # inside of the pan
+# Frank sits up at the counter (edge at y .635) and his tongue gets to about y .9. Everything he uses is nearer than that.
+PLATE = (2.10, .78, TOP + .008)        # where food lands, middle of the plate
+PAN = (.35, .82, TOP + .053)           # inside of the pan
 BOARD_Z = TOP + .03
+LANE = .75                             # y of the groove on the board, food to cut lies in it
 SIDEWAYS = (.7071, 0, .7071, 0)        # lying on its side, slices facing left and right
 FLAT = (1, 0, 0, 0)
 
@@ -26,16 +28,16 @@ ITEMS = {
     "lettuce": _i("sphere", (.065,), .09, (-2.29, .90, SHELF[0] + .065), SIDEWAYS),
     "patty":   _i("cylinder", (.062, .014), .08, (-2.29, .88, SHELF[1] + .014)),
     "cheese":  _i("box", (.055, .055, .007), .02, (-2.06, .88, SHELF[1] + .007)),
-    "bottom":  _i("cylinder", (.064, .012), .03, (1.60, .93, TOP + .014 + .012)),
-    "top":     _i("cylinder", (.064, .023), .035, (1.60, .93, TOP + .014 + .024 + .023)),
-    "pickle":   _i("capsule", (.017, .036), .03, (-.35, .89, TOP + .067)),
-    "pickle_b": _i("capsule", (.017, .036), .03, (-.38, .94, TOP + .067)),
-    "pickle_c": _i("capsule", (.017, .036), .03, (-.32, .94, TOP + .067)),
-    "ketchup": _i("cylinder", (.036, .08), .10, (1.24, .90, TOP + .08)),
-    "mustard": _i("cylinder", (.036, .08), .10, (1.37, .90, TOP + .08)),
-    "salt":    _i("cylinder", (.026, .038), .05, (-.06, .84, TOP + .038)),
-    "pepper":  _i("cylinder", (.026, .038), .05, (.03, .84, TOP + .038)),
-    "jar_lid": _i("cylinder", (.07, .013), .03, (-.35, .92, TOP + .174)),
+    "bottom":  _i("cylinder", (.064, .012), .03, (1.60, .76, TOP + .014 + .012)),
+    "top":     _i("cylinder", (.064, .023), .035, (1.60, .76, TOP + .014 + .024 + .023)),
+    "pickle":   _i("capsule", (.017, .036), .03, (-.35, .71, TOP + .067)),
+    "pickle_b": _i("capsule", (.017, .036), .03, (-.376, .755, TOP + .067)),
+    "pickle_c": _i("capsule", (.017, .036), .03, (-.324, .755, TOP + .067)),
+    "ketchup": _i("cylinder", (.036, .08), .10, (1.24, .74, TOP + .08)),
+    "mustard": _i("cylinder", (.036, .08), .10, (1.37, .74, TOP + .08)),
+    "salt":    _i("cylinder", (.026, .038), .05, (-.06, .72, TOP + .038)),
+    "pepper":  _i("cylinder", (.026, .038), .05, (.03, .72, TOP + .038)),
+    "jar_lid": _i("cylinder", (.07, .013), .03, (-.35, .92, TOP + .174)),      # lesson 5 trains with this one, don't move it
 }
 # For the knife. Each piece is a disc: (name, radius, half height, mass, how far along from the middle).
 # Weld neighbours together. A weld breaks when the blade goes through it. 0 and the last one are the ends.
@@ -58,9 +60,9 @@ def pieces(name):
 # Solid things that stay put: boxes as (middle, half sizes). The drawn kitchen matches these.
 FIXED = {
     "counter": [((.5, 1.0, TOP / 2), (2.25, .35, TOP / 2))],
-    "board": [((-1.15, .93, TOP + .015), (.30, .18, .015))],
-    "bun_board": [((1.60, .93, TOP + .007), (.09, .09, .007))],
-    "stove": [((.55, .95, TOP + .012), (.43, .28, .015))],
+    "board": [((-1.15, .83, TOP + .015), (.30, .18, .015))],
+    "bun_board": [((1.60, .76, TOP + .007), (.09, .09, .007))],
+    "stove": [((.55, .93, TOP + .012), (.43, .28, .015))],
     "fridge": [((-2.18, 1.27, .53), (.31, .03, .51)), ((-2.47, 1.01, .53), (.02, .29, .51)), ((-1.89, 1.01, .53), (.02, .29, .51)),
                ((-2.18, 1.01, .0475), (.27, .27, .0275)), ((-2.18, 1.02, .262), (.27, .23, .008)), ((-2.18, 1.02, .452), (.27, .23, .008)),
                ((-2.18, 1.01, .85), (.27, .29, .19))],
@@ -78,14 +80,15 @@ def _ring(x, y, z, r, half, thick=.004, n=16):
 FIXED["pan"] = [((PAN[0], PAN[1], PAN[2] - .006), (.095, .095, .006))] + _ring(PAN[0], PAN[1], PAN[2] + .014, .132, .018)
 FIXED["pan"] += [((PAN[0], PAN[1], PAN[2] - .006), (.125, .05, .006)), ((PAN[0], PAN[1], PAN[2] - .006), (.05, .125, .006))]
 FIXED["plate"] = [((PLATE[0], PLATE[1], PLATE[2] - .004), (.09, .09, .004))] + _ring(PLATE[0], PLATE[1], PLATE[2] + .003, .118, .007)
+
 FIXED["jar"] = [((-.35, .92, TOP + .007), (.045, .045, .007))] + _ring(-.35, .92, TOP + .08, .056, .08)
 
 # Things on hinges. Name them exactly this in `props` and the kitchen draws them. The body's origin sits at `at`.
+# Lesson 5 uses `fridge_door` straight from here. Tested versions of all of them, plus a loose jar and bottles, are in frank/objects.py.
 HINGES = {
     "fridge_door": dict(at=(-2.49, .71, 0), axis=(0, 0, 1), range=(-1.9, 0), box=((.31, 0, .345), (.31, .035, .31)), handle=(.54, -.055, .42), mass=.25),
-    "knob": dict(at=(.35, .63, TOP - .10), axis=(0, 1, 0), range=(0, 1.6), box=((0, 0, 0), (.036, .018, .036)), mass=.02),
-    # lies along y with the handle toward Frank. 0 = down on the board, 1 = up. Needs a light spring to come back up.
-    "knife": dict(at=(-1.0, 1.06, BOARD_Z + .012), axis=(-1, 0, 0), range=(0, 1.0), box=((0, -.14, .016), (.003, .13, .024)), handle=(0, -.33, .02), mass=.06),
+    "knob": dict(at=(.35, .63, TOP - .10), axis=(0, 1, 0), range=(0, 1.57)),       # 0 = lever pointing right, off. pushed down = on
+    "knife": dict(at=(-1.0, 1.0, BOARD_Z + .012), axis=(-1, 0, 0), range=(0, .55)), # lies along y, handle toward Frank. 0 = down on the board
 }
 
 
@@ -95,14 +98,18 @@ def items_xml(names, cut=()):
     for n in names:
         todo.update(pieces(n) if n in cut else {n: ITEMS[n]})
     j = lambda v: " ".join(f"{x:.4f}" for x in v)
-    return "".join(f'<body name="{n}" pos="{j(b["pos"])}" quat="{j(b["quat"])}"><freejoint name="{n}"/>'
+    # slices are so light that a yank spins them until the physics blows up. a hair of space between them, a bit of drag and softer
+    # welds fix that. tested against many settings, don't make the welds stiffer
+    for n in todo:
+        if n in PIECES: todo[n] = dict(todo[n], size=(todo[n]["size"][0], todo[n]["size"][1] - .0007), drag=' armature=".00005" damping=".0004"')
+    return "".join(f'<body name="{n}" pos="{j(b["pos"])}" quat="{j(b["quat"])}"><joint type="free" name="{n}"{b.get("drag", "")}/>'
                    f'<geom name="{n}" type="{b["type"]}" size="{j(b["size"])}" mass="{b["mass"]}" condim="6" friction="{b["friction"]}"/></body>'
                    for n, b in todo.items())
 
 
 def welds_xml(cut):
     """Weld k of a food is between piece k and piece k+1. Goes inside <equality>."""
-    return "".join(f'<weld name="{n}_w{i}" body1="{n}_{i}" body2="{n}_{i + 1}" solref=".01 1"/>' for n in cut for i in range(len(CUTS[n]) - 1))
+    return "".join(f'<weld name="{n}_w{i}" body1="{n}_{i}" body2="{n}_{i + 1}" solref=".015 1"/>' for n in cut for i in range(len(CUTS[n]) - 1))
 
 
 def fixed_xml(names=tuple(FIXED)):
@@ -193,11 +200,15 @@ class Food:
             w = self._where(name)
             if w is not None: self.out[:, k] |= (w[:, 1] < .68) | (w[:, 0] > -1.86)
         if "jar_lid" in pose:
-            off = pose["jar_lid"][0] - np.array(ITEMS["jar_lid"]["pos"])
-            self.opened |= np.linalg.norm(off, axis=1) > .06
+            lid = pose["jar_lid"][0] - np.array(ITEMS["jar_lid"]["pos"])
+            if "jar" in pose:                                  # a loose jar can be knocked over, so look from the jar
+                j, q = pose["jar"]; lid = _turn(q * np.array([1, -1, -1, -1]), pose["jar_lid"][0] - j) - [0, 0, .133]
+            self.opened |= np.linalg.norm(lid, axis=1) > .05
         w = self._where("pickle")
         if w is not None:
-            clear = (np.hypot(w[:, 0] + .35, w[:, 1] - .92) > .08) | (w[:, 2] > TOP + .20)
+            at = w - np.array([-.35, .74, TOP])
+            if "jar" in pose: at = _turn(pose["jar"][1] * np.array([1, -1, -1, -1]), w - pose["jar"][0])
+            clear = (np.hypot(at[:, 0], at[:, 1]) > .075) | (at[:, 2] > .175) | (at[:, 2] < 0)
             self.whole_pickle |= clear & ~self.cuts["pickle"].any(1)
 
     def _in_pan(self, p, half):
@@ -211,10 +222,11 @@ class Food:
         for k, name in enumerate(SHAKERS):
             if name not in self.pose: continue
             s, sq = self.pose[name]; now[name] = s.copy()
+            # nearly on its side and shaken is enough. a frog can't turn his wrist over
             hole = s + _turn(sq, np.tile([0, 0, ITEMS[name]["size"][1]], (self.n, 1)))
             old = (self._last or {}).get(name, s)
             shake = np.clip(np.linalg.norm(s - old, axis=1) / dt / .3, 0, 1)
-            flow = (_up(sq) < -.2) * (.3 + .7 * shake) * SHAKE * dt
+            flow = (_up(sq) < .3) * (.3 + .7 * shake) * SHAKE * dt
             over = (np.hypot(*(hole - p)[:, :2].T) < .062) & (hole[:, 2] > p[:, 2]) & (np.abs(up) > .7)
             side = np.where(up > 0, 1, 0)                 # it lands on whichever side faces up
             i = np.arange(self.n)
@@ -226,7 +238,8 @@ class Food:
         if name not in self.pose: return
         b, bq = self.pose[name]
         tip = b + _turn(bq, np.tile([0, 0, ITEMS[name]["size"][1]], (self.n, 1)))
-        flows = (press > .2) & (_up(bq) < -.2)
+        flows = (press > .2) & (_up(bq) < .5)                 # tipped over at all. it squirts out a bit, not straight down
+        way = _turn(bq, np.tile([0., 0, 1], (self.n, 1))); way[:, 2] = 0; tip = tip + .04 * way
         hit = np.zeros(self.n, bool); at = np.zeros((self.n, 3))
         if SAUCE_ON[k] in self.pose:
             t, tq = self.pose[SAUCE_ON[k]]
@@ -280,7 +293,7 @@ def read_stack(pose, cuts, sauce):
     if "bottom" in pose and _up(pose["bottom"][1][None])[0] < .7: return [], {}, {}, False
     seen, count = {}, {}
     for name, (p, q) in pose.items():
-        if name in SAUCES + SHAKERS + ("jar_lid",) or name in HINGES: continue
+        if name not in PIECES and name not in ITEMS or name in SAUCES + SHAKERS + ("jar_lid",): continue
         d = np.hypot(*(p - base)[:2])
         if d > .06 or p[2] < base[2] - .005 or p[2] > base[2] + .25: continue
         layer = name

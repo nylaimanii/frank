@@ -1,0 +1,201 @@
+"""Every object alone, in the same physics Frank lives in. python -m unittest tests.test_objects"""
+import unittest
+import numpy as np
+import mujoco
+from mujoco import rollout
+from frank import objects as O, cooking as C
+from frank.body import TONGUE_PULL
+
+HAND = 1.0          # newtons a sticky hand holds
+FULL = mujoco.mjtState.mjSTATE_FULLPHYSICS
+
+
+class World:
+    """no Frank moving, he's parked out of the way. push() is a tongue or a hand with a known strength"""
+    def __init__(self, names, **k):
+        self.m = O.build(names, **k); self.d = mujoco.MjData(self.m); self.at = O.Index(self.m)
+        self.d.qpos[:3] = [0, -1, .16]; mujoco.mj_forward(self.m, self.d); self.start = self.d.xpos.copy()
+
+    def run(self, secs, push=None, each=None):
+        for _ in range(int(secs / .005)):
+            self.d.qfrc_applied[:] = 0
+            for body, spot, force in (push(self) if push else []):
+                b = self.m.body(body).id; p = self.d.xpos[b] + self.d.xmat[b].reshape(3, 3) @ np.array(spot, float)
+                mujoco.mj_applyFT(self.m, self.d, np.array(force, float), np.zeros(3), p, b, self.d.qfrc_applied)
+            mujoco.mj_step(self.m, self.d)
+            if each: each(self)
+        return self
+
+    def angle(self, n): return float(self.d.qpos[self.at.joints[n][0]])
+    def pos(self, n): return self.d.xpos[self.m.body(n).id]
+    def up(self, n): return self.d.xmat[self.m.body(n).id][8]
+    def moved(self, n): return float(np.linalg.norm(self.pos(n) - self.start[self.m.body(n).id]))
+
+
+def toward(mouth, newtons):
+    """a tongue can only pull toward the mouth"""
+    def f(p): v = np.array(mouth, float) - p; return newtons * v / (np.linalg.norm(v) + 1e-9)
+    return f
+
+
+class Fridge(unittest.TestCase):
+    names = ["fridge", "tomato", "lettuce", "patty", "cheese"]
+
+    def test_stays_shut_and_food_stays_on_the_shelves(self):
+        w = World(self.names).run(3); self.assertLess(abs(w.angle("fridge_door")), .02)
+        for n in self.names[1:]: self.assertLess(w.moved(n), .02, n)
+
+    def handle(self, newtons, mouth=(-1.95, .28, .25)):
+        pull = toward(mouth, newtons)
+        done = []
+        def push(w):                               # lets go once the handle is at his face
+            b = w.m.body("fridge_door").id; p = w.d.xpos[b] + w.d.xmat[b].reshape(3, 3) @ np.array([.54, -.055, .3])
+            if np.linalg.norm(p - mouth) < .17: done.append(1)
+            return [] if done else [("fridge_door", (.54, -.055, .3), pull(p))]
+        return push
+
+    def test_a_tenth_of_his_tongue_opens_it(self):
+        w = World(self.names).run(1.5, self.handle(TONGUE_PULL / 10)); self.assertLess(w.angle("fridge_door"), -.5)
+        a = w.angle("fridge_door"); w.run(2); self.assertLess(w.angle("fridge_door"), a + .1)        # stays open
+
+    def test_a_hand_can_push_it_the_rest_of_the_way(self):
+        w = World(self.names); w.d.qpos[w.at.joints["fridge_door"][0]] = -.6
+        w.run(2, lambda w: [("fridge_door", (.5, .035, .3), w.d.xmat[w.m.body("fridge_door").id].reshape(3, 3) @ np.array([0, -HAND, 0]))])
+        self.assertLess(w.angle("fridge_door"), -1.5)
+
+    def test_food_comes_out_when_open(self):
+        for n in self.names[1:]:
+            w = World(self.names); w.d.qpos[w.at.joints["fridge_door"][0]] = -1.8; pull = toward((w.pos(n)[0], .42, .33), 2.5)
+            near = []; w.run(1.5, lambda w: [(n, (0, 0, 0), pull(w.pos(n)))], lambda w: near.append(w.pos(n)[1])); self.assertLess(min(near), .5, n)
+
+
+class Jar(unittest.TestCase):
+    names = ["jar", "pickle", "pickle_b", "pickle_c"]
+
+    def test_stands_there_closed(self):
+        w = World(self.names).run(3)
+        for n in self.names + ["jar_lid"]: self.assertLess(w.moved(n), .035 if "pickle" in n else .01, n)      # pickles lean on the glass
+        f = C.Food(); f.step(.04, w.at.pose(w.d.qpos[None])); self.assertFalse(f.opened[0]); self.assertFalse(f.whole_pickle[0])
+
+    def test_lid_survives_a_bump(self):
+        w = World(self.names).run(.05, lambda w: [("jar_lid", (0, 0, 0), (0, -.5, 0))]).run(1)
+        f = C.Food(); f.step(.04, w.at.pose(w.d.qpos[None])); self.assertFalse(f.opened[0])
+
+    def test_lid_lifts_off(self):
+        w = World(self.names).run(.4, lambda w: [("jar_lid", (0, 0, .007), (0, -.25, .9))])
+        f = C.Food(); f.step(.04, w.at.pose(w.d.qpos[None])); self.assertTrue(f.opened[0]); self.assertGreater(w.up("jar"), .95)
+
+    def test_tips_over_and_a_whole_pickle_rolls_out(self):
+        pull = toward((-.35, .45, .42), 4.)
+        w = World(self.names); f = C.Food(); tilt = []; f_ = lambda w: (f.step(.005, w.at.pose(w.d.qpos[None])), tilt.append(w.up("jar")))
+        w.run(.5, lambda w: [("jar", (0, 0, .11), pull(w.pos("jar") + [0, 0, .11]))], f_).run(2, each=f_)
+        self.assertLess(min(tilt), .3); self.assertTrue(f.opened[0]); self.assertTrue(f.whole_pickle[0])
+
+
+class Stove(unittest.TestCase):
+    def test_off_stays_off(self): self.assertLess(World(["stove"]).run(3).angle("knob"), .05)
+
+    def test_weak_hand_turns_it_on_and_it_stays(self):
+        w = World(["stove"]).run(1.5, lambda w: [("knob", (.08, -.03, .011), (0, 0, -.5))]); self.assertGreater(w.angle("knob"), 1.2)
+        self.assertGreater(w.run(2).angle("knob"), 1.2)
+        f = C.Food(); f.step(.04, {}, knob=[w.angle("knob")]); self.assertTrue(f.stove[0])
+
+    def test_and_off_again(self):
+        w = World(["stove"]); w.d.qpos[w.at.joints["knob"][0]] = 1.5
+        w.run(1.5, lambda w: [("knob", (.08, -.03, 0), (.5, 0, .5))]); self.assertLess(w.angle("knob"), .8)
+
+    def test_patty_lies_in_the_pan(self):
+        w = World(["stove", "patty"], places={"patty": ((C.PAN[0], C.PAN[1], C.PAN[2] + .06), (1, 0, 0, 0))}).run(1.5)
+        f = C.Food(); f.step(.04, w.at.pose(w.d.qpos[None])); p = w.pos("patty")[None]; self.assertTrue(f._in_pan(p, .014)[0])
+
+
+def lying(food, seam):
+    """in the groove, with this seam under the blade"""
+    c = C.CUTS[food]; x = -1.0 - (c[seam][3] + c[seam][1]); return {food: ((x, C.LANE, C.BOARD_Z + max(p[0] for p in c) + .003), C.SIDEWAYS)}
+
+
+class Board(unittest.TestCase):
+    DOWN = staticmethod(lambda w: [("knife", (0, -.42, .02), (0, 0, -HAND * 1.5))])
+
+    def test_blade_springs_back_up(self):
+        w = World(["board"]); a = w.angle("knife"); w.run(1); self.assertGreater(w.angle("knife"), .5)
+        w.run(.7, self.DOWN); self.assertLess(w.angle("knife"), .05); w.run(1.5); self.assertGreater(w.angle("knife"), .5)
+
+    def test_slices_hold_together_until_cut(self):
+        for food in C.CUTS:
+            w = World(["board", food], cut=[food], places=lying(food, 1)); last = len(C.CUTS[food]) - 1
+            gap = lambda: np.linalg.norm(w.pos(f"{food}_0") - w.pos(f"{food}_{last}")); g = gap()
+            w.run(1).run(.5, lambda w: [(f"{food}_0", (0, 0, 0), (0, 0, 3 * 9.81 * C.ITEMS[food]["mass"]))]); self.assertLess(abs(gap() - g), .012, food)
+
+    def test_survives_being_thrown_around(self):
+        """a yank from his tongue must never blow up the physics, that would ruin a training run"""
+        for food in C.CUTS:
+            for trial in range(6):
+                w = World(["board", food], cut=[food], places=lying(food, 1)); rng = np.random.default_rng(trial); g = 9.81 * C.ITEMS[food]["mass"]
+                for _ in range(8):
+                    v = rng.normal(size=3); v = v / np.linalg.norm(v) * 8 * g + [0, 0, g]; w.run(.25, lambda w: [(f"{food}_0", (0, .02, 0), v)])
+                self.assertEqual(sum(x.number for x in w.d.warning), 0, food); self.assertLess(np.abs(w.d.qvel).max(), 400, food)
+
+    def chop(self, food, seam):
+        w = World(["board", food], cut=[food], places=lying(food, seam)); b = O.Blade(w.m)
+        def each(w):
+            b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
+        w.run(1, each=each); self.assertEqual(b.on.min(), 1, food)                       # hanging above it cuts nothing
+        w.run(.8, self.DOWN, each); return w, b
+
+    def test_one_chop_one_cut_in_the_right_place(self):
+        for food in C.CUTS:
+            for seam in range(len(C.CUTS[food]) - 1):
+                w, b = self.chop(food, seam); self.assertEqual(np.flatnonzero(b.broken()[food][0]).tolist(), [seam], food)
+
+    def test_two_chops_make_a_real_slice(self):
+        for food in C.CUTS:
+            w, b = self.chop(food, 0)
+            def each(w): b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
+            w.run(1, each=each)                                                            # blade comes back up
+            q = [w.at.free[f"{food}_{k}"][0] for k in range(1, len(C.CUTS[food]))]; w.d.qpos[q] -= 2 * C.CUTS[food][1][1] + (w.pos(f"{food}_1")[0] - C.CUTS[food][1][1] + 1.0)
+            w.d.qpos[w.at.free[f"{food}_0"][0]] -= .05
+            w.run(.2, each=each).run(.8, self.DOWN, each); self.assertEqual(np.flatnonzero(b.broken()[food][0]).tolist(), [0, 1], food)
+            w.run(.3, lambda w: [(f"{food}_1", (0, 0, 0), (0, 0, 1.))], each); self.assertGreater(w.pos(f"{food}_1")[2] - w.pos(f"{food}_2")[2], .02, food)
+
+    def test_cuts_work_in_the_fast_batch_physics(self):
+        """the trainer runs many Franks through rollout. each needs its own cuts"""
+        m = O.build(["board", "tomato"], cut=["tomato"], places=lying("tomato", 1)); d = mujoco.MjData(m); s = np.zeros(mujoco.mj_stateSize(m, FULL)); mujoco.mj_getState(m, d, s, FULL)
+        b = O.Blade(m, 2); b.on[1] = 0; s = np.repeat(s[None], 2, 0); a = b.at.free["tomato_4"]; s[:, 1 + m.nq + a[1]] = .5
+        ctrl = np.concatenate([np.zeros((2, m.nu)), b.on], 1)[:, None].repeat(60, 1)
+        out, _ = rollout.rollout(m, [mujoco.MjData(m)], s, ctrl, control_spec=O.Blade.spec); q = out[:, -1, 1:]
+        gap = q[:, a[0]] - q[:, b.at.free["tomato_0"][0]]; self.assertLess(abs(gap[0] - .066), .006); self.assertGreater(gap[1], .08)
+
+
+class Loose(unittest.TestCase):
+    def test_everything_on_the_counter_stays_put(self):
+        names = ["bun_board", "bottom", "top", "ketchup", "mustard", "salt", "pepper", "plate"]; w = World(names).run(3)
+        for n in w.at.free: self.assertLess(w.moved(n), .02, n)
+
+    def test_his_tongue_can_lift_every_one(self):
+        for n in ITEMS_LIFT:
+            w = World([n]); start = w.pos(n)[2]; w.run(.4, lambda w: [(n, (0, 0, 0), (0, 0, TONGUE_PULL / 6))]); self.assertGreater(w.pos(n)[2], start + .05, n)
+
+    def test_shaker_salts_the_patty(self):
+        """tipped onto its side and shaken, the way a tongue can hold it"""
+        m = O.build(["salt", "patty"]); at = O.Index(m); f = C.Food(); q = m.qpos0.copy(); a, b = at.free["salt"][0], at.free["patty"][0]
+        q[b:b + 3] = [.0, .75, C.TOP + .014]
+        for k in range(50):
+            q[a:a + 7] = [-.05, .75, .52 + .012 * (k % 2), .7071, 0, .7071, 0]; f.step(.04, at.pose(q[None]))
+        self.assertTrue(.6 < f.season[0, 1, 0] < 1.4)
+
+    def test_bottle_squeezes_on_its_side(self):
+        for n in C.SAUCES:
+            w = World([n], places={}); a = w.at.free[n][0]; w.d.qpos[a:a + 7] = [1.3, .75, C.TOP + .05,    .7071, 0, -.7071, 0]    # lying down, one soft side up
+            w.run(.5); self.assertLess(w.at.squeeze(w.d.qpos[None])[n][0], .2)                                          # its own weight isn't a squeeze
+            pad = max("ab", key=lambda k: w.d.geom_xpos[w.m.body(f"{n}_{k}").geomadr[0]][2]); x = {"a": .046, "b": -.046}[pad]
+            w.run(.4, lambda w: [(f"{n}_{pad}", (x, 0, -.02), (0, 0, -2.))]); self.assertGreater(w.at.squeeze(w.d.qpos[None])[n][0], .9)
+            w.run(.6); self.assertLess(w.at.squeeze(w.d.qpos[None])[n][0], .2)
+
+    def test_nothing_comes_out_unsqueezed(self):
+        w = World(["ketchup"]); f = C.Food(); a = w.at.free["ketchup"][0]; q = w.d.qpos.copy(); q[a + 3:a + 7] = [0, 1, 0, 0]
+        f.step(.04, w.at.pose(q[None]), squeeze=w.at.squeeze(q[None])); self.assertEqual(f.mess[0], 0)
+
+
+ITEMS_LIFT = ["bottom", "top", "ketchup", "mustard", "salt", "pepper", "cheese", "patty"]
+if __name__ == "__main__": unittest.main()

@@ -1,6 +1,6 @@
 // Frank's kitchen. Same axes as the physics: x along the counter, y toward the back wall, z up.
 // load(run) then seek(frame, seconds): every loose thing follows the run file's `props`, and cooks, melts, gets cut and sauced from `food`.
-// Sizes match ITEMS, CUTS and HINGES in frank/cooking.py. Change one, change the other.
+// Sizes match ITEMS, CUTS and HINGES in frank/cooking.py and the shapes in frank/objects.py. Change one, change the other.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mesh } from './frank.js';
@@ -139,9 +139,9 @@ export function makeBurger() {
 const m4 = new THREE.Matrix4(), SIDE = [.7071, 0, .7071, 0], UPR = [1, 0, 0, 0];
 // where loose things are when nobody is moving them: [x, y, z, quat]
 const HOME = {
-  bottom: [1.6, .93, TOP + .026], top: [1.6, .93, TOP + .061], pickle: [-.35, .89, TOP + .067], pickle_b: [-.38, .94, TOP + .067], pickle_c: [-.32, .94, TOP + .067],
-  ketchup: [1.24, .90, TOP + .08], mustard: [1.37, .90, TOP + .08], salt: [-.06, .84, TOP + .038], pepper: [.03, .84, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
-  tomato: [-1.13, .92, TOP + .075], lettuce: [-1.30, .94, TOP + .095], patty: [.35, .95, TOP + .067], cheese: null,
+  bottom: [1.6, .76, TOP + .026], top: [1.6, .76, TOP + .061], jar: [-.35, .92, TOP], pickle: [-.35, .89, TOP + .067], pickle_b: [-.376, .935, TOP + .067], pickle_c: [-.324, .935, TOP + .067],
+  ketchup: [1.24, .74, TOP + .08], mustard: [1.37, .74, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
+  tomato: [-1.13, .75, TOP + .082], lettuce: [-1.30, .75, TOP + .101], patty: [.35, .82, TOP + .067], cheese: null,
 };
 const FRIDGE = { tomato: [-2.05, .90, .12, SIDE], lettuce: [-2.29, .90, .14, SIDE], patty: [-2.29, .88, .284], cheese: [-2.06, .88, .277] };
 
@@ -167,7 +167,7 @@ export function makeKitchen() {
   { const milk = group(-.17, .06, .46, fr); lathe([[0, 0], [.038, 0], [.042, .006], [.042, .085], [.02, .12], [.02, .14], [0, .14]], S('#fffdf8', { roughness: .15, clearcoat: 1 }), milk); cyl(.022, .022, .012, f.stem, 0, 0, .145, milk);
     const tray = group(.02, .04, .46, fr); box(.13, .09, .022, S('#b9c4a2'), 0, 0, .011, tray, .01); for (let i = 0; i < 6; i++) orb(.019, S(i % 2 ? '#f3dcc0' : '#fff6ea', { roughness: .5 }), -.042 + (i % 3) * .042, i < 3 ? -.021 : .021, .032, tray, 1, 1, 1.25);
     const dish = group(.185, .05, .46, fr); box(.10, .07, .01, S('#fffaf2', { clearcoat: 1, roughness: .2 }), 0, 0, .005, dish, .005); box(.07, .04, .032, S('#f8e08e', { roughness: .4 }), 0, 0, .026, dish, .006); }
-  const door = group(-.31, -.27, 0, fr); box(.62, .07, .62, C.butter, .31, 0, .345, door, .035); cyl(.012, .012, .22, C.brass, .54, -.055, .42, door);
+  const door = group(-.31, -.27, 0, fr); box(.62, .07, .62, C.butter, .31, 0, .345, door, .035); cyl(.014, .014, .32, C.brass, .54, -.055, .37, door);
   box(.53, .014, .53, liner, .31, .036, .345, door, .006); box(.46, .05, .012, liner, .31, .062, .16, door, .005); box(.46, .008, .05, C.glass, .31, .085, .185, door, .003);
   { const j = group(.19, .062, .166, door); cyl(.021, .021, .055, S('#e8a25a', { roughness: .2, clearcoat: 1 }), 0, 0, .0275, j); cyl(.022, .022, .012, C.oak, 0, 0, .061, j); const b = group(.40, .062, .166, door); lathe([[0, 0], [.019, 0], [.021, .004], [.021, .06], [.009, .085], [.009, .1], [0, .1]], S('#7f9a68', { roughness: .15, clearcoat: 1 }), b); }
   const freezer = group(-.31, -.27, 0, fr); box(.62, .07, .34, C.butter, .31, 0, .845, freezer, .035); cyl(.012, .012, .12, C.brass, .54, -.055, .82, freezer);
@@ -175,57 +175,59 @@ export function makeKitchen() {
   props.fridge = { group: fr, door, open: v => door.rotation.set(0, 0, -1.9 * v) };
 
   // ---- cutting board, and a knife on a hinge at the back of it so a frog can push it down
-  const bd = group(-1.15, .93, TOP, K); box(.6, .36, .03, C.oakDark, 0, 0, .015, bd, .014);
-  const kn = group(.15, .13, .042, bd); for (const s of [-1, 1]) box(.012, .035, .045, C.oak, s * .012, 0, .008, kn.parent, .005).position.set(.15 + s * .012, .13, .046);
-  { const s = new THREE.Shape(); s.moveTo(.012, -.004); s.lineTo(-.25, -.008); s.quadraticCurveTo(-.262, .012, -.26, .034); s.lineTo(-.02, .04); s.quadraticCurveTo(.018, .036, .012, -.004); const geo = new THREE.ExtrudeGeometry(s, { depth: .005, bevelEnabled: true, bevelSize: .001, bevelThickness: .001, bevelSegments: 2 }); geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))); mesh(geo, C.steel, -.0025, 0, 0, kn);
-    box(.022, .115, .026, C.dark, 0, -.315, .021, kn, .011); const pin = mesh(new THREE.CylinderGeometry(.006, .006, .042, 16), C.brass, 0, 0, .012, kn); pin.rotation.z = Math.PI / 2; }
+  const bd = group(-1.15, .83, TOP, K); box(.6, .36, .03, C.oakDark, 0, 0, .015, bd, .014);
+  for (const s of [-1, 1]) for (const [a, b] of [[-.28, .138], [.162, .28]]) { const q = mesh(new THREE.CapsuleGeometry(.008, b - a, 6, 14), C.oak, (a + b) / 2, -.08 + s * .034, .032, bd); q.rotation.z = Math.PI / 2; }   // two rails so round food doesn't roll
+  const kn = group(.15, .17, .042, bd); for (const s of [-1, 1]) box(.012, .035, .045, C.oak, s * .012, 0, .008, kn.parent, .005).position.set(.15 + s * .012, .17, .046);
+  { const s = new THREE.Shape(); s.moveTo(.012, -.004); s.lineTo(-.33, -.008); s.quadraticCurveTo(-.342, .012, -.34, .034); s.lineTo(-.02, .04); s.quadraticCurveTo(.018, .036, .012, -.004); const geo = new THREE.ExtrudeGeometry(s, { depth: .005, bevelEnabled: true, bevelSize: .001, bevelThickness: .001, bevelSegments: 2 }); geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))); mesh(geo, C.steel, -.0025, 0, 0, kn);
+    box(.026, .125, .028, C.dark, 0, -.392, .020, kn, .012); const pin = mesh(new THREE.CylinderGeometry(.006, .006, .042, 16), C.brass, 0, 0, .012, kn); pin.rotation.z = Math.PI / 2; }
   const tomato = makeTomato(), lettuce = makeLettuce(); props.board = { group: bd, lettuce: lettuce.group, tomato: tomato.group, knife: kn };
 
   // ---- pickle jar, whole pickles standing in it
-  const jr = group(-.35, .92, TOP, K); lathe([[0, .002], [.058, .002], [.064, .010], [.064, .150], [.060, .160], [.057, .160], [.060, .148], [.060, .012], [.056, .006], [0, .006]], S('#f2faf4', { roughness: .05, transparent: true, opacity: .13, clearcoat: 1, depthWrite: false }), jr, 56); const brine = cyl(.058, .058, .115, S('#b9c65a', { transparent: true, opacity: .16, roughness: .1, depthWrite: false }), 0, 0, .066, jr); brine.castShadow = false;
-  const lid = group(0, 0, 0, K); lathe([[0, .013], [.064, .013], [.07, .008], [.07, -.013], [.066, -.013], [.066, .006], [0, .006]], S('#d8472b', { roughness: .4, clearcoat: .6, side: THREE.DoubleSide }), lid);
+  const jr = group(0, 0, 0, K); lathe([[0, .001], [.056, .001], [.063, .008], [.064, .100], [.062, .125], [.058, .125], [.059, .100], [.059, .014], [.054, .011], [0, .011]], S('#dcebd2', { roughness: .05, transparent: true, opacity: .2, clearcoat: 1, depthWrite: false }), jr, 56);
+  for (const [z, q] of [[.006, .0595], [.118, .0615]]) mesh(new THREE.TorusGeometry(q, .0028, 10, 56), S('#c3d6b6', { roughness: .1, clearcoat: 1, transparent: true, opacity: .75 }), 0, 0, z, jr);   // thicker glass at the edges, so you can tell there's a jar
+  const lid = group(0, 0, 0, K); lathe([[0, .007], [.066, .007], [.0725, .003], [.0725, -.018], [.0685, -.018], [.0685, -.006], [0, -.006]], S('#d8472b', { roughness: .4, clearcoat: .6, side: THREE.DoubleSide }), lid);
   const pickles = [makePickle(), makePickle(), makePickle()]; props.jar = { group: jr, lid, pickles: pickles.map(p => p.group) };
 
   // ---- stove
-  const st = group(.55, .95, 0, K); box(.86, .56, .03, C.dark, 0, 0, TOP + .012, st, .012); box(.86, .03, .2, S('#f6efe2', { roughness: .3, clearcoat: .7 }), 0, -.29, TOP - .1, st, .015);
-  for (const x of [-.2, .2]) mesh(new THREE.TorusGeometry(.1, .009, 12, 48), S('#4a3f38'), x, 0, TOP + .030, st);
-  const fire = group(-.2, 0, TOP + .03, st), flames = []; { const outer = new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .75, depthWrite: false, toneMapped: false }), inner = new THREE.MeshBasicMaterial({ color: '#ffd98a', toneMapped: false }), drop = r => { const g = new THREE.LatheGeometry([[0, 0], [.7, .12], [1, .32], [.72, .6], [.3, .85], [0, 1]].map(p => new THREE.Vector2(p[0] * r, p[1])), 12); g.rotateX(Math.PI / 2); return g; };
+  const st = group(.55, .93, 0, K); box(.86, .56, .03, C.dark, 0, 0, TOP + .012, st, .012); box(.86, .03, .2, S('#f6efe2', { roughness: .3, clearcoat: .7 }), 0, -.29, TOP - .1, st, .015);
+  for (const x of [-.2, .2]) mesh(new THREE.TorusGeometry(.1, .009, 12, 48), S('#4a3f38'), x, -.11, TOP + .030, st);
+  const fire = group(-.2, -.11, TOP + .03, st), flames = []; { const outer = new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .75, depthWrite: false, toneMapped: false }), inner = new THREE.MeshBasicMaterial({ color: '#ffd98a', toneMapped: false }), drop = r => { const g = new THREE.LatheGeometry([[0, 0], [.7, .12], [1, .32], [.72, .6], [.3, .85], [0, 1]].map(p => new THREE.Vector2(p[0] * r, p[1])), 12); g.rotateX(Math.PI / 2); return g; };
     for (let i = 0; i < 30; i++) { const a = i / 30 * 6.2832, h = group(.131 * Math.cos(a), .131 * Math.sin(a), -.003, fire); h.rotation.set(-.75 * Math.sin(a), .75 * Math.cos(a), 0); for (const [m, r, s] of [[outer, .0068, 1], [inner, .0036, .6]]) { const q = new THREE.Mesh(drop(r), m); q.scale.z = s; h.add(q); } flames.push(h); } }
-  const pan = group(-.2, 0, TOP + .045, st); lathe([[0, 0], [.13, 0], [.15, .035], [.157, .035], [.136, -.008], [0, -.008]], C.dark, pan, 56).position.z = .008; box(.035, .2, .02, C.oak, .1, -.2, .035, pan, .009).rotation.z = .45;
-  const kn2 = [-.2, .2].map(x => { const k = group(x, -.32, TOP - .1, st); mesh(new THREE.CylinderGeometry(.034, .038, .035, 32), C.brass, 0, 0, 0, k); box(.008, .012, .045, C.dark, 0, -.02, .004, k, .003); return k; });
+  const pan = group(-.2, -.11, TOP + .045, st); lathe([[0, 0], [.13, 0], [.15, .035], [.157, .035], [.136, -.008], [0, -.008]], C.dark, pan, 56).position.z = .008; box(.035, .2, .02, C.oak, .215, .06, .035, pan, .009).rotation.z = -1.3;   // points away from him, he'd only knock it
+  const kn2 = [-.2, .2].map(x => { const k = group(x, -.30, TOP - .1, st); mesh(new THREE.CylinderGeometry(.034, .038, .035, 32), C.brass, 0, 0, 0, k); box(.09, .02, .022, C.dark, .045, -.022, 0, k, .009); return k; });
   let heat = 0; const burn = (v, t = 0) => { heat = v; fire.visible = v > .02; flames.forEach((h, i) => h.scale.set(1, 1, v * (.032 + .006 * Math.sin(t * 17 + i * 2.1) + .004 * Math.sin(t * 29 + i * 5.3)))); };
-  const patty = makePatty(), cheese = makeCheese(); props.stove = { group: st, pan, patty, knobs: kn2, on: v => { kn2[0].rotation.set(0, v * 1.6, 0); burn(v); } };
+  const patty = makePatty(), cheese = makeCheese(); props.stove = { group: st, pan, patty, knobs: kn2, on: v => { kn2[0].rotation.set(0, v * 1.57, 0); burn(v); } };
   // steam, barely there. goes grey if he burns it
   const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), q = g.createRadialGradient(64, 64, 0, 64, 64, 64); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(.5, 'rgba(255,255,255,.35)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
   const puffs = Array.from({ length: 7 }, () => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTex, transparent: true, opacity: 0, depthWrite: false })); s.visible = false; K.add(s); return s; });
   const steam = (at, v, burnt, t) => puffs.forEach((s, i) => { const u = (t * .32 + i / 7) % 1, o = v * (.36 + .2 * burnt) * Math.sin(u * Math.PI); s.visible = o > .003; if (!s.visible) return; s.material.opacity = o; s.material.color.set('#ffffff').lerp(new THREE.Color('#5a514b'), burnt); s.position.set(at.x + .03 * Math.sin(i * 2.4) + .018 * Math.sin(t * 1.3 + i * 1.7 + u * 3), at.y + .025 * Math.cos(i * 2.4), at.z + .03 + u * .26); s.scale.setScalar(.05 + u * .11); });
 
   // ---- ketchup, mustard, salt, pepper, buns
-  const bottle = m => { const b = new THREE.Group(); lathe([[0, -.08], [.033, -.08], [.036, -.073], [.036, .018], [.023, .040], [.009, .046], [.0035, .08], [0, .08]], m, b); cyl(.0364, .0364, .038, S('#fffaf0'), 0, 0, -.030, b); return b; };
+  const bottle = m => { const b = new THREE.Group(); lathe([[0, -.08], [.033, -.08], [.036, -.073], [.036, .018], [.023, .040], [.009, .046], [.0035, .08], [0, .08]], m, b); cyl(.0364, .0364, .038, S('#fffaf0'), 0, 0, -.030, b); b.scale.x = 1.26; const g = new THREE.Group(); g.add(b); return { group: g, soft: b }; };   // oval, the wide sides are the ones that squeeze
   const shaker = (body, cap, hole) => { const b = new THREE.Group(); lathe([[0, -.038], [.023, -.038], [.026, -.033], [.0245, 0], [.021, .017], [0, .017]], body, b); lathe([[.0225, .015], [.0225, .023], [.019, .032], [.010, .0375], [0, .038]], cap, b); for (let i = 0; i < 5; i++) { const a = i * 1.2566; orb(.0021, hole, i ? .009 * Math.cos(a) : 0, i ? .009 * Math.sin(a) : 0, i ? .0375 : .038, b, 1, 1, .4); } return b; };
   const items = {
-    tomato, lettuce, patty, cheese, bottom: makeBun(false), top: makeBun(true), pickle: pickles[0], pickle_b: pickles[1], pickle_c: pickles[2], jar_lid: { group: lid },
-    ketchup: { group: bottle(S('#cf3322', { roughness: .3, clearcoat: .7 })) }, mustard: { group: bottle(S('#eeb21a', { roughness: .3, clearcoat: .7 })) },
+    tomato, lettuce, patty, cheese, bottom: makeBun(false), top: makeBun(true), pickle: pickles[0], pickle_b: pickles[1], pickle_c: pickles[2], jar: { group: jr }, jar_lid: { group: lid },
+    ketchup: bottle(S('#cf3322', { roughness: .3, clearcoat: .7 })), mustard: bottle(S('#eeb21a', { roughness: .3, clearcoat: .7 })),
     salt: { group: shaker(S('#fffaf0', { roughness: .25, clearcoat: 1 }), C.steel, C.dark) }, pepper: { group: shaker(S('#4a3f38', { roughness: .35, clearcoat: .8 }), C.steel, C.dark) },
   };
   for (const n in items) { K.add(items[n].group); for (const p of items[n].parts ?? []) p.userData.home = p.position.z; }
   for (const n of ['ketchup', 'mustard', 'salt', 'pepper']) props[n] = items[n].group;
-  const bn = group(1.6, .93, TOP, K); box(.18, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
+  const bn = group(1.6, .76, TOP, K); box(.18, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
   const lines = { ketchup: { on: makeLine(f.ketchup, items.bottom.group), off: makeLine(f.ketchup, K, .008) }, mustard: { on: makeLine(f.mustard, items.top.group), off: makeLine(f.mustard, K, .008) } };
   const grains = [0, 1].map(k => { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.003, .003, .003), S(k ? '#2b2420' : '#fffdf6'), 16); im.count = 0; im.frustumCulled = false; K.add(im); return im; });
 
   // ---- plate. empty until he earns it
-  const pl = group(2.1, .92, TOP, K); lathe([[0, .004], [.085, .004], [.123, .018], [.127, .021], [.124, .014], [.085, -.002], [0, -.002]], S('#fffaf2', { roughness: .15, clearcoat: 1 }), pl, 64).position.z = .003;
+  const pl = group(2.1, .78, TOP, K); lathe([[0, .004], [.085, .004], [.123, .018], [.127, .021], [.124, .014], [.085, -.002], [0, -.002]], S('#fffaf2', { roughness: .15, clearcoat: 1 }), pl, 64).position.z = .003;
   mesh(new THREE.TorusGeometry(.1245, .0042, 12, 72), S('#93a87a', { roughness: .2, clearcoat: 1 }), 0, 0, .0225, pl);   // sage rim, or it disappears into the counter
   const burger = makeBurger(); burger.group.position.z = .008; burger.set({ show: [] }); pl.add(burger.group); props.plate = { group: pl, burger };
 
   // ---- playing a run
   const put = (o, h) => { o.visible = !!h; if (h) { o.position.set(h[0], h[1], h[2]); const q = h[3] ?? UPR; o.quaternion.set(q[1], q[2], q[3], q[0]); } };
   const A = new THREE.Vector3(), B = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
-  let P = {}, food = null, loose = [], hung = [], n = 0, dripped = {};
+  let P = {}, food = null, loose = [], hung = [], pads = [], n = 0, dripped = {};
   const at = (d, i, k, o, move = true) => { const j = Math.min(i + 1, d.quat.length - 1); i = Math.min(i, j); if (move) o.position.copy(A.fromArray(d.pos[i]).lerp(B.fromArray(d.pos[j]), k)); const a = d.quat[i], b = d.quat[j]; o.quaternion.copy(qa.set(a[1], a[2], a[3], a[0]).slerp(qb.set(b[1], b[2], b[3], b[0]), k)); };
   function load(run) {
-    P = run.props ?? {}; food = run.food?.length ? run.food : null; n = run.pos.length; loose = []; hung = []; dripped = {};
+    P = run.props ?? {}; food = run.food?.length ? run.food : null; n = run.pos.length; loose = []; hung = []; pads = []; dripped = {};
     // from the lesson about opening things, the food waits in the fridge
     const cold = 'fridge_door' in P || (run.meta?.lesson ?? 0) >= 5, home = { ...HOME, ...(cold ? FRIDGE : {}) };
     for (const name in items) {
@@ -233,8 +235,10 @@ export function makeKitchen() {
       if (P[name]) { it.group.visible = true; loose.push([it.group, P[name]]); }
       else if (it.parts?.some((p, i) => P[`${name}_${i}`])) { put(it.group, [0, 0, 0]); it.parts.forEach((p, i) => { const d = P[`${name}_${i}`]; p.visible = !!d; if (d) loose.push([p, d]); }); }
     }
+    jr.scale.z = P.jar ? 1 : 1.27;       // the loose jar from objects.py is shorter than the one that stands still
     door.quaternion.identity(); kn.quaternion.identity(); kn2.forEach(k => k.quaternion.identity());
     for (const [name, o] of [['fridge_door', door], ['knife', kn], ['knob', kn2[0]]]) if (P[name]) hung.push([o, P[name]]);
+    for (const s in lines) { items[s].soft.scale.x = 1.26; const p = ['a', 'b'].map(k => P[`${s}_${k}`]).filter(Boolean); if (p.length && P[s]) pads.push([items[s].soft, p, P[s]]); }
     for (const s in lines) {
       const on = [], off = []; food?.forEach((q, i) => q.drip?.forEach(([w, where, x, y, z]) => { if (w === s) where ? on.push([i, x, y, s === 'ketchup' ? .0135 : -.0245]) : off.push([i, x, y, (z ?? 0) + .003]); }));
       dripped[s] = on.length + off.length > 0; lines[s].on.fill(dripped[s] ? on : squiggle(s === 'ketchup' ? .0135 : -.0245, s === 'ketchup' ? 0 : 1.4)); lines[s].off.fill(off);
@@ -245,13 +249,14 @@ export function makeKitchen() {
   function seek(x, t = 0) {
     x = Math.max(0, x); const i = Math.max(0, Math.min(n - 2, Math.floor(x))), k = Math.min(1, x - i);
     for (const [o, d] of loose) at(d, i, k, o); for (const [o, d] of hung) at(d, i, k, o, false);
+    for (const [o, d, c] of pads) { let push = 0; for (const p of d) { const j = Math.min(i, p.pos.length - 1); push = Math.max(push, A.fromArray(p.pos[j]).distanceTo(B.fromArray(c.pos[j]))); } o.scale.x = 1.26 - Math.max(0, push - .004) / .036; }   // pressed in
     const a = food?.[Math.min(i, food.length - 1)], b = food?.[Math.min(i + 1, food.length - 1)], num = (g, z = 0) => { const p = a && g(a), q = b && g(b); return p == null ? z : p + ((q ?? p) - p) * k; };
     const sides = [0, 1].map(s => num(q => q.patty_sides?.[s] ?? q.patty)); patty.cook(...sides);
     patty.season(a?.season); cheese.melt(num(q => q.melt)); items.bottom.toast(num(q => q.toast_each?.[0] ?? q.toast)); items.top.toast(num(q => q.toast_each?.[1] ?? q.toast));
     for (const s in lines) { if (dripped[s]) lines[s].on.upTo(x); else lines[s].on.share(num(q => q.sauce?.[s])); lines[s].off.upTo(x); }
     // the flame grows when the knob turns and shrinks when it's off
     let on = 0; if (food) for (let j = 0; j < 12; j++) on += food[Math.max(0, Math.min(food.length - 1, i - j))].stove ? 1 / 12 : 0; else if (P.knob) on = 2 * Math.asin(Math.min(1, Math.abs(P.knob.quat[Math.min(i, P.knob.quat.length - 1)][2]))) > .8 ? 1 : 0; burn(on, t);
-    const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .95) < .1, hot = num(q => q.hot, 0);
+    const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .82) < .1, hot = num(q => q.hot, 0);
     steam(w, hot * (near ? 1 : .45), Math.max(0, Math.min(1, Math.max(...sides) - 1.15)), t);
     // salt and pepper on the way down, only while some is really landing
     for (const s of [0, 1]) { const g = grains[s], sh = items[s ? 'pepper' : 'salt'].group, more = a?.season && b?.season && [0, 1].some(q => b.season[q][s] > a.season[q][s]); g.count = more ? 16 : 0; if (!more) continue;
