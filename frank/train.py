@@ -12,6 +12,7 @@ from .brain import Brain, grow, ppo
 from .env import Classroom, FrankEnv, OBS, ACT
 from .lessons import BY_ID
 from . import logbook, recorder
+from .tape import Tape
 from .notify import tell
 
 if "FRANK_RUNS" in os.environ:      # a test run. never text nyla about those
@@ -50,6 +51,7 @@ def main():
     ap.add_argument("--record-every", type=float, default=2, help="minutes between recordings")
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--lesson", type=int, default=0, help="test runs only: practise this lesson even if it isn't ready")
+    ap.add_argument("--no-tape", action="store_true", help="don't save the practice tries. for quick tests")
     ap.add_argument("--lapse", action="store_true", help="test runs only: record constantly, for a time lapse")
     args = ap.parse_args()
     if args.lapse and "FRANK_RUNS" not in os.environ:
@@ -87,7 +89,8 @@ def main():
         tmp.rename(RUNS / "status.json")
 
     def classroom():
-        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None)
+        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None,
+                         tape=None if args.no_tape else lambda env, n: Tape(env, n, attempts))
 
     def day_one():
         """first time in this lesson: loosen up a bit so he tries things, and film how bad he is at it"""
@@ -132,6 +135,7 @@ def main():
         ppo(brain, opt, O, A, L, adv, adv + V)
         brain.norm.update(O)
         steps += H * env.n; it += 1
+        if env.tape: env.tape.steps = steps
 
         if args.lapse:
             if it <= 60 or it % 3 == 0: recorder.save(brain, lesson, steps, attempts, noise=.05)

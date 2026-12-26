@@ -130,8 +130,10 @@ def by_hour(x):
     return out
 
 
-def build():
-    quiz, runs = rows(RUNS / "progress.jsonl"), [m for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]
+def build(where=RUNS):
+    """where: the folder with progress.jsonl and index.jsonl. the second frank has his own"""
+    second = where != RUNS
+    quiz, runs = rows(where / "progress.jsonl"), [m for m in rows(where / "index.jsonl") if "timelapse" not in m["id"]]
     P = practice_stats(); les = split(quiz, runs)
     clips = {}
     try: clips = json.loads((OUT / "frank_log_clips.json").read_text())
@@ -139,7 +141,7 @@ def build():
     four = next((x for x in les if x["L"]["id"] == 4), None)
     P["pass4"], P["prev4"] = (pct(four["q"][-1]["rate"]), pct(four["q"][-2]["rate"])) if four and len(four["q"]) > 1 else ("not known",) * 2
     fill = lambda c: {k: v.format(**P) if isinstance(v, str) else v for k, v in c.items()} | dict(clip=clips.get(c["id"]))
-    doc = dict(made=time.time(), seconds_per_step=DT, before_mac=[fill(c) for c in W.BEFORE_MAC], lessons=[])
+    doc = dict(made=time.time(), seconds_per_step=DT, before_mac=[] if second else [fill(c) for c in W.BEFORE_MAC], lessons=[])
     for x in les:
         L, q, s, e = x["L"], x["q"], x["s"], x["end"]
         t = dict(hours=round(hrs(e["steps"] - s["steps"]), 1), minutes=round((e["t"] - s["t"]) / 60, 1), tries=e["attempts"] - s["attempts"],
@@ -150,9 +152,9 @@ def build():
             P2 |= dict(first=pct(q[0]["rate"]), last=pct(q[-1]["rate"]), calmest=pct(top["calm"]), calmest_rate=pct(top["rate"]), zero_hours=f"{hrs(z['steps'] - s['steps']):.0f}")
         pts = points(x)
         for p in pts: p["clip"] = clips.get(p["id"])
-        doc["lessons"].append(dict(id=L["id"], title=L["title"], passed=x["passed"], pass_at=L.get("pass_at"), totals=t, points=pts, by_hour=by_hour(x),
+        doc["lessons"].append(dict(id=L["id"], start_steps=s["steps"], title=L["title"], passed=x["passed"], pass_at=L.get("pass_at"), totals=t, points=pts, by_hour=by_hour(x),
                                    line=[[round(hrs(d["steps"] - s["steps"]), 2), d["rate"], d["calm"]] for d in q],
-                                   changes=[fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
+                                   changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
                                    facts=[f.format(**P2) for f in W.FACTS.get(L["id"], [])] if x["passed"] else []))
     done = {l["id"] for l in doc["lessons"]}
     nxt = next((L for L in LESSONS if L["id"] not in done), None)
@@ -192,12 +194,28 @@ def md(d):
     return "\n".join(o)
 
 
+def turns(d):
+    """every turning point and fix, for the camera crew"""
+    out = [dict(id=c["id"], lesson=1, steps=0, title=c["title"], fix=True, test_frank=True) for c in d["before_mac"]]
+    for l in d["lessons"]:
+        out += [dict(id=c["id"], lesson=l["id"], steps=l["start_steps"], title=c["title"], fix=True) for c in l["changes"]]
+        out += [dict(id=p["id"], lesson=l["id"], steps=p["steps"], tries=p["tries"], kind=p["kind"], text=p["text"]) for p in l["points"]]
+    return out
+
+
 def write():
     """never lets a log problem stop his training"""
     try:
         d = build(); OUT.mkdir(exist_ok=True)
-        for name, text in (("frank_log.md", md(d)), ("frank_log.json", json.dumps(d, indent=1))):
-            tmp = OUT / f".{name}.{os.getpid()}.tmp"; tmp.write_text(text); tmp.rename(OUT / name)
+        files = {OUT / "frank_log.md": md(d), OUT / "frank_log.json": json.dumps(d, indent=1), RUNS / "frank_log.json": json.dumps(d),
+                 OUT / "turning_points.json": json.dumps(turns(d), indent=1)}
+        two = RUNS / "tries" / "second"          # the second frank redid lessons 1 to 4 so there's film of every try. his numbers are his own
+        if (two / "progress.jsonl").exists():
+            d2 = dict(build(two), frank="second frank")
+            files[OUT / "second_frank_log.json"] = json.dumps(d2, indent=1)
+            files[two / "turning_points.json"] = json.dumps(turns(d2), indent=1)
+        for f, text in files.items():
+            tmp = f.with_name(f".{f.name}.{os.getpid()}.tmp"); tmp.write_text(text); tmp.rename(f)
         return d
     except Exception as x:
         print("the log didn't update:", type(x).__name__, x, flush=True)

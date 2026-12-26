@@ -70,6 +70,7 @@ class FrankEnv:
         self.stuck_once = np.zeros(n, bool)
         self.best_in = np.zeros(n)                   # closest he's pulled it to his mouth so far
         self.bonus = np.zeros(n)
+        self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.kind = np.array([["sphere", "cylinder", "box"].index(FOOD[f]["type"]) for f in self.food], int)
         self.size = np.array([(FOOD[f]["size"] + (0, 0))[:3] for f in self.food]).reshape(k, 3)
         self.tall = np.array([FOOD[f]["size"][-1] for f in self.food])
@@ -157,6 +158,7 @@ class FrankEnv:
         self.got[i] = 0
         self.calm[i] = 1
         self.last_station[i] = -1
+        self.eased[i] = False
         if self.food:
             self.scatter(i, yaw)
         self.new_target(i)
@@ -182,6 +184,7 @@ class FrankEnv:
             p = me[easy] + np.stack([np.cos(a), np.sin(a)], 1) * r[:, None]
             ok = (np.abs(p[:, 0]) < 2.3) & (p[:, 1] > -.95) & (p[:, 1] < .4)
             spots[easy[ok], j[ok]] = p[ok]
+            self.eased[i[easy[ok]]] = True
         turnz = self.rng.uniform(-np.pi, np.pi, (k, nf))
         f = np.stack([spots[:, :, 0], spots[:, :, 1], np.repeat(self.tall[None] + .001, k, 0),
                       np.cos(turnz / 2), 0 * turnz, 0 * turnz, np.sin(turnz / 2)], 2)
@@ -320,7 +323,7 @@ class Classroom:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
     REVIEW = {4: [3], 5: [3, 4], 6: [3, 4]}
 
-    def __init__(self, n, lesson, seconds, share=.2, **kw):
+    def __init__(self, n, lesson, seconds, share=.2, tape=None, **kw):
         old = self.REVIEW.get(lesson, [3, 4] if lesson > 6 else [])
         each = int(n * share / len(old)) if old else 0
         self.envs = [FrankEnv(n - each * len(old), lesson, seconds, **kw)] + [FrankEnv(each, l, 10, **kw) for l in old]
@@ -328,14 +331,16 @@ class Classroom:
         self.cut = np.cumsum([0] + [e.n for e in self.envs])
         for e in self.envs:                               # so they don't all run out of time together
             e.t[:] = e.rng.integers(0, e.T, e.n)
+        self.tape = tape and tape(self.envs[0], lesson)   # saves real practice tries, see tape.py
 
     def obs(self):
         return np.concatenate([e.obs() for e in self.envs])
 
     def step(self, a):
-        out = [e.step(a[i:j]) for e, i, j in zip(self.envs, self.cut, self.cut[1:])]
+        out = [(self.tape if self.tape and e is self.envs[0] else e).step(a[i:j]) for e, i, j in zip(self.envs, self.cut, self.cut[1:])]
         return tuple(np.concatenate([o[k] for o in out]) for k in range(3)) + (None,)
 
     def reset(self, idx):
         for e, i, j in zip(self.envs, self.cut, self.cut[1:]):
             e.reset(idx[(idx >= i) & (idx < j)] - i)
+        if self.tape: self.tape.begin(idx[idx < self.main])
