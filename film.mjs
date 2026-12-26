@@ -5,7 +5,7 @@
 //   node film.mjs --jobs jobs.json                                   many clips, one after another. montage.py uses this
 //   node film.mjs --check                                            does any camera move lose him, hit something or jerk?
 //   node film.mjs --watch                                            films new runs forever, by itself
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { Cameras, SHOTS, MOVES } from './web/camera.js';
 const ROOT = path.dirname(fileURLToPath(import.meta.url)), RUNS = path.join(ROOT, 'runs'), OUT = path.join(ROOT, 'footage');
@@ -21,7 +21,7 @@ async function camera() {
   await p.goto(URL_ + '/film.html'); await p.waitForFunction('window.ready', null, { timeout: 90000 }); return { b, p };
 }
 // slow = 4 means 4x slow motion.
-export async function film(p, { id, shot = 'follow', from = 0, to, at, slow = 1, zoom = 1, name, out: file, width = W, height = H }) {
+export async function film(p, { id, shot = 'wide', from = 0, to, at, slow = 1, zoom = 1, name, out: file, width = W, height = H }) {
   const v = p.viewportSize(); if (v.width !== width || v.height !== height) await p.setViewportSize({ width, height });
   const cut = at == null && to == null ? undefined : { from: Math.max(0, from), to, at }; if (cut) for (const k in cut) if (cut[k] == null) delete cut[k];
   const dur = await p.evaluate(([i, s, z, k]) => window.film.load(i, s, z, k), [id, shot, zoom, cut]), c = await p.evaluate(s => window.film.check(s), shot);
@@ -32,44 +32,26 @@ export async function film(p, { id, shot = 'follow', from = 0, to, at, slow = 1,
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', FPS, '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((ok, no) => { ff.on('close', c => c ? no(new Error('ffmpeg failed')) : ok()); ff.on('error', no); }); ff.stdin.on('error', () => {});
   for (let i = 0; i < n; i++) { await p.evaluate(t => window.film.seek(t), from + i / FPS / slow); const j = await p.screenshot({ type: 'jpeg', quality: 93 }); if (!ff.stdin.write(j)) await new Promise(r => ff.stdin.once('drain', r)); }
-  ff.stdin.end(); await done; fs.renameSync(tmp, out); console.log('filmed', path.relative(ROOT, out)); return out;
+  ff.stdin.end(); await done; fs.renameSync(tmp, out); console.log('filmed', path.basename(out)); return out;
 }
 const read = f => { try { return fs.readFileSync(path.join(RUNS, f), 'utf8').trim().split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch { return []; } };
 
-// what to film for each run. fails.py finds the moments: each gets a locked shot in real time, a face, and the best one a slow mo replay.
 const PY = fs.existsSync(path.join(ROOT, '.venv/bin/python')) ? path.join(ROOT, '.venv/bin/python') : 'python3';
-function moments(id) { const r = spawnSync(PY, ['fails.py', '--id', id], { cwd: ROOT, encoding: 'utf8' }); try { return JSON.parse(r.stdout); } catch { console.error('fail finder:', (r.stderr || '').trim().split('\n').pop()); return null; } }
-export function fails(m) {
-  const jobs = [], id = m.id; let found = moments(id);
-  if (!found) { const e = m.events.find(e => ['flipped', 'out', 'stuck'].includes(e.type)); found = e ? [{ kind: 'fail', t: e.t, from: Math.max(0, e.t - 2), to: e.t + 2 }] : []; }
-  found.slice(0, 3).forEach((f, i) => {
-    const tag = `${id}_${f.kind}_${Math.round(f.t * 10)}`, c = { id, at: f.t, from: f.from, to: f.to };
-    jobs.push({ ...c, shot: ['fall', 'slide'].includes(f.kind) || /goes off/.test(f.facts) ? 'follow' : 'lock', name: `${tag}_real.mp4` }, { ...c, shot: 'face', name: `${tag}_face.mp4` });
-    if (!i) jobs.push({ ...c, shot: 'low', from: Math.max(0, f.t - .6), to: Math.min(f.to, f.t + .8), slow: 4, name: `${tag}_slow.mp4` });
-  });
-  return jobs;
-}
-export function plan(m) {
-  const id = m.id, jobs = [{ id, shot: 'follow' }];
-  if (['first_ever', 'day_one', 'passed'].includes(m.tag)) jobs.push({ id, shot: 'wide' }, { id, shot: 'face' });
-  return jobs;
-}
-const mine = ['film.mjs', 'web/camera.js'].map(f => path.join(ROOT, f)), age = () => mine.map(f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }).join();
+const mine = ['film.mjs'].map(f => path.join(ROOT, f)), age = () => mine.map(f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } }).join();
+// new recording: catalog.py decides what's worth filming, films it and writes footage/clips.json. new pass: montage.py redoes the edit.
 if (arg('watch', false)) {
   const doneF = path.join(RUNS, 'filmed.json'); let done; try { done = new Set(JSON.parse(fs.readFileSync(doneF, 'utf8'))); } catch { done = new Set(); }
-  console.log('camera crew is rolling'); let cam = null, idle = 0, cutting = null; const born = age();
-  // a new recording of a passed lesson means the edit is out of date
-  const montage = () => { if (cutting) { cutting = 'again'; return; } cutting = 'on'; const log = fs.openSync(path.join(RUNS, 'montage.log'), 'a'); spawn(PY, ['-u', 'montage.py'], { cwd: ROOT, stdio: ['ignore', log, log] }).on('close', c => { fs.closeSync(log); console.log(c ? 'montage failed, see runs/montage.log' : 'montage rebuilt'); const more = cutting === 'again'; cutting = null; if (more) montage(); }); };
+  const mark = ks => { for (const k of ks) done.add(k); fs.writeFileSync(doneF, JSON.stringify([...done])); }, sleep = s => new Promise(r => setTimeout(r, s * 1000)), born = age();
+  const run = f => new Promise(ok => { const log = fs.openSync(path.join(RUNS, 'camera.log'), 'a'); spawn(PY, ['-u', f], { cwd: ROOT, stdio: ['ignore', log, log] }).on('close', c => { fs.closeSync(log); console.log(c ? `${f} failed, see runs/camera.log` : `${f} done`); ok(!c); }).on('error', () => ok(false)); });
+  console.log('camera crew is rolling'); let edit = !fs.existsSync(path.join(ROOT, 'video', 'rough_cut.mp4')), tries = 0;
   for (;;) {
-    if (age() !== born && !cutting) { console.log('new camera moves, restarting'); await cam?.b.close().catch(() => {}); process.exit(0); }   // start.sh brings it right back
-    const q = read('film_queue.jsonl').map((j, i) => [`q${i}_${j.id}`, () => [{ id: j.id, shot: j.shot, slow: j.slow ? 4 : 1 }]]), runs = read('index.jsonl');
-    const todo = [...q, ...runs.map(m => ['fails_' + m.id, () => fails(m)]), ...runs.map(m => [m.id, () => plan(m)])].find(([k]) => !done.has(k));   // fails always go first
-    if (!todo) { if (cam && ++idle > 12) { await cam.b.close(); cam = null; } await new Promise(r => setTimeout(r, 5000)); continue; }
-    idle = 0;
-    try { cam ??= await camera(); for (const j of todo[1]()) await film(cam.p, j); }
-    catch (e) { console.error('camera problem:', e.message.split('\n')[0]); await cam?.b.close().catch(() => {}); cam = null; const k = 'x' + todo[0]; if (!done.has(k)) { done.add(k); await new Promise(r => setTimeout(r, 5000)); continue; } }
-    done.add(todo[0]); fs.writeFileSync(doneF, JSON.stringify([...done]));
-    if (/^L\d+_\d+_passed$/.test(todo[0])) montage();
+    if (age() !== born) { console.log('new camera, restarting'); process.exit(0); }   // start.sh brings it right back
+    const asked = read('film_queue.jsonl').map((j, i) => [`q${i}_${j.id}`, j]).filter(([k]) => !done.has(k)), fresh = read('index.jsonl').map(m => m.id).filter(k => !done.has(k));
+    if (asked.length) { let cam; for (const [k, j] of asked) { try { cam ??= await camera(); await film(cam.p, { id: j.id, shot: j.shot, slow: j.slow ? 4 : 1 }); } catch (e) { console.error('camera problem:', e.message.split('\n')[0]); await cam?.b.close().catch(() => {}); cam = null; } mark([k]); } await cam?.b.close().catch(() => {}); }
+    if (fresh.length || asked.length) {
+      if (await run('catalog.py') || ++tries > 3) { tries = 0; mark(fresh); if (fresh.some(k => /^L\d+_\d+_passed$/.test(k))) edit = true; } else { await sleep(20); continue; }
+    } else if (edit) { edit = !(await run('montage.py')) && ++tries < 3; if (!edit) tries = 0; }
+    await sleep(5);
   }
 } else if (arg('check', false)) {
   let bad = 0; for (const f of fs.readdirSync(RUNS).filter(f => /^L\d.*\.json$/.test(f)).sort()) { const run = JSON.parse(fs.readFileSync(path.join(RUNS, f), 'utf8'));
@@ -81,5 +63,5 @@ if (arg('watch', false)) {
   await cam.b.close(); process.exit(failed ? 1 : 0);
 } else if (arg('id', false)) {
   const { b, p } = await camera(), num = n => arg(n, undefined) === undefined ? undefined : +arg(n);
-  await film(p, { id: arg('id'), shot: arg('shot', 'follow'), from: num('from'), to: num('to'), at: num('at'), slow: +arg('slow', 1), zoom: +arg('zoom', 1) }); await b.close();
+  await film(p, { id: arg('id'), shot: arg('shot', 'wide'), from: num('from'), to: num('to'), at: num('at'), slow: +arg('slow', 1), zoom: +arg('zoom', 1) }); await b.close();
 } else console.log('try: node film.mjs --watch');

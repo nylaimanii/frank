@@ -4,9 +4,10 @@
   python montage.py --only fails       just one: a lesson key like walk, or fails, broll, shorts, final, rough
   python montage.py --list             print the edit without filming anything
 
-No words, no music, no speeding up. Slow motion is the only thing that isn't real time, and the shotlist marks it.
+No words, no music. Everything is real time except the time lapses and the slow motion replays, and the shotlist marks both.
+The clips come from footage/clips.json (catalog.py), so every moment opens on its wide.
 """
-import argparse, fcntl, hashlib, json, subprocess, sys
+import argparse, fcntl, hashlib, json, os, subprocess, sys
 from pathlib import Path
 import fails
 from frank.lessons import BY_ID
@@ -14,7 +15,8 @@ from frank.lessons import BY_ID
 ROOT = Path(__file__).resolve().parent
 OUT, CLIPS = ROOT / "video", ROOT / "video" / ".clips"
 WORKERS = 3
-LOOK = hashlib.sha1(b"".join((ROOT / "web" / f).read_bytes() for f in ("camera.js", "stage.js", "frank.js", "kitchen.js", "film.html", "style.css"))).hexdigest()
+FORCE = False       # film even if the file is there
+LOOK = hashlib.sha1(b"".join((ROOT / "web" / f).read_bytes() for f in ("camera.js", "stage.js", "frank.js", "acting.js", "kitchen.js", "film.html", "style.css"))).hexdigest()
 SAY = dict(lock="still camera", spot="same frame every time", push="slow push in", crash="still, then a fast zoom", whip="whips over to him", follow="follows him", face="close on his face",
            low="floor level", wide="whole kitchen", top="from above", orbit="slow arc", pov="what he sees", shoulder="over his shoulder", counter="from the worktop", plate="from behind the plate", fridge="from inside the fridge")
 
@@ -27,20 +29,13 @@ def clip(run, shot, a, z, facts, at=None, slow=1, tall=False, zoom=1):
     return dict(job=dict(j, out=str(CLIPS / f"{key}.mp4")), secs=(z - a) * slow, facts=facts, tries=max(1, run["attempt"]), run=run["id"])
 
 
-def show(run, m, n=0, tall=False):
-    """The real time view of a fail. Off the edge: ride along. Anything else: still, push or crash, so they don't all look alike."""
-    shot = "follow" if "goes off" in m["facts"] else "push" if m["from"] == 0 and m["t"] < 1.2 else ("lock", "crash", "lock")[n % 3]
-    return clip(run, shot, m["from"], m["to"], m["facts"], at=m["t"], tall=tall)
-
-
-def face(run, m): return clip(run, "face", m["t"] - .5, min(m["to"], m["t"] + 2.4) if "goes off" not in m["facts"] else m["t"] + .6, "same moment again, close up", at=m["t"])
-def slowmo(run, m): return clip(run, "low", m["t"] - .5, m["t"] + .8, "same moment again, slow motion", at=m["t"], slow=4)
+def used(e):             # a clip the catalog already filmed
+    cam = SAY.get(e["angle"], e["angle_why"]) + (", 4x slow motion" if e["slow"] > 1 else f", sped up {e['speed']}" if (e["speed"] or "1x") != "1x" else "") + (", posed" if e["posed"] else "")
+    return dict(job=dict(out=str(ROOT / "footage" / e["file"])), secs=e["secs"], facts=e["what"], tries=e["tries"], cam=cam)
 
 
 def describe(r):
-    e = [e["type"] for e in r["events"]]; got = e.count("reached")
-    end = dict(time="still going when time runs out", out="ends off the kitchen", stuck="ends upside down").get(r["end"], r["end"])
-    return f"reaches {got} target{'s' * (got != 1)}, {end}"
+    n = sum(e["type"] == "reached" for e in r["events"]); return f"reaches {n} target{'s' * (n != 1)}, " + dict(time="still going when time runs out", out="ends off the kitchen", stuck="ends upside down").get(r["end"], r["end"])
 
 
 def angles(run, shots, a=0, z=None, each=5.5):
@@ -53,42 +48,39 @@ def clean(run):          # up to where the run is switched off
     return next((e["t"] for e in run["events"] if e["type"] == "time"), run["seconds"])
 
 
-def lesson_cut(runs, moments):
-    """First try to pass, in order. A matched frame for each stage, and the best fails whole."""
-    out = []; best = {id(m) for m in sorted(moments, key=lambda m: -m["score"])[:max(3, len(runs) // 4)]}
-    step = max(1, len(runs) // 24)
-    for i, r in enumerate(runs):
-        if r["tag"] == "passed": continue
-        mine = sorted((m for m in moments if m["run"] == r["id"] and id(m) in best), key=lambda m: m["t"])
-        if i % step == 0 or mine:
-            if not mine or mine[0]["from"] > 2.2: out.append(clip(r, "spot", 0, 2.2, describe(r)))
-        for n, m in enumerate(mine):
-            out.append(show(r, m, i + n))
-            if m["score"] >= 80 and "goes off" not in m["facts"]: out.append(face(r, m))
-    for r in runs:
-        if r["tag"] == "passed": out += [clip(r, "spot", 0, 2.2, describe(r)), clip(r, "follow", 2.2, clean(r), "same run, no time skipped. this is the pass")]
-    return out
+def both(clips, e, n=0):
+    """The wide first. Then one alternate of the same seconds, never more, so it doesn't drag."""
+    alts = [x for x in clips if x["wide"] == e["file"] and x["slow"] == 1]; return [used(e)] + ([used(alts[n % len(alts)])] if alts else [])
 
 
-def fail_reel(by, moments):
-    top = sorted([m for m in moments if m["score"] >= 60], key=lambda m: -m["score"])[:20][::-1]; out = []     # small to huge, best one last
+def lesson_cut(clips, L):
+    """Can't do it, gets weird, almost, does it, then all of it sped up."""
+    mine = [e for e in clips if e["lesson"] == L and not e["extra"]]; main = [e for e in mine if e["wide"] is None]; out = []; n = 0
+    for e in main:
+        if e["type"] in ("fail", "almost"): out += both(mine, e, n); n += 1
+        elif e["type"] == "progress" and "before_after" not in e["file"] or "_gets_it_" in e["file"]: out.append(used(e))
+    return out + [used(e) for e in main if e["type"] == "time lapse"] + [used(e) for e in main if e["type"] == "win" and "_gets_it_" not in e["file"]]
+
+
+def fail_reel(clips, moments):
+    """Small to huge, best one last, and only that one gets a slow motion replay."""
+    top = sorted([m for m in moments if m["score"] >= 60], key=lambda m: m["score"])[-20:]; by = {e["moment"]: e for e in clips if e["wide"] is None}; out = []
     for n, m in enumerate(top):
-        r = by[m["run"]]; out.append(show(r, m, n))
-        if n >= len(top) - 3: out.append(slowmo(r, m))
-        elif n % 2: out.append(face(r, m))
+        e = by.get(f"{m['run']}_{m['kind']}_{round(m['t'] * 10)}")
+        if e: out += both(clips, e, n) + ([used(x) for x in clips if x["wide"] == e["file"] and x["slow"] > 1] if m is top[-1] else [])
     return out
 
 
 def final(runs):
     done = [r for r in runs if r["lesson"] in (11, 12) and r["tag"] == "passed"]
-    return angles(done[-1], ["wide", "shoulder", "low", "counter", "face", "orbit", "plate"], each=8) if done else []
+    return angles(done[-1], ["wide", "shoulder", "wide", "counter", "face", "wide", "orbit"], each=8) if done else []
 
 
 def broll(runs):
     out = {}
     for r in runs:
-        if r["tag"] not in ("passed", "day_one"): continue
-        for s in ("wide", "low", "orbit", "top"): out[f"L{r['lesson']:02d}_{r['tag']}_{s}"] = [clip(r, s, 0, clean(r), describe(r))]
+        if r["tag"] != "passed": continue
+        for s in ("wide", "low", "orbit"): out[f"L{r['lesson']:02d}_{r['tag']}_{s}"] = [clip(r, s, 0, clean(r), describe(r))]
     return out
 
 
@@ -99,13 +91,13 @@ def build(name, clips):
 
 
 def shoot(clips):
-    todo = list({c["job"]["out"]: c for c in clips if not Path(c["job"]["out"]).exists()}.values()); todo.sort(key=lambda c: -c["secs"])
+    todo = list({c["job"]["out"]: c for c in clips if FORCE or not Path(c["job"]["out"]).exists()}.values()); todo.sort(key=lambda c: -c["secs"])
     if not todo: return
     print(f"filming {len(todo)} clips, {sum(c['secs'] for c in todo):.0f} s", flush=True); piles = [[] for _ in range(min(WORKERS, len(todo)))]
     for c in todo: min(piles, key=lambda p: sum(x["secs"] for x in p)).append(c)
     ps = []
     for i, p in enumerate(piles):
-        f = CLIPS / f"jobs{i}.json"; f.write_text(json.dumps([c["job"] for c in p])); ps.append(subprocess.Popen(["node", "film.mjs", "--jobs", str(f)], cwd=ROOT, stdout=subprocess.DEVNULL))
+        f = CLIPS / f"jobs{os.getpid()}_{i}.json"; f.write_text(json.dumps([c["job"] for c in p])); ps.append(subprocess.Popen(["node", "film.mjs", "--jobs", str(f)], cwd=ROOT, stdout=subprocess.DEVNULL))
     if any([p.wait() for p in ps]): sys.exit("some clips didn't film, so nothing was put together. run it again to pick up where it stopped")
 
 
@@ -115,8 +107,8 @@ tc = lambda s: f"{int(s // 60):02d}:{s % 60:04.1f}"
 def table(name, clips):
     t, rows = 0, [f"## {name}.mp4, {tc(sum(c['secs'] for c in clips))}", "", "| time | tries in | what happens | camera |", "|---|---|---|---|"]
     for c in clips:
-        j = c["job"]; cam = SAY[j["shot"]] + (f", {j['slow']}x slow motion" if j["slow"] > 1 else "")
-        rows.append(f"| {tc(t)} | {c['tries']:,} | {c['facts']} | {cam} |"); t += c["secs"]
+        cam = c.get("cam") or SAY[c["job"]["shot"]]
+        rows.append(f"| {tc(t)} | {'posed' if c['tries'] is None else format(c['tries'], ',')} | {c['facts']} | {cam} |"); t += c["secs"]
     return "\n".join(rows) + "\n"
 
 
@@ -124,27 +116,22 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--only"); ap.add_argument("--list", action="store_true"); a = ap.parse_args()
     runs = fails.index(); by = {r["id"]: r for r in runs}; moments = [m for r in runs for m in fails.find(fails.load(r["id"]))]
     if not runs: sys.exit("no runs yet")
-    cuts = {}; story = []; first = runs[0]; opening = [m for m in moments if m["run"] == first["id"]]
-    for L in sorted({r["lesson"] for r in runs}):
-        rs = [r for r in runs if r["lesson"] == L]
-        if any(r["tag"] == "passed" for r in rs): cuts[f"{L:02d}_{BY_ID[L]['key']}"] = lesson_cut(rs, [m for m in moments if m["lesson"] == L])
-    lessons = dict(cuts); cuts["fails"] = fail_reel(by, moments); fb = final(runs)
+    clips = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if (ROOT / "footage" / e["file"]).exists()]; get = lambda f: [used(e) for e in clips if f(e)]
+    cuts = {}; first = runs[0]; opening = [e for e in clips if e["moment"] == first["id"] + "_whole" and e["wide"] is None]
+    for L in sorted({r["lesson"] for r in runs if r["tag"] == "passed"}): cuts[f"{L:02d}_{BY_ID[L]['key']}"] = lesson_cut(clips, L)
+    lessons = dict(cuts); cuts["fails"] = fail_reel(clips, moments); fb = final(runs)
     if fb: cuts["final_burger"] = fb
-    # the story: his first try, each lesson then one quiet shot to talk over, his first try again, the burger
-    story.append(clip(first, "wide", 0, first["seconds"], "the very first try, whole thing. " + describe(first)))
-    for k, c in lessons.items():
-        story += c; p = [r for r in runs if r["lesson"] == int(k[:2]) and r["tag"] == "passed"][-1]
-        story += [clip(p, "low", 0, clean(p), "quiet shot to talk over. " + describe(p)), clip(p, "wide", 0, clean(p), "quiet shot to talk over, same run")]
-    if cuts["fails"]: story += cuts["fails"]
-    if opening: story.append(clip(first, "lock", opening[0]["from"], opening[0]["to"], "the very first try again", at=opening[0]["t"]))
-    last = [r for r in runs if r["tag"] == "passed"]
-    story += fb or (angles(last[-1], ["low", "follow", "orbit"], z=clean(last[-1])) if last else []); cuts["rough_cut"] = story
+    # the story: his first try, meet him, each lesson then a quiet shot to talk over, the whole journey sped up, the first try again, the burger
+    story = [used(e) for e in opening] + get(lambda e: e["posed"])
+    for k, c in lessons.items(): story += (c[1:] if k[:2] == "01" else c) + get(lambda e: e["lesson"] == int(k[:2]) and e["angle"] == "low" and e["moment"].endswith("_passed_whole") and not e["extra"])
+    story += get(lambda e: e["group"] == "the whole journey") + [used(e) for e in opening] + fb
+    cuts["rough_cut"] = story
     for k, c in broll(runs).items(): cuts[f"broll/{k}"] = c
-    top = sorted(moments, key=lambda m: -m["score"])[:10]
-    for i, m in enumerate(top): cuts[f"shorts/{i + 1:02d}_{m['run']}_{round(m['t'] * 10)}"] = [show(by[m["run"]], m, i, tall=True)]
+    for i, m in enumerate(sorted(moments, key=lambda m: -m["score"])[:10]):
+        r = by[m["run"]]; cuts[f"shorts/{i + 1:02d}_{m['run']}_{round(m['t'] * 10)}"] = [clip(r, "follow" if "goes off" in m["facts"] else "push" if m["from"] == 0 and m["t"] < 1.2 else "lock", m["from"], m["to"], m["facts"], at=m["t"], tall=True)]
     if a.only: cuts = {k: c for k, c in cuts.items() if a.only in k}
     if not cuts: sys.exit("nothing called " + a.only)
-    doc = ["# shotlist", "", "Everything is real training, in real time unless it says slow motion. Tries are counted from the very first one, across all lessons.", ""]
+    doc = ["# shotlist", "", "Everything is real training, in real time unless it says slow motion or sped up. The clips marked posed are him standing still for the intro. Tries are counted from the very first one, across all lessons.", ""]
     if not fb: doc += [f"Not finished: he hasn't made the whole burger yet, so there's no final_burger.mp4, and rough_cut.mp4 is only as long as what he's done so far ({tc(sum(c['secs'] for c in story))}).", ""]
     doc += [table(k, c) for k, c in cuts.items()]
     if a.list: print("\n".join(doc)); return

@@ -4,6 +4,16 @@
 export const SHOTS = ['follow', 'wide', 'face', 'low', 'top', 'orbit', 'pov'];                                  // buttons on the page
 export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'counter', 'plate', 'fridge'];      // the camera crew's own
 
+// the intro. the only posed thing we film: how he sits at the end of a run he passed, standing still, facing front, and the camera drifts a little.
+// [what to look at, where the camera is from there, how much fits top to bottom]. all in his own directions: forward, his left, up
+export const POSE = { pose_front: [[.03, 0, .03], [1, 0, .14], .5], pose_side: [[.02, 0, .03], [.06, 1, .1], .5], pose_orbit: [[.02, 0, .03], [1, 0, .2], .54], pose_glasses: [[.16, 0, .125], [1, .22, .1], .22], pose_eyes: [[.15, .068, .135], [1, .3, .05], .13],
+  pose_tie: [[.2, 0, -.02], [1, -.3, .06], .17], pose_hat: [[.12, .008, .165], [1, .3, .3], .15], pose_hands: ['l_hand', [1, .45, .5], .15, [.03, .01, -.04]], pose_legs: ['l_shin', [-.12, 1, .15], .3, [-.08, 0, -.02]], pose_belly: [[.09, .01, -.075], [1, .12, -.02], .19] };
+export function poseRun(run, secs = 16) {
+  const L = run.pos.length - 1, [w, x, y, z] = run.quat[L][0], turn = -Math.PI / 2 - Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z)), c = Math.cos(turn), s = Math.sin(turn), h = [Math.cos(turn / 2), Math.sin(turn / 2)], o = run.pos[L][0], home = [0, -.5];
+  const pos = run.pos[L].map(p => [home[0] + c * (p[0] - o[0]) - s * (p[1] - o[1]), home[1] + s * (p[0] - o[0]) + c * (p[1] - o[1]), p[2]]), quat = run.quat[L].map(q => [h[0] * q[0] - h[1] * q[3], h[0] * q[1] - h[1] * q[2], h[0] * q[2] + h[1] * q[1], h[0] * q[3] + h[1] * q[0]]);
+  const n = secs * run.fps + 1, all = v => Array(n).fill(v); return { meta: { id: 'pose', attempt: 0, events: [] }, fps: run.fps, bodies: run.bodies, pos: all(pos), quat: all(quat), feel: all('calm'), target: all([0, -3]), calm: all(100), got: all(0), posed: true };
+}
+
 export const COUNTER = { x: [-1.75, 2.75], y: [.62, 1.35], z: [0, .37] }, FRIDGE = { x: [-2.52, -1.84], y: [.62, 1.32], z: [0, 1.1] };
 const PLATE = [2.1, .92, .38], FACE_Z = .09, D = Math.PI / 180;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => a.map(v => v * k);
@@ -56,13 +66,24 @@ export class Cameras {
     let d = 1.3; for (; d < 7; d += .05) { const cam = { pos: add(c, mul(dir, d)), at: c, fov }; if (pts.every(p => { const [x, y] = project(cam, p, this.aspect); return Math.abs(x) < .88 && Math.abs(y) < .84; })) break; }
     const pos = add(c, mul(dir, d)); pos[2] = Math.max(.12, pos[2]); return this.fit = { pos, at: c, fov };
   }
+  kitchen() {
+    if (this.all) return this.all; const pts = []; for (const x of [-2.72, 2.72]) for (const p of [[-1.2, 0], [-1.2, -.3], [.65, .4]]) pts.push([x, ...p]); pts.push([-2.5, .7, 1.1], [2.2, .9, .6]);
+    const at = [0, -.1, .22], dir = norm([0, -1, .34]); let d = 4; while (d < 14 && !pts.every(p => { const [x, y] = project({ pos: add(at, mul(dir, d)), at, fov: 28 }, p, this.aspect); return Math.abs(x) < .97 && Math.abs(y) < .95; })) d += .05;
+    return this.all = { pos: add(at, mul(dir, d)), at, fov: 28 };
+  }
   // fov that makes something `size` tall fill `part` of the picture from here
   tight(pos, at, size, part) { return clamp(2 * Math.atan(size / part / 2 / len(sub(at, pos))) / D, 5, 40); }
 
   raw(shot, i) {
     const p = this.path[i], q = this.near[i], g = this.goal[i], b = this.ang[i][0], t = i / this.fps, { from, to } = this.cut, L = () => this.lock();
+    if (shot === 'pose_wide') return this.kitchen();
+    if (POSE[shot]) {
+      const [aim, dir, size, off = [0, 0, 0]] = POSE[shot], o = this.run.pos[0][0], u = clamp((t - from) / Math.max(1, to - from), 0, 1), w = v => [v[1], -v[0], v[2]];
+      const at = typeof aim === 'string' ? add(this.run.pos[0][this.run.bodies.indexOf(aim)], w(off)) : add(o, w(aim)), a = shot === 'pose_orbit' ? u * 2 * Math.PI : (u - .5) * .16, d = norm(w(dir)), c = Math.cos(a), s = Math.sin(a);
+      return { pos: add(at, mul([d[0] * c - d[1] * s, d[0] * s + d[1] * c, d[2]], size * (shot === 'pose_orbit' ? 1 : 1.05 - .1 * u) * 2.35)), at, fov: 24 };
+    }
     switch (shot) {
-      case 'wide': { const w = this.aspect < 1 ? .9 : .25; return { pos: [p[0] * w, -4.5, 1.75], at: [p[0] * (w + .05), .25, .3], fov: 35 }; }
+case 'wide': return this.aspect < 1 ? { pos: [p[0] * .9, -4.5, 1.75], at: [p[0] * .95, .25, .3], fov: 35 } : this.kitchen();      // the main clip of every moment. bolted down: whole counter, fridge, floor, and room to fall
       case 'face': return { pos: add(q, this.front(b, 1.2, .16)), at: add(q, [0, 0, FACE_Z - .03]), fov: 28 };
       case 'low': return { pos: [p[0] - .55, p[1] - 1.2, .07], at: add(q, [0, 0, .08]), fov: 34 };
       case 'top': return { pos: [p[0], p[1] - .5, 2.4], at: p, fov: 34 };
@@ -93,7 +114,8 @@ export class Cameras {
   track(shot) {
     if (this.tracks[shot]) return this.tracks[shot];
     let a = Array.from({ length: this.n }, (_, i) => { const c = this.raw(shot, i); return { ...c, pos: this.clear(c.pos, c.set) }; });
-    const fixed = ['lock', 'spot', 'whip', 'crash', 'push'].includes(shot);
+    if (shot === 'wide' && this.aspect >= 1) a = a.map(() => this.kitchen());
+    const fixed = ['lock', 'spot', 'whip', 'crash', 'push', 'wide'].includes(shot) || shot.startsWith('pose_');
     if (!fixed) { const s = smooth(a.map(c => c.pos), .15); a = a.map((c, i) => ({ ...c, pos: this.clear(s[i], c.set) })); }
     return this.tracks[shot] = a;
   }

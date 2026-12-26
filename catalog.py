@@ -1,0 +1,244 @@
+"""Decides what gets filmed and says why. Films what's missing into footage/, then writes footage/clips.json and video/story.md.
+
+  python catalog.py           film what's missing, fails first, then write both files
+  python catalog.py --write   only write the files
+  python catalog.py --refilm  film the whole story again, for when frank or the kitchen looks different
+
+Every sentence comes from the run data. If a clip has no reason, it isn't listed.
+"""
+import argparse, fcntl, hashlib, json, shutil, subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+import fails, montage
+from frank.lessons import BY_ID, LESSONS
+
+ROOT = Path(__file__).resolve().parent
+FOOT = ROOT / "footage"
+KEEP = FOOT / ".catalog.json"       # what we wrote about each clip when we filmed it
+montage.WORKERS = 2
+ANGLE = dict(
+    wide="whole counter and all of frank, so you can see what he's trying to do", follow="moves with him, so the target and the edge stay in the picture", lock="the camera doesn't move, so all the movement is his",
+    low="floor level, because that's where he falls", face="close, for his reaction", top="from above, so you can see the path he takes", orbit="slow arc, to see him from more sides",
+    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are")
+ONE = dict(first_ever="the first try ever", day_one="first try at a new lesson", passed="the run where he passed")
+STEPS = [(1, "get the food out of the fridge", 5), (2, "chop the lettuce, slice the tomato", 7), (3, "open the jar, get a whole pickle out, slice it", 7), (4, "turn on the stove", 6), (5, "salt and pepper on both sides of the patty", 8),
+         (6, "cook the patty, flip it, melt the cheese", 8), (7, "toast both buns, cut side down", 9), (8, "ketchup on one bun, mustard on the other", 9), (9, "stack it", 10), (10, "put the burger on the plate", 10)]
+# (shot, title, what, watch, fact, seconds)
+INTRO = [
+    ("wide", "this is frank, in his kitchen", "He stands still in the middle of the kitchen.", "the fridge on the left, the plate on the right", "Frank is a frog, so his front legs are weak and his back legs are strong.", 12),
+    ("front", "frank, from the front", "He stands still and faces us.", "all of him: glasses, bow tie, tiny hat", "Frogs breathe partly through their skin, and it has to stay moist to work.", 10),
+    ("orbit", "all the way around frank", "He stands still while the camera goes around him once.", "his back at about 7 seconds", "With eyes on top of the head, a frog can see almost all the way around itself without turning.", 15),
+    ("side", "frank, from the side", "He stands still, seen from his left.", "how his head goes straight into his body", "Frogs have only one neck bone, so they can barely turn their head.", 10),
+    ("glasses", "his glasses", "Close up of his round glasses.", "his eyes through the lenses", "Frogs pull their eyes down into their head to help push food down their throat.", 9),
+    ("eyes", "his eyes", "Very close on one eye.", "the eyelid when he blinks", "Frogs are very good at noticing things that move and barely notice things that don't.", 9),
+    ("tie", "his bow tie", "Close up of the red bow tie, right under his chin.", "the knot in the middle", "A frog breathes by pumping the floor of its mouth, right where the bow tie sits.", 8),
+    ("hat", "his tiny hat", "Close up of the chef hat between his eyes.", "how small it is next to one eye", "Frogs don't have outer ears. Their eardrum is a flat round patch behind the eye.", 8),
+    ("hands", "his hands and fingers", "Close up of one front hand.", "the round pads on his fingertips", "Frogs have four fingers on each hand and no real thumb, which makes holding a knife hard.", 10),
+    ("legs", "his back legs and feet", "Close up of one folded back leg and its foot.", "how much leg is folded up", "Some small frogs can jump more than 20 times their own body length.", 10),
+    ("belly", "his belly", "Low and close on his pale belly.", "how close it is to the floor", "Frogs don't drink with their mouth. They soak up water through a patch of skin on the belly.", 9)]
+tries = lambda r: max(1, r["attempt"])
+cap = lambda s: s[:1].upper() + s[1:]
+
+
+def result(r):
+    got = sum(e["type"] == "reached" for e in r["events"]); g = ("doesn't grab anything" if not got else f"grabs {got} thing{'s' * (got != 1)}") if r["lesson"] == 4 else "doesn't reach a target" if not got else "reaches 1 target" if got == 1 else f"reaches {got} targets"
+    return f"He {g}. " + dict(time="He's still going when the time runs out.", out="It ends with him going off the kitchen.", stuck="It ends with him upside down.").get(r["end"], "")
+
+
+def sights(r, a, z, slow=1):
+    """What to look for, and when, in seconds of the video."""
+    out, n = [], 0; say = dict(flipped="he tips over", out="he goes off the kitchen")
+    for e in r["events"]:
+        n += e["type"] == "reached"
+        if a <= e["t"] <= z and (e["type"] in say or (e["type"] == "reached" and n == 1)): out.append(dict(t=round((e["t"] - a) * slow, 1), see=say.get(e["type"], "he reaches his first target")))
+    return out[:4] or [dict(t=0, see="where he heads first")]
+
+
+def moment(r, key, type_, title, what, why, a=0, z=None, at=None, alts=(), watch=None, extra=False):
+    """The wide first, always. Then alternates of exactly the same seconds: (shot, slow, why it adds something)."""
+    z = round(min(z if z is not None else r["seconds"], r["seconds"] - .05), 2); a = round(max(0, a), 2); mid = f"{r['id']}_{key}"; out = []; see = watch or sights(r, a, z)
+    for shot, slow, adds in [("wide", 1, ""), *alts]:
+        job = dict(id=r["id"], shot=shot, to=z, slow=slow, **{"from": a}); at is not None and job.update(at=at); wide = shot == "wide"
+        out.append(dict(file=f"L{r['lesson']:02d}/{mid}_{'slow' if slow > 1 else shot}.mp4", moment=mid, wide=None if wide else f"L{r['lesson']:02d}/{mid}_wide.mp4", group=BY_ID[r["lesson"]]["title"], type=type_,
+                        title=title if wide else f"{title}, {'slow motion' if slow > 1 else 'his face' if shot == 'face' else 'from the floor' if shot == 'low' else 'from above'}", what=what if wide else what + " Same seconds as the wide.",
+                        why=why if wide else adds, watch=[dict(w, t=round(w["t"] * slow, 1)) for w in see], lesson=r["lesson"], tries=tries(r), angle=shot, angle_why="slowed down 4 times, only as a replay after the wide" if slow > 1 else ANGLE[shot],
+                        slow=slow, speed=None, posed=False, fact=None, step=None, extra=extra, secs=round((z - a) * slow, 1), run=r["id"], job=job))
+    return out
+
+
+FACE, LOW, TOP = ("face", 1, "His reaction."), ("low", 1, "The fall looks big from down here."), ("top", 1, "Shows the path he takes.")
+
+
+def fail(r, m, rank=None):
+    off = "goes off" in m["facts"]; T = BY_ID[r["lesson"]]["title"]
+    title = {"flip": "he tips over", "fall": "off the edge", "slide": "slowly off the edge", "early": "off the edge right after a target" if off else "tips over right after a target", "stuck": "going nowhere", "wrong": "the wrong way", "launch": "the big jump", "saved": "almost off the edge", "miss": "just short"}[m["kind"]]
+    why = (f"Number {rank} of the 3 best fails in {T}. " if rank else f"A smaller moment in {T}. ") + ("It was going well right before, so nobody expects it." if m["kind"] == "early" else "The kitchen has a real edge, and staying on it is its own lesson." if off else "Shows what he can't do yet at this point.")
+    alts = [TOP] if m["kind"] in ("wrong", "miss", "stuck", "saved") else [] if m["kind"] == "launch" else [LOW, FACE]
+    if rank == 1: alts.append(("low", 4, "Shows how it happened."))
+    a = m["from"]; return moment(r, f"{m['kind']}_{round(m['t'] * 10)}", "almost" if m["kind"] in ("miss", "saved") else "fail", title, f"He {m['facts']}.", why, a, m["to"], m["t"], alts, [dict(t=round(m["t"] - a, 1), see="the moment it goes wrong" if m["kind"] not in ("launch", "saved") else "the top of the jump" if m["kind"] == "launch" else "how close he is to the edge")], extra=rank is None)
+
+
+def almost(runs, moments):
+    """Gets close to a target, then moves away from it again."""
+    best = None
+    for r in runs:
+        s = fails.signals(fails.load(r["id"])); F, d = s["F"], s["dist"]; ends = [*(i for i in range(s["stop"]) if s["new"][i]), s["stop"]]
+        for a, z in zip(ends, ends[1:]):
+            for i in range(a + F // 2, z - F // 3):
+                if fails.REACH < d[i] < fails.REACH + .22 and d[i] == d[max(a, i - F // 2):i + F // 2].min() and d[i:z].max() - d[i] > .12 and s["up"][i] > .4 and (best is None or d[i] < best[1]): best = (r, float(d[i]), i / F)
+    if best:
+        r, d, t = best; gap = (d - fails.REACH) / fails.BODY; gap = "less than a tenth of a body length" if gap < .1 else f"about {gap:.1f} body lengths"
+        return moment(r, f"almost_{round(t * 10)}", "almost", "so close", f"He gets within {gap} of reaching the target, then moves away from it.", "He knows where to go but can't stop there yet.", t - 2.2, t + 1.8, t, [("top", 1, "The gap to the target is easiest to see from above.")], [dict(t=round(min(t, 2.2), 1), see="the gap between him and the target")])
+
+
+def lesson_set(L, runs, moments):
+    T, goal = BY_ID[L]["title"], BY_ID[L].get("goal", 1); out, missing = [], []; first = runs[0]; by = {r["id"]: r for r in runs}; done = [r for r in runs if r["tag"] == "passed"]
+    out += moment(first, "whole", "progress", "the first try ever" if L == 1 else f"first try at {T}", result(first), "Where this lesson starts. Everything after gets compared to it.", alts=[FACE])
+    ranked = sorted(moments, key=lambda m: -m["score"]); top = [m for m in ranked if m["kind"] not in ("saved", "miss", "launch")][:3]
+    for n, m in reversed(list(enumerate(top))): out += fail(by[m["run"]], m, n + 1)
+    if len(top) < 3: missing.append(f"{3 - len(top)} of the 3 best fails. There are only {len(top)} in the {len(runs)} recordings of this lesson")
+    a = almost(runs, moments); out += a or []; a or missing.append("an almost. None in the recordings")
+    for r in runs:
+        hit = [e["t"] for e in r["events"] if e["type"] == "reached"]; bad = [e["t"] for e in r["events"] if e["type"] in ("flipped", "out", "stuck")]
+        if len(hit) >= goal and not any(b < hit[goal - 1] for b in bad):
+            t = hit[goal - 1]; z = min([t + 1.5, *(b - .1 for b in bad if b > t)]); a = max(0, hit[0] - 2)
+            out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'grabs' if L == 4 else 'reaches'} {goal} {'things' if L == 4 else 'targets'} in a row without falling, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see=f"target number {goal}")]); break
+    else: missing.append("the first time he gets it")
+    if done:
+        p = done[-1]; out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
+        e = base(p, f"L{L:02d}/L{L:02d}_before_after", "progress", "before and after", f"Try {tries(first):,}, then try {tries(p):,}, from the same spot.", "The whole lesson in a few seconds."); x = min(5, first["seconds"])
+        e.update(parts=[(first, x, 1), (p, 5, 1)], secs=round(x + 5, 1), watch=[dict(t=0, see=f"try {tries(first):,}"), dict(t=round(x, 1), see=f"try {tries(p):,}")]); out.append(e)
+    else: missing += ["him doing it well", "before and after"]
+    have = {e["moment"] for e in out}                                       # every other run, and every other fail, still gets its wide
+    for m in ranked: out += [e for e in fail(by[m["run"]], m) if e["moment"] not in have]
+    for r in runs: out += [e for e in moment(r, "whole", "win" if r["tag"] == "passed" else "fail" if r["end"] in ("out", "stuck") else "progress", f"try {tries(r):,}, whole thing", result(r), "One step on the way. Good for picking your own moment.", extra=True) if e["moment"] not in have]
+    return out, missing
+
+
+def base(r, name, type_, title, what, why):
+    return dict(file=name + ".mp4", moment=name.split("/")[1], wide=None, group=BY_ID[r["lesson"]]["title"], type=type_, title=title, what=what, why=why, watch=[], lesson=r["lesson"], tries=tries(r), angle="wide", angle_why="the camera is locked in one spot, so he's the only thing that changes", slow=1, speed=None, posed=False, fact=None, step=None, extra=False, secs=0, run=r["id"])
+
+
+def pick(runs, n): return runs if len(runs) <= n else [runs[round(i * (len(runs) - 1) / (n - 1))] for i in range(n)]
+
+
+def pace(runs, lo, hi):
+    """First try at normal speed, each one faster than the last, then the newest at normal speed. Returns [(run, seconds used, speed)]."""
+    full = lambda r: r["seconds"] - .1
+    def plan(rs, top):
+        n = len(rs) - 1; return [(r, full(r), top ** (i / max(1, n - 1)) if n > 1 else 1) for i, r in enumerate(rs[:-1])] + [(rs[-1], full(rs[-1]), 1)]
+    length = lambda p: sum(s / v for _, s, v in p)
+    if length(plan(runs, 8)) > hi:                                          # lots of tries: later ones also get shorter, down to a quarter second
+        rs = pick(runs, 100); n = len(rs) - 1; room = hi - 3 - full(rs[-1]); speeds = [12 ** (i / (n - 1)) for i in range(n)]
+        cut = lambda q: [(r, round(min(full(r), max(.25, 6 * q ** i) * v), 2), v) for i, (r, v) in enumerate(zip(rs, speeds))]
+        a, b = .3, 1.0
+        for _ in range(30): m = (a + b) / 2; a, b = (m, b) if length(cut(m)) < room else (a, m)
+        return cut(a) + [(rs[-1], full(rs[-1]), 1)]
+    for n in range(len(runs), 1, -1):
+        rs = runs if n == len(runs) else [runs[round(i * (len(runs) - 1) / (n - 1))] for i in range(n)]
+        if length(plan(rs, 16)) <= hi: break
+    best = plan(rs, 3 if len(rs) > 3 else 1)                                # never slower than this, even when there's little to show
+    for k in range(12, 65):
+        p = plan(rs, k / 4)
+        if lo <= length(p) <= hi: return p if length(best) > hi else best if length(best) >= lo else p
+    return best
+
+
+def lapse(name, runs, title, group, L, lo, hi):
+    if len(runs) < 2: return []
+    p = pace(runs, lo, hi); a, z = tries(p[0][0]), tries(p[-1][0]); top = max(v for *_, v in p); e = base(p[-1][0], "timelapse/" + name, "time lapse", title, f"{len(p)} tries, from try {a:,} to try {z:,}. " + ("Starts at normal speed, gets faster and faster, and the last try is at normal speed." if top > 1 else "Both at normal speed, because there's nothing in between to speed up yet."), "Shows him getting better without anyone explaining it.")
+    end = sum(s / v for _, s, v in p[:-1]); e.update(group=group, lesson=L, parts=p, secs=round(end + p[-1][1], 1), speed=f"1x to {top:.0f}x, last try 1x" if top > 1 else "1x", watch=[dict(t=0, see=f"try {a:,}"), dict(t=round(end, 1), see=f"try {z:,}, normal speed")]); return [e]
+
+
+def intro(p):
+    out = []
+    for shot, title, what, see, fact, secs in INTRO:
+        out.append(dict(file=f"intro/{len(out) + 1:02d}_{shot}.mp4", moment="intro", wide="intro/01_wide.mp4" if out else None, group="meet frank", type="intro", title=title, what=what, why="For introducing him before the story starts. Posed, not training.", watch=[dict(t=7.0 if shot == "orbit" else 2.0, see=see)], lesson=None, tries=None, angle=shot,
+                        angle_why="shows all of him" if shot in ("wide", "front", "side", "orbit") else "shows the one thing it's about", slow=1, speed=None, posed=True, fact=fact, step=None, extra=False, secs=secs, run=None, job=dict(id=p["id"], shot="pose_" + shot, to=secs, slow=1, **{"from": 0})))
+    return out
+
+
+def asked(by):
+    """Angles Nyla asked for on the page."""
+    q = ROOT / "runs" / "film_queue.jsonl"
+    for l in q.read_text().splitlines() if q.exists() else []:
+        j = json.loads(l); r = by.get(j["id"]); slow = 4 if j.get("slow") else 1
+        if not r or (j["shot"] == "wide" and slow == 1): continue
+        e = moment(r, "whole", "progress", f"try {tries(r):,}", result(r), "", alts=[(j["shot"], slow, "You asked for this angle.")] if j["shot"] != "wide" else [("wide", slow, "You asked for this angle.")])[-1]
+        e.update(file=f"L{r['lesson']:02d}/{r['id']}_{j['shot']}{'_slow' if slow > 1 else ''}.mp4", wide=f"L{r['lesson']:02d}/{r['id']}_whole_wide.mp4", extra=True, title=f"try {tries(r):,}, {j['shot']}{', slow motion' if slow > 1 else ''}"); e.pop("job"); yield e
+
+
+def assemble(e, lapse_ids):
+    """Cut a film together from the wides we already have. Same picture, just sped up. The second frank's runs get filmed at speed straight away."""
+    direct = [dict(job=dict(id=r["id"], shot="wide", to=s, slow=1 / v, width=1920, height=1080, out=str(piece(r, s, v)), **{"from": 0}), secs=s / v) for r, s, v in e["parts"] if r["id"] in lapse_ids]
+    montage.shoot(direct)
+    def cut(p):
+        r, s, v = p; out = piece(r, s, v)
+        if out.exists(): return
+        tmp = out.with_suffix(".part.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-t", str(s), "-i", str(FOOT / f"L{r['lesson']:02d}" / f"{r['id']}_whole_wide.mp4"), "-vf", f"setpts=PTS/{v:.4f},fps=30", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-video_track_timescale", "15360", str(tmp)], check=True); tmp.replace(out)
+    with ThreadPoolExecutor(3) as x: list(x.map(cut, e["parts"]))
+    n = "tmp_" + Path(e["file"]).stem; montage.build(n, [dict(job=dict(out=str(piece(*p)))) for p in e["parts"]]); f = FOOT / e["file"]; f.parent.mkdir(exist_ok=True); shutil.move(montage.OUT / f"{n}.mp4", f)
+
+
+def piece(r, s, v):
+    src = FOOT / f"L{r['lesson']:02d}" / f"{r['id']}_whole_wide.mp4"; k = hashlib.sha1(f"{r['id']} {s:.2f} {v:.4f} {src.stat().st_mtime if src.exists() else montage.LOOK}".encode()).hexdigest()[:16]; return montage.CLIPS / f"s{k}.mp4"
+
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--write", action="store_true"); ap.add_argument("--refilm", action="store_true"); a = ap.parse_args()
+    runs = fails.index(); FOOT.mkdir(exist_ok=True); montage.CLIPS.mkdir(parents=True, exist_ok=True)
+    if not runs: return
+    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); by = {r["id"]: r for r in runs}; moments = {r["id"]: fails.find(fails.load(r["id"])) for r in runs}
+    missing, sets, laps = {}, [], []; second = fails.index(lapse=True); lapse_ids = {r["id"] for r in second}
+    laps += lapse("journey", runs, "the whole journey so far", "the whole journey", None, 60, 90)
+    for L in sorted({r["lesson"] for r in runs}):
+        rs = [r for r in runs if r["lesson"] == L]; s, missing[L] = lesson_set(L, rs, [m for r in rs for m in moments[r["id"]]]); sets += s
+        lr = [r for r in second if r["lesson"] == L]; e = lapse(f"L{L:02d}_{BY_ID[L]['key']}", lr or rs, f"{BY_ID[L]['title']}, first try to newest", BY_ID[L]["title"], L, 30, 60)
+        if e and lr: e[0]["what"] += " Recorded with a second frank who learned from zero the same way, just for this time lapse."
+        laps += e
+    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets
+    try: known = json.loads(KEEP.read_text())
+    except (OSError, ValueError): known = {}
+    fresh = set()
+    there = lambda e: (FOOT / e["file"]).exists() and (not a.refilm or e["file"] in fresh)
+    sig = lambda e: [piece(*p).name for p in e["parts"]]; strip = lambda e: {k: v for k, v in e.items() if k not in ("job", "parts", "sig")}
+    def write():
+        have = {str(p.relative_to(FOOT)) for p in FOOT.rglob("*.mp4") if not p.name.endswith(".part.mp4")}; listed = {e["file"]: strip(e) for e in want if e["file"] in have}
+        for e in want:
+            if e["file"] in have: known[e["file"]] = dict(strip(e), sig=known.get(e["file"], {}).get("sig"))
+        for e in [dict(e, extra=True) for e in known.values() if e["type"] != "time lapse"] + list(asked(by)): e["file"] in have and listed.setdefault(e["file"], strip(e))
+        listed = {f: e for f, e in listed.items() if not e.get("wide") or e["wide"] in listed}          # never an alternate without its wide
+        rank = lambda e: (order.index(e["group"]), e["extra"]); rows = sorted(listed.values(), key=rank); tmp = FOOT / "clips.json.tmp"; tmp.write_text(json.dumps(rows, indent=1)); tmp.rename(FOOT / "clips.json")
+        if not a.write: KEEP.write_text(json.dumps(known))
+        story(rows, missing, order); print(f"{len(rows)} clips listed, {sum(not e['extra'] for e in rows)} in the story", flush=True)
+    order = ["the whole journey", "meet frank", *(l["title"] for l in LESSONS)]
+    if a.write: return write()
+    def shoot(es):
+        es = [e for e in es if not there(e)]; montage.shoot([dict(job=dict(e["job"], width=1920, height=1080, out=str(FOOT / e["file"])), secs=e["secs"]) for e in es]); fresh.update(e["file"] for e in es)
+    if a.refilm: montage.FORCE = True
+    jobs = [e for e in want if "job" in e]; whole = [e for e in jobs if e["file"].endswith("_whole_wide.mp4")]
+    shoot(whole)
+    for e in (e for e in want if "parts" in e):                              # time lapses first, they only need the whole run wides
+        if there(e) and known.get(e["file"], {}).get("sig") == sig(e): continue
+        assemble(e, lapse_ids); fresh.add(e["file"]); known[e["file"]] = dict(strip(e), sig=sig(e))
+    write(); shoot([e for e in jobs if e["posed"]]); write()
+    shoot([e for e in jobs if e["wide"] is None]); write()                   # every wide before any alternate
+    shoot(jobs); write()
+
+
+def story(rows, missing, order):
+    out = ["# the story, in order", "", "Everything is real training except the clips marked posed. Tries are counted from his very first one, across all lessons. Files are in footage/. The wide is always the main clip. Only the time lapses are sped up.", ""]; n = 0
+    for g in order:
+        mine = [e for e in rows if e["group"] == g and not e["extra"] and (e["wide"] is None or e["posed"])]
+        if not mine: continue
+        out += [f"## {g}", ""]
+        for e in mine:
+            n += 1; t = "posed" if e["posed"] else f"{e['tries']:,} {'try' if e['tries'] == 1 else 'tries'} in"; w = e["watch"][0]
+            out += [f"{n}. **{e['title']}** ({e['type']}, {t}, {e['secs']:.0f} s) `{e['file']}`", f"   - what: {e['what']}", f"   - why it's here: {e['why']}", f"   - camera: {e['angle_why']}", "   - watch for: " + ", ".join(f"{w['see']} at {w['t']:.1f} s" for w in e["watch"])] + ([f"   - frog fact: {e['fact']}"] if e["fact"] else []) + [f"   - alternate, same seconds: `{x['file']}`. {x['why']}" for x in rows if x["wide"] == e["file"] and not x["posed"]] + ([f"   - speed: {e['speed']}"] if e["speed"] else [])
+        miss = [m for L, ms in missing.items() if BY_ID[L]["title"] == g for m in ms]
+        out += ["", *(["Don't have yet: " + ". ".join(miss) + ".", ""] if miss else [])]
+    out += ["## still to come", "", "Each burger step gets its own close up once he can do it for real.", ""] + [f"- step {i}, {s}: lesson {L}, {BY_ID[L]['title']}" for i, s, L in STEPS if not any(e["step"] == i for e in rows)]
+    f = ROOT / "video" / "story.md"; f.parent.mkdir(exist_ok=True); f.write_text("\n".join(out) + "\n")
+
+
+if __name__ == "__main__": main()

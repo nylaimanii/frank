@@ -1,5 +1,13 @@
 # how to film frank
 
+## nyla's rule, beats everything below
+- **Every moment gets a wide first**: whole counter, all of frank, camera locked. That's the main clip.
+- **Face, low and top are alternates** of exactly the same seconds, and only when they add something. Never one without its wide.
+- Low = a fall. Face = his reaction. Top = his path, or a gap to a target. Slow motion = a replay, only for the best fail of a lesson.
+- **The time lapse** is the same locked wide, first try to newest. It starts at normal speed, each try is faster than the last, and the newest plays at normal speed.
+- Posed is for the intro only, and it has no try number because it isn't a try.
+- `catalog.py` does all of this and writes down why each clip exists. If there's no reason, it doesn't get listed.
+
 You're shooting a physical comedy with a straight face. The camera takes Frank completely seriously. That's why it's funny.
 
 ## why fails are funny
@@ -38,12 +46,14 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 - The final burger is mostly long, smooth shots. Slow, steady, quiet. He's an expert now and the camera knows it.
 
 ## the time lapse
-Same angle, same spot, tries 1, 10, 100, 1,000 and up. Matching the framing is what makes the progress hit. The try number in the corner does the rest.
+The locked wide, first try to newest. Matching the framing is what makes the progress hit. The try number in the corner does the rest.
 
 ## never
 Fake camera shake, zoom on every beat, meme sounds or pictures, any words at all, emoji, spinning transitions, cutting away before the reaction. If it feels like it's begging for a laugh, cut it.
 
 ## what the footage taught us
+These are about alternates and Shorts. The main clip is always the wide.
+- **In the wide, an edge fall drops right past the try number.** Leave that empty space under the floor.
 From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
 - **Best so far: try 50,604.** He gets to the target, smiles, and backs off the front of the kitchen 0.7 s later. The empty kitchen afterwards is the joke. Hold on it.
 - **Edge falls want `follow`, low and close.** The edge sits across the bottom of the picture, so you see it before he does. A locked camera has to be too wide and he ends up tiny. Works even better tall, for Shorts.

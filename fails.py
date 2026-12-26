@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent
 RUNS = ROOT / "runs"
-REACH, EDGE_X, EDGE_Y = .24, 2.72, -1.2        # same numbers as env.py and the floor in body.py
+REACH, EDGE_X, EDGE_Y, BODY = .24, 2.72, -1.2, .4        # same numbers as env.py and the floor in body.py
 RARE = dict(flip=0, fall=14, slide=24, saved=16, miss=10, early=20, stuck=14, wrong=12, launch=8)
 
 
@@ -20,14 +20,19 @@ def load(rid):
     return json.loads((RUNS / f"{rid}.json").read_text())
 
 
-def index():
-    """Every recorded run, oldest first. If a run was recorded twice the newest wins."""
+def index(lapse=False):
+    """Every recorded run, oldest first. If a run was recorded twice the newest wins.
+    L01_timelapse_ runs come from a second frog trained only for the time lapse, so they stay out unless you ask."""
     out = {}
     p = RUNS / "index.jsonl"
     for l in p.read_text().splitlines() if p.exists() else []:
         try: m = json.loads(l)
         except ValueError: continue
         if (RUNS / f"{m['id']}.json").exists(): out[m["id"]] = m
+    out = {k: m for k, m in out.items() if ("_timelapse_" in k) == lapse}
+    if lapse:                                                   # these can be there before they're in the index
+        for f in RUNS.glob("*_timelapse_*.json"):
+            if f.stem not in out: out[f.stem] = json.loads(f.read_text())["meta"]
     return sorted(out.values(), key=lambda m: (m["steps"], m["lesson"], m["made"]))
 
 
@@ -93,7 +98,7 @@ def find(run):
     near = np.flatnonzero((gap[:lim] < .13) & (up[:lim] > 0))
     for g in np.split(near, np.flatnonzero(np.diff(near) > F) + 1) if len(near) else []:
         i = int(g[np.argmin(gap[g])])
-        if i + F < lim and gap[i + F // 2:i + 2 * F].max() > .25: add("saved", i, f"{max(0, gap[i]) * 100:.0f} cm (toy size) from the edge, stays on", size=.55 + (.13 - gap[i]))
+        if i + F < lim and gap[i + F // 2:i + 2 * F].max() > .25: add("saved", i, f"gets {max(0, gap[i]) / BODY:.1f} body lengths from the edge, stays on", size=.55 + (.13 - gap[i]))
     # each target gets its own look
     starts = [*np.flatnonzero(s["new"][:stop]), stop]
     for a, z in zip(starts, starts[1:]):
@@ -104,19 +109,19 @@ def find(run):
         i = a + int(np.argmin(seg[:-F // 2])) if z - a > F else a
         lo = d[i]
         if up[i] > .4 and i > a + F // 3 and REACH < lo < REACH + .14 and d[i:z].max() - lo > .3:
-            add("miss", i, f"{(lo - REACH) * 100:.0f} cm (toy size) short of the target, then moves away" + (", gets it later" if hit else ""), size=min(1, .4 + (d[i:z].max() - lo)))
+            add("miss", i, f"stops {(lo - REACH) / BODY:.1f} body lengths short of the target, then moves away" + (", gets it later" if hit else ""), size=min(1, .4 + (d[i:z].max() - lo)))
         # away from the target, upright, at speed
         w = round(1.2 * F); i = a + F // 3; best = (0, None)
         while i + w < z:
             gain = d[i + w] - d[i]
             if gain > .28 and up[i:i + w].min() > .4 and s["v"][i:i + w, 2].max() < 1.6 and np.linalg.norm(b[i + w, :2] - b[i, :2]) > .3: best = max(best, (float(gain), i), key=lambda x: x[0])
             i += 5
-        if best[1] is not None: add("wrong", best[1] + F // 2, f"moves {best[0]:.1f} away from the target, upright the whole time", size=min(1, .3 + best[0]))
+        if best[1] is not None: add("wrong", best[1] + F // 2, f"moves {best[0] / BODY:.1f} body lengths away from the target, upright the whole time", size=min(1, .3 + best[0]))
         # working hard, going nowhere
         w = round(2 * F); best = (0, None)
         for i in range(a, z - w, 5):
             if np.ptp(b[i:i + w, :2], axis=0).max() < .14 and up[i:i + w].min() > .5 and d[i] > .4: best = max(best, (float(s["busy"][i:i + w].mean()), i), key=lambda x: x[0])
-        if best[1] is not None and best[0] > .15: add("stuck", best[1] + w // 2, "on his feet, legs moving, doesn't go anywhere for 2 s", size=.5, before=1.5, after=2.2)
+        if best[1] is not None and best[0] > .15: add("stuck", best[1] + w // 2, "stays on the same spot for 2 s with his legs moving", size=.5, before=1.5, after=2.2)
     # biggest jump he didn't need
     i = int(np.argmax(b[:stop, 2]))
     if b[i, 2] > .36 and i > F: add("launch", i, f"jumps to {b[i, 2] / .15:.1f} times his sitting height", size=min(1, b[i, 2]))
