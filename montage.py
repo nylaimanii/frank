@@ -101,6 +101,13 @@ def shoot(clips):
     if any([p.wait() for p in ps]): sys.exit("some clips didn't film, so nothing was put together. run it again to pick up where it stopped")
 
 
+def tell_nyla(name, secs, lesson):
+    """Once per passed lesson, never for a plain rebuild. The words are notify.py's job, this only hands over the facts."""
+    try: from frank.notify import video
+    except ImportError: print("notify.py has no video() yet, so nobody was texted", flush=True); return
+    video(name=name, secs=round(secs), lesson=lesson, key=f"video_{name}_L{lesson:02d}")
+
+
 tc = lambda s: f"{int(s // 60):02d}:{s % 60:04.1f}"
 
 
@@ -116,6 +123,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--only"); ap.add_argument("--list", action="store_true"); a = ap.parse_args()
     runs = fails.index(); by = {r["id"]: r for r in runs}; moments = [m for r in runs for m in fails.find(fails.load(r["id"]))]
     if not runs: sys.exit("no runs yet")
+    passed = [r["lesson"] for r in runs if r["tag"] == "passed"]
     clips = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if (ROOT / "footage" / e["file"]).exists()]; get = lambda f: [used(e) for e in clips if f(e)]
     cuts = {}; first = runs[0]; opening = [e for e in clips if e["moment"] == first["id"] + "_whole" and e["wide"] is None]
     for L in sorted({r["lesson"] for r in runs if r["tag"] == "passed"}): cuts[f"{L:02d}_{BY_ID[L]['key']}"] = lesson_cut(clips, L)
@@ -139,6 +147,7 @@ def main():
     shoot([c for cs in cuts.values() for c in cs])
     for k, c in cuts.items(): build(k, c)
     if not a.only: (OUT / "shotlist.md").write_text("\n".join(doc))
+    if not a.only and passed: tell_nyla("final_burger" if fb else "rough_cut", sum(c["secs"] for c in (fb or story)), max(passed))
     print("built", ", ".join(cuts), flush=True)
 
 

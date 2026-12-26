@@ -27,12 +27,12 @@ STEPS = [(1, "get the food out of the fridge", 5), (2, "chop the lettuce, slice 
 INTRO = [
     ("wide", "this is frank, in his kitchen", "He stands still in the middle of the kitchen.", "the fridge on the left, the plate on the right", "Frank is a frog, so his front legs are weak and his back legs are strong.", 12),
     ("front", "frank, from the front", "He stands still and faces us.", "all of him: glasses, bow tie, tiny hat", "Frogs breathe partly through their skin, and it has to stay moist to work.", 10),
-    ("orbit", "all the way around frank", "He stands still while the camera goes around him once.", "his back at about 7 seconds", "With eyes on top of the head, a frog can see almost all the way around itself without turning.", 15),
+    ("orbit", "all the way around frank", "He stands still while the camera goes around him once.", "his back", "With eyes on top of the head, a frog can see almost all the way around itself without turning.", 15),
     ("side", "frank, from the side", "He stands still, seen from his left.", "how his head goes straight into his body", "Frogs have only one neck bone, so they can barely turn their head.", 10),
     ("glasses", "his glasses", "Close up of his round glasses.", "his eyes through the lenses", "Frogs pull their eyes down into their head to help push food down their throat.", 9),
     ("eyes", "his eyes", "Very close on one eye.", "the eyelid when he blinks", "Frogs are very good at noticing things that move and barely notice things that don't.", 9),
     ("tie", "his bow tie", "Close up of the red bow tie, right under his chin.", "the knot in the middle", "A frog breathes by pumping the floor of its mouth, right where the bow tie sits.", 8),
-    ("hat", "his tiny hat", "Close up of the chef hat between his eyes.", "how small it is next to one eye", "Frogs don't have outer ears. Their eardrum is a flat round patch behind the eye.", 8),
+    ("hat", "his tiny hat", "Close up of the chef hat, from behind.", "how small it is next to one eye", "Frogs don't have outer ears. Their eardrum is a flat round patch behind the eye.", 8),
     ("hands", "his hands and fingers", "Close up of one front hand.", "the round pads on his fingertips", "Frogs have four fingers on each hand and no real thumb, which makes holding a knife hard.", 10),
     ("legs", "his back legs and feet", "Close up of one folded back leg and its foot.", "how much leg is folded up", "Some small frogs can jump more than 20 times their own body length.", 10),
     ("belly", "his belly", "Low and close on his pale belly.", "how close it is to the floor", "Frogs don't drink with their mouth. They soak up water through a patch of skin on the belly.", 9)]
@@ -227,7 +227,7 @@ def main():
 
 
 def story(rows, missing, order):
-    out = ["# the story, in order", "", "Everything is real training except the clips marked posed. Tries are counted from his very first one, across all lessons. Files are in footage/. The wide is always the main clip. Only the time lapses are sped up.", ""]; n = 0
+    out = ["# the story, in order", "", "Everything is real training except the clips marked posed. Tries are counted from his very first one, across all lessons. Files are in footage/. The wide is always the main clip. Only the time lapses are sped up, and only the replays are slowed down.", ""]; n = 0
     for g in order:
         mine = [e for e in rows if e["group"] == g and not e["extra"] and (e["wide"] is None or e["posed"])]
         if not mine: continue

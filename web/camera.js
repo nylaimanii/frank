@@ -7,7 +7,7 @@ export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'coun
 // the intro. the only posed thing we film: how he sits at the end of a run he passed, standing still, facing front, and the camera drifts a little.
 // [what to look at, where the camera is from there, how much fits top to bottom]. all in his own directions: forward, his left, up
 export const POSE = { pose_front: [[.03, 0, .03], [1, 0, .14], .5], pose_side: [[.02, 0, .03], [.06, 1, .1], .5], pose_orbit: [[.02, 0, .03], [1, 0, .2], .54], pose_glasses: [[.16, 0, .125], [1, .22, .1], .22], pose_eyes: [[.15, .068, .135], [1, .3, .05], .13],
-  pose_tie: [[.2, 0, -.02], [1, -.3, .06], .17], pose_hat: [[.12, .008, .165], [1, .3, .3], .15], pose_hands: ['l_hand', [1, .45, .5], .15, [.03, .01, -.04]], pose_legs: ['l_shin', [-.12, 1, .15], .3, [-.08, 0, -.02]], pose_belly: [[.09, .01, -.075], [1, .12, -.02], .19] };
+  pose_tie: [[.2, 0, -.02], [1, -.3, .06], .17], pose_hat: [[.11, .008, .14], [-.8, .75, .3], .2], pose_hands: ['l_hand', [1, .45, .5], .15, [.03, .01, -.04]], pose_legs: ['l_shin', [-.12, 1, .15], .3, [-.08, 0, -.02]], pose_belly: [[.09, .01, -.075], [1, .12, -.02], .19] };
 export function poseRun(run, secs = 16) {
   const L = run.pos.length - 1, [w, x, y, z] = run.quat[L][0], turn = -Math.PI / 2 - Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z)), c = Math.cos(turn), s = Math.sin(turn), h = [Math.cos(turn / 2), Math.sin(turn / 2)], o = run.pos[L][0], home = [0, -.5];
   const pos = run.pos[L].map(p => [home[0] + c * (p[0] - o[0]) - s * (p[1] - o[1]), home[1] + s * (p[0] - o[0]) + c * (p[1] - o[1]), p[2]]), quat = run.quat[L].map(q => [h[0] * q[0] - h[1] * q[3], h[0] * q[1] - h[1] * q[2], h[0] * q[2] + h[1] * q[1], h[0] * q[3] + h[1] * q[0]]);
