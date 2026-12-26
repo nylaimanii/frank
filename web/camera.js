@@ -15,7 +15,7 @@ export function poseRun(run, secs = 16) {
 }
 
 export const COUNTER = { x: [-1.75, 2.75], y: [.62, 1.35], z: [0, .37] }, FRIDGE = { x: [-2.52, -1.84], y: [.62, 1.32], z: [0, 1.1] };
-const PLATE = [2.1, .92, .38], FACE_Z = .09, D = Math.PI / 180;
+const PLATE = [2.1, .78, .38], FACE_Z = .09, D = Math.PI / 180;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => a.map(v => v * k);
 const len = a => Math.hypot(...a), norm = a => mul(a, 1 / (len(a) || 1)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];

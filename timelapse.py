@@ -64,8 +64,9 @@ def tries(L):
     ls = sorted({m["lesson"] for m in fails.index()}); some = lambda ms, n: ms if len(ms) <= n else [ms[i] for i in sorted({round(j * (len(ms) - 1) / (n - 1)) for j in range(n)} | {i for i, m in enumerate(ms) if m.get("keep")})]
     if L == "journey":
         real = [m for l in ls for m in some(practice(l, False) or recorded(l, False), 250)]
-        if len(real) >= FEW: return real
-        other = [m for l in ls if finished(l, True) for m in some(practice(l, True), 250)]; return other if len({m["lesson"] for m in other}) > 1 else []
+        saved = sum(len(practice(l, False)) >= FEW for l in ls); other = [m for l in ls if finished(l, True) for m in some(practice(l, True), 250)]; two = len({m["lesson"] for m in other}) > 1
+        # lessons 1 to 4 of the real frank only have a few recordings, so his journey has huge holes until there's more of him
+        return real if len(real) >= FEW and (saved >= 3 or not two) else other if two else []
     for ms in (practice(L, False), recorded(L, False), practice(L, True) if finished(L, True) else [], recorded(L, True)):
         if len(ms) >= FEW: return ms
     return []
