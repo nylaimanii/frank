@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>frank</title><link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+<style>
+main{max-width:1500px;margin:auto;padding:22px 24px 60px}
+header{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:baseline;margin-bottom:16px}h1{font-size:40px}#now{color:var(--soft)}
+#need{background:var(--ember);color:#fff;border-radius:14px;padding:12px 18px;margin-bottom:14px}#need:empty{display:none}
+.stage{aspect-ratio:16/9;border-radius:18px}
+.bar1{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0;align-items:center}.bar1 .sp{flex:1}
+#scrub{width:100%;margin:14px 0 0;accent-color:var(--ember)}
+h2{font-size:26px;margin:36px 0 12px}
+#school{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:8px;list-style:none;padding:0}
+#school li{border:1px solid var(--line);border-radius:12px;padding:10px 12px}#school li.done{background:#dfe8cc;border-color:#c3d1a8}#school li.now{background:var(--ink);color:var(--bone);border-color:var(--ink)}#school small{display:block;opacity:.75}
+#runs{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px}#runs button{border-radius:12px;text-align:left;padding:11px 14px}#runs b{font:650 22px Fraunces;float:right}#runs small{display:block;opacity:.75}
+#vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}#vids video{width:100%;border-radius:12px;background:#000;display:block}
+svg{width:100%;height:190px;display:block}svg text{font:12px JB;fill:var(--soft)}
+@media(max-width:640px){main{padding:14px 12px 40px}h1{font-size:32px}}
+</style>
+<main><header><h1>frank</h1><span id="now">loading</span></header><div id="need" role="status"></div>
+<div class="stage"><canvas></canvas><div class="tries"></div></div>
+<input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="scrub through the clip">
+<div class="bar1"><button id="play">pause</button><button id="slow">slow mo</button><span id="shots" class="bar1" style="margin:0"></span><span class="sp"></span><button id="latest" class="on">always show newest</button><button id="film">film this angle</button></div>
+<h2>school</h2><ol id="school"></ol>
+<h2>how often he passes</h2><div id="chart"></div>
+<div class="bar1" style="margin-top:36px"><h2 style="margin:0">every recording</h2><span class="sp"></span><button data-sort="new" class="on">newest</button><button data-sort="silly">funniest</button><button data-sort="best">best</button></div><div id="runs" style="margin-top:12px"></div>
+<h2>filmed clips</h2><div id="vids"></div></main>
+<script type="module" src="index.js"></script></html>

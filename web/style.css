@@ -1,0 +1,15 @@
+@font-face{font-family:Fraunces;src:url(vendor/fonts/fraunces-latin-wght-normal.woff2);font-weight:100 900}
+@font-face{font-family:JB;src:url(vendor/fonts/jetbrains-mono-latin-wght-normal.woff2);font-weight:100 800}
+:root{--bone:#f5efe4;--ink:#231c16;--soft:#6e6153;--line:#dccfba;--ember:#d8472b;--green:#4f7f35}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bone);color:var(--ink);font:15px/1.45 JB,monospace}
+h1,h2,.big{font-family:Fraunces,serif;font-weight:650;letter-spacing:-.02em;line-height:1.05}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:99px;padding:7px 14px;cursor:pointer}
+button:hover{border-color:var(--ink)}button.on{background:var(--ink);color:var(--bone);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+/* the backdrop, same in the page and the video */
+.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#fff3dc 0%,#f9ddb9 55%,#f0c295 100%);container-type:inline-size}
+.stage canvas{display:block;width:100%;height:100%}
+
+/* how many tries in. just the number, the only thing allowed on the footage */
+.tries{position:absolute;left:2.6cqw;bottom:2.2cqw;font:600 2.4cqw/1 Fraunces,serif;pointer-events:none}
