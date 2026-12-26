@@ -31,7 +31,7 @@ def to_film():
     """When each clip the camera crew hasn't filmed yet was asked for."""
     done = set(load(RUNS / "filmed.json") or [])
     q = [(f"q{i}_{j['id']}", j.get("t")) for i, j in enumerate(rows(RUNS / "film_queue.jsonl"))]
-    return [t or time.time() for k, t in q + [(m["id"], m["made"]) for m in rows(RUNS / "index.jsonl")] if k not in done]
+    return [t or time.time() for k, t in q + [(m["id"], m["made"]) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]] if k not in done]
 
 
 class Watch:

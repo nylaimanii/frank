@@ -68,21 +68,50 @@ function card(m) {
   return b;
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
-function video(f) {
-  const d = el('div'), v = el('video'), id = f.split('/').pop().replace('.mp4', ''), m = data.runs.find(r => id.startsWith(r.id + '_'));
-  v.dataset.src = `/footage/${f}#t=0.1`; v.playsInline = true; v.preload = 'metadata'; v.tabIndex = 0; near.observe(v);
-  v.onclick = e => { if (!v.controls) { e.preventDefault(); v.controls = true; v.play(); } }; v.onkeydown = e => { if (e.key === 'Enter') v.click(); };
-  d.append(v, el('small', '', m ? `${num(m.attempt)}, ${id.slice(m.id.length + 1).replaceAll('_', ' ').toLowerCase()}` : id.replaceAll('_', ' '))); return d;
+const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
+function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
+  const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
+  for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
+  for (const w of [c.watch ?? []].flat()) {
+    const at = w.t, x = w.see; if (!x) continue;
+    const b = el(v && at != null ? 'button' : 'p', 'watch', (at != null ? clock(at) + ' ' : '') + x); if (v && at != null) b.onclick = () => { v.currentTime = Math.max(0, at - .5); v.play(); }; d.append(b);
+  }
+  return d;
+}
+function big(c) {
+  const v = el('video'), x = el('button', 'shut', 'close'); v.src = vid(c.file); v.controls = v.playsInline = v.autoplay = v.loop = true;
+  x.onclick = () => $('#big').close(); const n = notes(c, v); n.append(x); $('#big').replaceChildren(v, n); $('#big').showModal(); play(false);
+}
+$('#big').onclose = () => { $('#big').replaceChildren(); play(true); };
+$('#big').onclick = e => { if (e.target === $('#big')) $('#big').close(); };
+function clipCard(c) {
+  const d = el('article', 'clip'), b = el('button', 'thumb'), v = el('video'); b.setAttribute('aria-label', 'play ' + c.title);
+  v.dataset.src = vid(c.file) + '#t=0.1'; v.muted = v.playsInline = true; v.preload = 'metadata'; v.tabIndex = -1; near.observe(v); b.append(v); b.onclick = () => big(c); d.append(b, notes(c)); return d;
+}
+const opened = new Set();
+function story() {             // clips.json is already in story order. until it exists, just show what's been filmed
+  const have = new Set(data.footage), groups = new Map(); let cs = (data.clips ?? []).filter(c => have.has(c.file));
+  if (!cs.length) cs = data.footage.filter(f => !f.includes('.part')).map(f => {
+    const id = f.split('/').pop().replace('.mp4', ''), m = data.runs.find(r => id === r.id || id.startsWith(r.id + '_'));
+    return { file: f, group: 'no notes yet', title: m?.title ?? 'frank', tries: m?.attempt, type: /FAIL/.test(id) ? 'fail' : undefined };
+  });
+  for (const c of cs) groups.set(c.group, [...(groups.get(c.group) ?? []), c]);
+  return [...groups].flatMap(([name, all]) => {
+    const spare = all.filter(c => c.extra), out = [el('h2', '', name), ...all.filter(c => !c.extra || opened.has(name)).map(clipCard)];
+    if (spare.length && !opened.has(name)) { const b = el('button', 'spare', 'more angles'); b.onclick = () => { opened.add(name); list(); }; out.push(b); }
+    return out;
+  });
 }
 function list() {
-  const L = $('#list'), st = data.status; let all = [], make = card; L.className = tab === 'videos' ? 'vids' : '';
+  const L = $('#list'), st = data.status; let all = []; L.className = tab === 'videos' ? 'vids' : '';
   if (tab === 'fails') all = data.runs.filter(failOf).sort((a, b) => b.silly - a.silly);
   if (tab === 'best') all = [...data.runs].sort((a, b) => b.lesson - a.lesson || b.total - a.total);
-  if (tab === 'videos') { all = data.footage.filter(f => !f.includes('.part')).reverse(); make = video; }
   if (tab === 'school') {
     L.replaceChildren(Object.assign(el('div'), { id: 'chart' }), ...data.lessons.map(l => { const done = st?.passed.includes(l.id); return el('div', 'lesson' + (done ? ' done' : st?.lesson === l.id ? ' now' : ''), l.title); }));
     chart(data.progress);
-  } else L.replaceChildren(...all.slice(0, shown).map(make));
+  } else if (tab === 'videos') L.replaceChildren(...story());
+  else L.replaceChildren(...all.slice(0, shown).map(card));
   $('#more').hidden = all.length <= shown; mark();
 }
 function chart(p) {
@@ -97,14 +126,14 @@ function chart(p) {
 
 // ---- keep up with him
 async function poll() {
-  try { const r = await fetch('/api/state'); if (!r.ok) throw 0; data = await r.json(); } catch { $('#now').textContent = "can't reach frank"; return; }
+  try { const r = await fetch('/api/state'); if (!r.ok) throw 0; data = await r.json(); data.runs = data.runs.filter(m => !m.id.includes('timelapse')); } catch { $('#now').textContent = "can't reach frank"; return; }
   const st = data.status, on = st && (data.now ?? Date.now() / 1000) - st.updated < 120, ready = data.lessons.find(l => l.id === st?.lesson)?.ready;
   $('#now').textContent = !st ? 'warming up' : on && ready ? `${st.title}, ${Math.round((st.rate || 0) * 100)}%` : ready ? 'resting' : `next up: ${st.title}`;
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
   $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';
-  const k = [data.runs.length, data.footage.length, data.progress.length, st?.lesson].join();
-  if (k !== key) { key = k; timeline(); if (![...document.querySelectorAll('video')].some(v => !v.paused)) list(); }      // don't pull a video out from under her
+  const k = [data.runs.length, data.footage.length, data.progress.length, st?.lesson, JSON.stringify(data.clips ?? '')].join();
+  if (k !== key) { key = k; timeline(); list(); }
   newest();
 }
 (function tick(n) {
