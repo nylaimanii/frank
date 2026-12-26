@@ -41,6 +41,31 @@ class Brain(nn.Module):
         return self.v(self.norm(o)).squeeze(-1)
 
 
+def grow(ck, brain):
+    """Fit an older, smaller brain into a bigger one. Old weights are copied, new inputs and outputs
+    start at zero, so he does exactly what he did before until he learns to use the new parts.
+    Needs new inputs and outputs to be added at the END of the old ones."""
+    old, new, grew = ck["brain"], brain.state_dict(), False
+    out = {}
+    for k, w in new.items():
+        o = old[k]
+        if o.shape == w.shape:
+            out[k] = o; continue
+        assert all(a <= b for a, b in zip(o.shape, w.shape)), f"{k} got smaller"
+        g = w.clone() if k in ("norm.var", "logstd") else torch.zeros_like(w)
+        g[tuple(slice(0, a) for a in o.shape)] = o
+        out[k] = g; grew = True
+    if grew:   # the optimizer remembers a number per weight, so its memory has to grow too
+        ck["opt"] = dict(ck["opt"], state={i: dict(s) for i, s in ck["opt"]["state"].items()})
+        for i, p in enumerate(brain.parameters()):
+            s = ck["opt"]["state"].get(i)
+            if s is None: continue
+            for m in ("exp_avg", "exp_avg_sq"):
+                g = torch.zeros_like(p.data); g[tuple(slice(0, a) for a in s[m].shape)] = s[m]; s[m] = g
+    ck["brain"] = out
+    return grew
+
+
 def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=.012):
     N = o.shape[0]
     adv = (adv - adv.mean()) / (adv.std() + 1e-6)

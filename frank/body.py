@@ -1,7 +1,7 @@
 """Frank's physical body and the solid parts of the kitchen (MuJoCo).
 
 This file is physics only. Everything you see (face, bow tie, hat, nice
-kitchen) is drawn in web/scene.js, which follows the bodies named here.
+kitchen) is drawn in web/frank.js, which follows the bodies named here.
 Units are toy metres: x = along the counter, y = toward the back wall, z = up.
 """
 import mujoco
@@ -18,6 +18,21 @@ STATIONS = {
     "sauce": (1.35, 0.25),
     "plate": (2.10, 0.25),
 }
+
+# Frank weighs about 1.4 kg. A real frog tongue pulls a bit more than the frog weighs.
+TONGUE_PULL = 1.4 * 1.4 * 9.81
+TONGUE_OUT = .34                 # how far it shoots out of his mouth
+TIP = .02                        # radius of the sticky tip
+MOUTH = (.205, 0, .035)          # on his face, in body coordinates
+
+# Food he can pick up. size is (radius,) for balls, (radius, half height) for discs, 3 half sizes for boxes.
+FOOD = {
+    "tomato":  dict(type="sphere", size=(.045,), mass=.06),
+    "lettuce": dict(type="sphere", size=(.065,), mass=.09),
+    "patty":   dict(type="cylinder", size=(.062, .014), mass=.08),
+    "cheese":  dict(type="box", size=(.055, .055, .007), mass=.02),
+}
+GAME = ["tomato", "lettuce", "patty", "cheese"]   # what's on the floor in lesson 4
 
 JOINTS = [f"{s}_{j}" for s in "lr" for j in ("hip", "splay", "knee", "ankle", "shoulder", "elbow")]
 
@@ -50,7 +65,17 @@ def _leg(side):
     </body>"""
 
 
-def build_xml(edge=False):
+def _food(name, k):
+    f = FOOD[name]
+    return f"""
+    <body name="{name}" pos="{-1.5 + .4 * k} -.9 {f['size'][-1]}">
+      <freejoint name="{name}"/>
+      <geom name="{name}" type="{f['type']}" size="{' '.join(map(str, f['size']))}" mass="{f['mass']}"
+            condim="6" friction="1 .01 .004"/>
+    </body>"""
+
+
+def build_xml(edge=False, food=()):
     acts = "\n".join(
         f'<position name="{j}" joint="{j}" kp="{14 if j[2:] in ("hip","splay","knee") else 7}" '
         f'forcerange="-{6 if j[2:] in ("hip","splay","knee") else 3} {6 if j[2:] in ("hip","splay","knee") else 3}"/>'
@@ -72,18 +97,38 @@ def build_xml(edge=False):
       <geom name="belly" type="ellipsoid" size=".17 .13 .095" mass=".75"/>
       <geom name="head" type="ellipsoid" pos=".11 0 .055" size=".115 .115 .075" mass=".15"/>
       {_leg("l")}{_leg("r")}
+      <body name="tongue" pos="{MOUTH[0]} 0 {MOUTH[2]}">
+        <joint name="tongue_aim" axis="0 1 0" range="-.5 1.3" limited="true" damping=".09" armature=".001"/>
+        <geom type="sphere" size=".012" mass=".005" contype="0" conaffinity="0"/>
+        <body name="tongue_tip">
+          <joint name="tongue_out" type="slide" axis="1 0 0" range="0 {TONGUE_OUT}" limited="true" damping="4" armature=".01"/>
+          <geom name="tongue_tip" type="sphere" size="{TIP}" mass=".01" condim="6" friction="2 .02 .004" solref=".02 1"/>
+        </body>
+      </body>
     </body>
+    {"".join(_food(f, k) for k, f in enumerate(food))}
   </worldbody>
   <contact>
     <exclude body1="frank" body2="l_shin"/><exclude body1="frank" body2="r_shin"/>
     <exclude body1="frank" body2="l_foot"/><exclude body1="frank" body2="r_foot"/>
     <exclude body1="frank" body2="l_hand"/><exclude body1="frank" body2="r_hand"/>
+    <exclude body1="frank" body2="tongue_tip"/>
+    <exclude body1="l_hand" body2="tongue_tip"/><exclude body1="r_hand" body2="tongue_tip"/>
+    <exclude body1="l_arm" body2="tongue_tip"/><exclude body1="r_arm" body2="tongue_tip"/>
+    <exclude body1="l_foot" body2="tongue_tip"/><exclude body1="r_foot" body2="tongue_tip"/>
     <exclude body1="l_thigh" body2="l_foot"/><exclude body1="r_thigh" body2="r_foot"/>
   </contact>
-  <actuator>{acts}</actuator>
+  <actuator>{acts}
+    <position name="tongue_aim" joint="tongue_aim" kp="2" forcerange="-1.5 1.5"/>
+    <position name="tongue_out" joint="tongue_out" kp="70" forcerange="-{TONGUE_PULL:.2f} {TONGUE_PULL:.2f}"/>
+    <!-- sticky spit takes a moment to grab and a moment to let go -->
+    <general name="tongue_stick" body="tongue_tip" dyntype="filterexact" dynprm=".06" gainprm="{TONGUE_PULL:.2f}" ctrllimited="true" ctrlrange="0 1"/>
+    <adhesion name="l_stick" body="l_hand" gain="1" ctrlrange="0 1"/>
+    <adhesion name="r_stick" body="r_hand" gain="1" ctrlrange="0 1"/>
+  </actuator>
 </mujoco>"""
 
 
-def build_model(edge=False):
+def build_model(edge=False, food=()):
     """edge=True gives the floor a real edge, so in recordings he falls off the kitchen."""
-    return mujoco.MjModel.from_xml_string(build_xml(edge))
+    return mujoco.MjModel.from_xml_string(build_xml(edge, food))

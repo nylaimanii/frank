@@ -1,6 +1,6 @@
 """Saves Frank's MOVEMENT, not video. Because we keep the movement, the camera
 crew can film any run later from any angle, zoomed in, or in slow motion."""
-import json, time
+import json, os, time
 from pathlib import Path
 import numpy as np
 import mujoco
@@ -9,7 +9,7 @@ from .env import FrankEnv, FULL, SKIP
 from .lessons import BY_ID
 
 ROOT = Path(__file__).resolve().parent.parent
-RUNS = ROOT / "runs"
+RUNS = Path(os.environ.get("FRANK_RUNS", ROOT / "runs"))   # FRANK_RUNS = somewhere else, for test runs
 BODIES = ["frank", "l_thigh", "l_shin", "l_foot", "l_arm", "l_hand",
           "r_thigh", "r_shin", "r_foot", "r_arm", "r_hand"]
 FPS = 50
@@ -28,6 +28,9 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
     env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True)
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
+    foods = {f: env.m.body(f).id for f in env.food}
+    props = {f: dict(pos=[], quat=[]) for f in foods}
+    tip, tongue = env.m.body("tongue_tip").id, dict(tip=[], out=[], stuck=[])
     every = max(1, round(1 / FPS / .005))
     g = torch.Generator().manual_seed(seed)
     pos, quat, feel, targets, calm, got, events = [], [], [], [], [], [], []
@@ -42,11 +45,12 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         a = a.numpy()
         if over: a = a * 0
         tgt = env.target[0].copy()
+        what = env.food[env.item[0]] if env.food else "spot"
         _, _, timeout, info = env.step(a)
         if not over:
             if info["hit"][0]:
                 last_hit = now
-                events.append(dict(t=round(now, 2), type="reached", reward=12 + 4 * min(int(env.got[0]) - 1, 4), x=round(float(tgt[0]), 3), y=round(float(tgt[1]), 3)))
+                events.append(dict(t=round(now, 2), type="reached", reward=int(env.bonus[0]), what=what, x=round(float(tgt[0]), 3), y=round(float(tgt[1]), 3)))
             down = down + 1 if info["up"][0] < .3 else 0
             if down == 1: events.append(dict(t=round(now, 2), type="flipped"))
             if info["out"][0]: over = "out"
@@ -60,6 +64,10 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
             mujoco.mj_kinematics(env.m, d)
             pos.append(d.xpos[ids].round(4).tolist())
             quat.append(d.xquat[ids].round(4).tolist())
+            for f, b in foods.items():
+                props[f]["pos"].append(d.xpos[b].round(4).tolist()); props[f]["quat"].append(d.xquat[b].round(4).tolist())
+            tongue["tip"].append(d.xpos[tip].round(4).tolist()); tongue["out"].append(round(float(d.qpos[20]), 3))
+            tongue["stuck"].append(int(env.held[0] > 0))
             bad_end = over and not (over == "time" and env.got[0] >= BY_ID[lesson]["goal"])
             feel.append("happy" if over and not bad_end else
                         feelings(now, last_hit, float(info["up"][0]), float(env.calm[0]), int(env.got[0]), bad_end))
@@ -67,7 +75,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         k += 1
         if over and k > over_at + tail: break
     z = np.array([p[0][2] for p in pos])
-    return dict(pos=pos, quat=quat, feel=feel, target=targets, calm=calm, got=got, events=events,
+    return dict(pos=pos, quat=quat, feel=feel, target=targets, calm=calm, got=got, events=events, props=props, tongue=tongue,
                 end=over, air=round(float(z.max()), 2))
 
 
@@ -95,20 +103,35 @@ def silly(run):
     return round(float(min(100, s)))
 
 
-def save(brain, lesson, steps, attempt, tag="", seed=0, noise=0.0, seconds=12):
+def _write(name, meta, run):
+    tmp = RUNS / f"{name}.tmp"
+    tmp.write_text(json.dumps(dict(meta=meta, fps=FPS, bodies=BODIES, **{k: run[k] for k in
+                   ("pos", "quat", "feel", "target", "calm", "got", "tongue")}, **({"props": run["props"]} if run["props"] else {})), separators=(",", ":")))
+    tmp.rename(RUNS / f"{name}.json")
+
+
+def _meta(run, lesson, steps, attempt, tag, rid):
+    card, total = grade(run, lesson)
+    return dict(id=rid, lesson=lesson, title=BY_ID[lesson]["title"], steps=steps, attempt=attempt, tag=tag,
+                card=card, total=total, silly=silly(run), end=run["end"], seconds=round(len(run["pos"]) / FPS, 1),
+                made=time.time(), events=run["events"])
+
+
+def live(brain, lesson, steps, attempt, seed=0):
+    """what he's like right now, for the page. overwritten all the time, not in the index"""
+    run = play(brain, lesson, 6, seed, .05)
+    _write("live", _meta(run, lesson, steps, attempt, "live", f"L{lesson:02d}_{steps:010d}_live"), run)
+
+
+def save(brain, lesson, steps, attempt, tag="", seed=0, noise=0.0, seconds=0):
     RUNS.mkdir(exist_ok=True)
+    seconds = seconds or max(12, BY_ID[lesson].get("seconds", 10))
     # the "passed" clip shows a run where he really passed. every other clip is just whatever happened
     tries = [play(brain, lesson, seconds, seed + k, noise) for k in range(6 if tag == "passed" else 1)]
     run = max(tries, key=lambda r: grade(r, lesson)[1])
-    card, total = grade(run, lesson)
     rid = f"L{lesson:02d}_{steps:010d}" + (f"_{tag}" if tag else "")
-    meta = dict(id=rid, lesson=lesson, title=BY_ID[lesson]["title"], steps=steps, attempt=attempt, tag=tag,
-                card=card, total=total, silly=silly(run), end=run["end"], seconds=round(len(run["pos"]) / FPS, 1),
-                made=time.time(), events=run["events"])
-    tmp = RUNS / f"{rid}.tmp"
-    tmp.write_text(json.dumps(dict(meta=meta, fps=FPS, bodies=BODIES, **{k: run[k] for k in
-                   ("pos", "quat", "feel", "target", "calm", "got")}), separators=(",", ":")))
-    tmp.rename(RUNS / f"{rid}.json")
+    meta = _meta(run, lesson, steps, attempt, tag, rid)
+    _write(rid, meta, run)
     with open(RUNS / "index.jsonl", "a") as f:
         f.write(json.dumps(meta) + "\n")
     return meta

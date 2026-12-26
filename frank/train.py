@@ -8,20 +8,28 @@ import argparse, json, os, time, traceback
 from pathlib import Path
 import numpy as np
 import torch
-from .brain import Brain, ppo
-from .env import FrankEnv, OBS, ACT
+from .brain import Brain, grow, ppo
+from .env import Classroom, FrankEnv, OBS, ACT
 from .lessons import BY_ID
 from . import recorder
 from .notify import tell
 
+if "FRANK_RUNS" in os.environ:      # a test run. never text nyla about those
+    def tell(text, needs_you=False, key=None): print("(test)", text, flush=True)
+
 ROOT = Path(__file__).resolve().parent.parent
-RUNS = ROOT / "runs"
+RUNS = recorder.RUNS
 SAVE = RUNS / "brain.pt"
+
+
+# tries into a lesson that always get recorded, so the time lapse has no holes. most of the change is early
+EARLY = [10, 30, 60, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000, 4500, 6500, 10000]
+TWICE = (10, 100, 1000, 3000)       # two different tries of these
 
 
 def test(brain, lesson, n=48):
     """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping."""
-    env = FrankEnv(n, lesson, 10, seed=12345)
+    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=12345)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
     for _ in range(env.T):
         with torch.no_grad():
@@ -39,28 +47,37 @@ def main():
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--minutes", type=float, default=0)
     ap.add_argument("--envs", type=int, default=256)
-    ap.add_argument("--record-every", type=float, default=4, help="minutes between recordings")
+    ap.add_argument("--record-every", type=float, default=2, help="minutes between recordings")
     ap.add_argument("--threads", type=int, default=0)
+    ap.add_argument("--lesson", type=int, default=0, help="test runs only: practise this lesson even if it isn't ready")
+    ap.add_argument("--lapse", action="store_true", help="test runs only: record constantly, for a time lapse")
     args = ap.parse_args()
+    if args.lapse and "FRANK_RUNS" not in os.environ:
+        ap.error("--lapse is for a separate folder, set FRANK_RUNS first")
+    if args.lesson and "FRANK_RUNS" not in os.environ:
+        ap.error("--lesson is for test runs, set FRANK_RUNS to another folder first")
     if args.fresh and RUNS.exists() and any(RUNS.iterdir()):
         RUNS.rename(ROOT / f"runs_old_{time.strftime('%m%d_%H%M%S')}")
     RUNS.mkdir(exist_ok=True)
     torch.set_num_threads(args.threads or max(1, (os.cpu_count() or 2) - 1))
     brain = Brain(OBS, ACT)
     opt = torch.optim.Adam(brain.parameters(), lr=1e-3)
-    lesson, steps, attempts, passed = 1, 0, 0, []
+    lesson, steps, attempts, passed, began, since = 1, 0, 0, [], 1, 0
     if SAVE.exists():
         ck = torch.load(SAVE, weights_only=True)
+        if grow(ck, brain): print("frank's brain grew", flush=True)
         brain.load_state_dict(ck["brain"]); opt.load_state_dict(ck["opt"])
+        began, since = ck.get("began", 0), ck.get("since", 0)     # lesson he started, tries he had by then
         lesson, steps, attempts, passed = ck["lesson"], ck["steps"], ck["attempts"], ck["passed"]
         print(f"welcome back, lesson {lesson}, {steps:,} steps", flush=True)
-    if not BY_ID[lesson]["ready"]:
-        tell(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet, so frank is waiting.", True); return
+    if args.lesson: lesson = args.lesson
+    if not BY_ID[lesson]["ready"] and not args.lesson:
+        print(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet, so frank is waiting", flush=True); return
 
     def save():
         tmp = SAVE.with_suffix(".tmp")
         torch.save(dict(brain=brain.state_dict(), opt=opt.state_dict(), lesson=lesson, steps=steps,
-                        attempts=attempts, passed=passed), tmp)
+                        attempts=attempts, passed=passed, began=began, since=since), tmp)
         tmp.rename(SAVE)
 
     def status(**kw):
@@ -69,14 +86,25 @@ def main():
                                        passed=passed, updated=time.time(), **kw)))
         tmp.rename(RUNS / "status.json")
 
-    env = FrankEnv(args.envs, lesson)
-    env.t[:] = env.rng.integers(0, env.T, args.envs)
+    def classroom():
+        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None)
+
+    def day_one():
+        """first time in this lesson: loosen up a bit so he tries things, and film how bad he is at it"""
+        nonlocal began, since
+        with torch.no_grad(): brain.logstd.clamp_(min=-1.0)
+        recorder.save(brain, lesson, steps, attempts, "day_one", noise=.1)
+        began, since = lesson, attempts; save()
+
+    if steps and began != lesson: day_one()
+    env = classroom()
     H, G, LAM = 24, .98, .95
     if steps == 0:
         recorder.save(brain, lesson, 0, 0, "first_ever", noise=.55)
     t0 = last_rec = time.time()
     it, best, best_at, warned = 0, 0., steps, False
-    early = [s for s in (100_000, 250_000, 500_000, 900_000, 1_500_000) if s > steps]
+    last_live = 0.
+    early = [k for k in EARLY if k > attempts - since]
     while True:
         O, A, L, R, D, V = [], [], [], [], [], []
         for _ in range(H):
@@ -91,7 +119,7 @@ def main():
                 with torch.no_grad():
                     r = r + G * brain.value(torch.from_numpy(env.obs())) * torch.from_numpy(timeout & ~fail)
             env.reset(np.flatnonzero(done))
-            attempts += int(done.sum())
+            attempts += int(done[:env.main].sum())
             O.append(o); A.append(a); R.append(r); D.append(torch.from_numpy(done).float())
         with torch.no_grad():
             nv = brain.value(torch.from_numpy(env.obs()))
@@ -105,29 +133,38 @@ def main():
         brain.norm.update(O)
         steps += H * env.n; it += 1
 
-        if early and steps >= early[0]:
-            early.pop(0)
+        if args.lapse:
+            if it <= 60 or it % 3 == 0: recorder.save(brain, lesson, steps, attempts, noise=.05)
+        elif early and attempts - since >= early[0]:
+            due = [k for k in early if attempts - since >= k]
+            early = early[len(due):]
             recorder.save(brain, lesson, steps, attempts, noise=.15); last_rec = time.time()
+            if set(due) & set(TWICE): recorder.save(brain, lesson, steps, attempts, "b", seed=it, noise=.15)
+        if time.time() - last_live > 15 and not args.lapse:
+            recorder.live(brain, lesson, steps, attempts, seed=it); last_live = time.time()
         if it % 20 == 0:
             rate, calm = test(brain, lesson)
+            kept = {}
+            if lesson > 3 and it % 100 == 0:      # does he still know where everything is?
+                kept = dict(kept=round(test(brain, 3)[0], 3)); print(f"  still knows lesson 3: {kept['kept']:.0%}", flush=True)
             with open(RUNS / "progress.jsonl", "a") as f:
                 f.write(json.dumps(dict(steps=steps, lesson=lesson, rate=round(rate, 3), calm=round(calm, 3),
-                                        attempts=attempts, t=time.time())) + "\n")
+                                        attempts=attempts, t=time.time(), **kept)) + "\n")
             print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
             save(); status(rate=rate, calm=calm)
             if rate > best + .03: best, best_at, warned = rate, steps, False
             if rate >= BY_ID[lesson]["pass_at"]:
                 m = recorder.save(brain, lesson, steps, attempts, "passed")
+                if args.lapse: save(); print('passed, time lapse done', flush=True); return
                 passed.append(lesson)
                 tell(f"frank passed lesson {lesson}, {BY_ID[lesson]['title']}! took {attempts:,} tries. score {m['total']}/100")
                 lesson += 1; best, best_at, warned = 0., steps, False
                 save(); status(rate=0, calm=calm)
                 if not BY_ID[lesson]["ready"]:
-                    tell(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet. tell the training agent to build it.", True)
+                    print(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet", flush=True)
                     return
-                env = FrankEnv(args.envs, lesson, seed=lesson)
-                with torch.no_grad(): brain.logstd.clamp_(min=-1.0)
-                recorder.save(brain, lesson, steps, attempts, "day_one", noise=.1); last_rec = time.time()
+                day_one(); last_rec = time.time(); early = list(EARLY)
+                env = classroom()
             elif steps - best_at > 8_000_000 and not warned:
                 warned = True
                 tell(f"frank's been stuck on {BY_ID[lesson]['title']} at {best:.0%} for a while. ask the training agent to look.", True)
