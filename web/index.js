@@ -1,4 +1,5 @@
 import { Stage, SHOTS } from './stage.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 const num = n => Math.max(1, n).toLocaleString('en-US'), phone = matchMedia('(max-width:640px)').matches;
 const box = $('.stage'), s = new Stage($('.stage canvas'), phone ? { shadows: 1024 } : {});
@@ -7,6 +8,52 @@ let cur = null, live = true, liveAt = 0, next = null, want = 0, tab = 'fails', s
 s.shot = 'wide'; const frame = () => box.classList.toggle('wide', s.shot === 'wide'); frame();
 const fit = () => { s.size(box.clientWidth, box.clientHeight); dirty = true; }; new ResizeObserver(fit).observe(box); fit();
 new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(box);      // don't draw what nobody sees, he needs the computer to train
+
+// ---- her own view. only on this page: it borrows the stage's camera and never touches the filming angles
+const cam = s.cam, grab = new OrbitControls(cam, $('.stage canvas')), preset = s.camera.bind(s);
+Object.assign(grab, { enableDamping: true, dampingFactor: .09, rotateSpeed: .8, minDistance: .45, maxDistance: 11, maxPolarAngle: 1.53 });
+let free = false, back = null, pull = 0, down = null, tapped = null, outside = 0;
+s.camera = (t, i, k) => {
+  if (free) { s.frank.root.visible = true; s.set(); return; }      // she's holding it, leave it alone
+  preset(t, i, k); if (!back) return;
+  const u = Math.min(1, (performance.now() - back.at) / 600), e = 1 - (1 - u) ** 3, to = [cam.position.clone(), cam.quaternion.clone(), cam.fov];      // gliding back
+  cam.position.lerpVectors(back.pos, to[0], e); cam.quaternion.slerpQuaternions(back.turn, to[1], e); cam.fov = back.fov + (to[2] - back.fov) * e; cam.updateProjectionMatrix(); if (u === 1) back = null;
+};
+const marks = () => { [...$('#shots').children].forEach(b => b.classList.toggle('on', !free && b.textContent === s.shot)); $('#film').disabled = free; };
+function still() { grab.enableDamping = false; grab.update(); grab.enableDamping = true; pull = 0; }      // drop any leftover glide
+function take() {              // start from exactly what's on screen, turning around whatever is at his distance
+  if (free || !s.run) return; const f = cam.getWorldDirection(cam.position.clone()), him = s.frank.parts.frank.getWorldPosition(cam.position.clone());
+  const p = cam.position.clone(), q = cam.quaternion.clone(); still(); cam.position.copy(p); cam.quaternion.copy(q);
+  grab.target.copy(p).addScaledVector(f, Math.max(.6, Math.min(9, him.sub(p).dot(f)))); free = true; back = null; marks();
+}
+function letGo(shot, glide = true) { if (free) { back = glide ? { at: performance.now(), pos: cam.position.clone(), turn: cam.quaternion.clone(), fov: cam.fov } : null; still(); } free = false; s.shot = shot; frame(); marks(); dirty = true; }
+function steer(dt) {           // every frame while she has it
+  if (Math.abs(pull) > 1e-4) {
+    const step = pull * (1 - Math.exp(-dt * 11)), o = cam.position.clone().sub(grab.target), d = o.length(); pull -= step;
+    cam.position.copy(grab.target).addScaledVector(o, Math.max(grab.minDistance, Math.min(grab.maxDistance, d * Math.exp(step))) / d); dirty = true;
+  }
+  grab.rotateSpeed = Math.min(.8, box.clientHeight / 550);      // a small screen would turn too fast
+  if (grab.update()) dirty = true;
+  const g = grab.target, was = g.clone(); g.set(Math.max(-2.4, Math.min(2.8, g.x)), Math.max(.05, Math.min(1, g.y)), Math.max(-1.3, Math.min(1.5, g.z)));      // what she looks at stays in the kitchen
+  if (!was.equals(g)) { cam.position.add(g.clone().sub(was)); dirty = true; }
+}
+box.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; if (!e.isPrimary) take(); }, true);
+box.addEventListener('pointermove', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 2) { down.moved = true; take(); } }, true);
+addEventListener('pointercancel', () => { down = null; });
+addEventListener('pointerup', e => {      // two quick taps or clicks in one place: back to wide. works with a finger too
+  if (!down) return; const quick = !down.moved && e.isPrimary && e.button === 0, n = performance.now(); down = null; if (!quick) { tapped = null; return; }
+  if (tapped && n - tapped.at < 400 && Math.hypot(e.clientX - tapped.x, e.clientY - tapped.y) < 30) { tapped = null; letGo('wide'); } else tapped = { at: n, x: e.clientX, y: e.clientY };
+});
+addEventListener('wheel', e => { if (!box.contains(e.target)) outside = performance.now(); }, { passive: true });
+box.addEventListener('wheel', e => {
+  if (performance.now() - outside < 180) { outside = performance.now(); return; }      // she's scrolling the page and the view just slid under the mouse
+  e.preventDefault(); e.stopPropagation(); take(); const d = e.deltaY * (e.deltaMode ? 16 : 1);
+  pull = Math.max(-1.5, Math.min(1.5, pull + Math.max(-120, Math.min(120, d)) * (e.ctrlKey ? .01 : .0018)));      // ctrlKey is how chrome says pinch
+}, { capture: true, passive: false });
+if (!navigator.maxTouchPoints) {      // safari on a mac has its own pinch
+  let was = 1; box.addEventListener('gesturestart', e => { e.preventDefault(); was = 1; take(); });
+  box.addEventListener('gesturechange', e => { e.preventDefault(); pull -= Math.log(e.scale / was); was = e.scale; }); box.addEventListener('gestureend', e => e.preventDefault());
+}
 
 // ---- what's playing
 const kept = new Map();       // clips already loaded, so dragging through time is instant
@@ -25,7 +72,8 @@ async function open(id, at) {
 async function newest() {      // his movement right now if there is any, otherwise the last recording
   if (!live) return;
   const now = data.now ?? Date.now() / 1000, lastRun = data.runs.at(-1);
-  if (data.live && now - data.live < 120) {
+  if (!playing && s.run) return;      // she paused it to look at something
+  if (data.live && (now - data.live < 120 || data.live > (lastRun?.made ?? 0))) {
     if (data.live === liveAt) return; const w = ++want;
     try { const r = await (await fetch('/api/live')).json(); if (w !== want || !live) return; liveAt = data.live; r.meta.live = r.meta.made; if (s.run && playing && cur?.live) next = r; else put(r); } catch { }
   } else if (lastRun && cur?.id !== lastRun.id) open(lastRun.id);
@@ -46,13 +94,13 @@ $('#first').onclick = () => { if (!stops.length) return; goLive(false); $('#when
 $('#live').onclick = () => { play(true); goLive(true); };
 
 // ---- buttons
-for (const n of [...SHOTS].sort((a, b) => (b === 'wide') - (a === 'wide'))) { const b = el('button', n === s.shot ? 'on' : '', n); b.onclick = () => { s.shot = n; frame(); dirty = true; for (const x of $('#shots').children) x.classList.toggle('on', x === b); }; $('#shots').append(b); }
+for (const n of [...SHOTS].sort((a, b) => (b === 'wide') - (a === 'wide'))) { const b = el('button', n === s.shot ? 'on' : '', n); b.onclick = () => letGo(n); $('#shots').append(b); }
 $('#play').onclick = () => play(!playing);
 $('#slow').onclick = () => { speed = speed === 1 ? .25 : 1; $('#slow').classList.toggle('on', speed !== 1); };
 $('#clip').oninput = e => { t = e.target.value * (s.dur || 0); dirty = true; play(false); };
 addEventListener('keydown', e => { if (e.key === ' ' && !e.target.closest('button,input,video')) { e.preventDefault(); play(!playing); } });
 const post = async (url, body = {}) => { try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok && (await r.json()).ok; } catch { return false; } };
-async function press(b, job, yes, no) { const was = b.textContent; b.disabled = true; b.textContent = await job() ? yes : no; setTimeout(() => { b.textContent = was; b.disabled = false; }, 1800); }
+async function press(b, job, yes, no) { const was = b.textContent; b.disabled = true; b.textContent = await job() ? yes : no; setTimeout(() => { b.textContent = was; b.disabled = false; marks(); }, 1800); }
 $('#film').onclick = e => { const m = cur; if (m) press(e.target, () => post('/api/film', { id: m.id, live: m.live, shot: s.shot, slow: speed !== 1 }), 'on the list', "didn't work"); };
 $('#test').onclick = e => press(e.target, () => post('/api/test'), 'sent', "didn't send");
 $('#ok').onclick = async () => { if (await post('/api/ok')) $('#need').hidden = true; };
@@ -74,7 +122,8 @@ const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
-  for (const w of [c.watch ?? []].flat()) {
+  const laps = (c.timecodes ?? []).map(x => ({ t: x.from, see: (x.first_try === x.last_try ? `try ${num(x.first_try)}` : `tries ${num(x.first_try)} to ${num(x.last_try)}`) + (x.text ? ', ' + x.text : '') }));
+  for (const w of laps.length ? laps : [c.watch ?? []].flat()) {
     const at = w.t, x = w.see; if (!x) continue;
     const b = el(v && at != null ? 'button' : 'p', 'watch', (at != null ? clock(at) + ' ' : '') + x); if (v && at != null) b.onclick = () => { v.currentTime = Math.max(0, at - .5); v.play(); }; d.append(b);
   }
@@ -230,6 +279,8 @@ async function poll() {
 (function tick(n) {
   const dt = Math.min(.1, (n - last) / 1000); last = n;
   if (playing && s.run) { t += dt * speed; dirty = true; if (t >= s.dur) { t = s.dur; hold += dt; if (next) { const r = next; next = null; put(r); } else if (hold > 1) { t = 0; hold = 0; } } }
+  if (free) steer(dt);
+  if (back) dirty = true;
   if (s.run && dirty && seen) { dirty = false; s.seek(t); s.draw(); const c = $('#clip'); c.value = t / s.dur; c.style.setProperty('--at', 100 * t / s.dur + '%'); }
   requestAnimationFrame(tick);
 })(last);

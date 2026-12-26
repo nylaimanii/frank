@@ -5,7 +5,7 @@ main:has(#need:not([hidden])){--rest:250px}
 header{display:flex;gap:16px;align-items:baseline;margin-bottom:10px}h1{font-size:28px}#now{color:var(--soft);font-size:13px}
 button{font-size:13px}
 #need{display:flex;gap:14px;align-items:center;justify-content:space-between;border:1px solid var(--ember);color:var(--ember);border-radius:14px;padding:8px 8px 8px 16px;margin-bottom:10px;font-size:13px}#need[hidden]{display:none}
-.stage{aspect-ratio:16/9;border-radius:18px}
+.stage{aspect-ratio:16/9;border-radius:18px}.stage canvas{cursor:grab;touch-action:none}.stage canvas:active{cursor:grabbing}#film:disabled{opacity:.4;cursor:default}
 input[type=range]{display:block;width:100%;margin:0;accent-color:var(--ember)}
 #clip{height:14px;margin-top:4px;appearance:none;background:none;cursor:pointer;--at:0%}
 #clip::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--soft) var(--at),var(--line) var(--at))}
