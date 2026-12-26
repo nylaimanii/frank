@@ -1,54 +1,116 @@
 import { Stage, SHOTS } from './stage.js';
 const $ = s => document.querySelector(s), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-const box = $('.stage'), s = new Stage($('.stage canvas'));
-const fit = () => s.size(box.clientWidth, box.clientHeight); new ResizeObserver(fit).observe(box); fit();
-let t = 0, speed = 1, playing = true, cur = null, auto = true, sort = 'new', data = { runs: [] }, last = performance.now(), hold = 0, vidKey = '', runKey = '';
+const num = n => Math.max(1, n).toLocaleString('en-US'), phone = matchMedia('(max-width:640px)').matches;
+const box = $('.stage'), s = new Stage($('.stage canvas'), phone ? { shadows: 1024 } : {});
+let data = { runs: [], lessons: [], footage: [], progress: [] }, t = 0, speed = 1, playing = true, hold = 0, last = performance.now(), dirty = true, seen = true;
+let cur = null, live = true, liveAt = 0, next = null, want = 0, tab = 'fails', shown = 24, key = '';
+const fit = () => { s.size(box.clientWidth, box.clientHeight); dirty = true; }; new ResizeObserver(fit).observe(box); fit();
+new IntersectionObserver(e => { seen = e.at(-1).isIntersecting; }).observe(box);      // don't draw what nobody sees, he needs the computer to train
 
-async function openRun(id) { try { const r = await (await fetch(`/runs/${id}.json`)).json(); cur = id; s.load(r); $('.tries').textContent = Math.max(1, r.meta.attempt).toLocaleString('en-US'); t = 0; hold = 0; list(true); } catch (e) { console.error(e); } }
-for (const n of SHOTS) { const b = el('button', n === s.shot ? 'on' : '', n); b.onclick = () => { s.shot = n; for (const x of $('#shots').children) x.classList.toggle('on', x === b); }; $('#shots').append(b); }
-$('#play').onclick = () => { playing = !playing; $('#play').textContent = playing ? 'pause' : 'play'; };
+// ---- what's playing
+const kept = new Map();       // clips already loaded, so dragging through time is instant
+async function get(id) {
+  if (!kept.has(id)) {
+    const p = fetch(`/runs/${id}.json`).then(r => { if (!r.ok) throw Error(id); return r.json(); }); p.catch(() => kept.delete(id)); kept.set(id, p);
+    if (kept.size > (phone ? 16 : 40)) kept.delete(kept.keys().next().value);
+  }
+  return kept.get(id);
+}
+function put(run, at = 0) { s.load(run); cur = run.meta; $('.tries').textContent = num(cur.attempt); t = Math.min(at, s.dur); hold = 0; dirty = true; mark(); }
+async function open(id, at) {
+  const w = ++want; next = null;
+  try { const r = await get(id); if (w === want) put(r, at === 'same' ? t % Math.max(.1, (r.pos.length - 1) / r.fps) : at); } catch (e) { console.warn('no clip', e.message); }
+}
+async function newest() {      // his movement right now if there is any, otherwise the last recording
+  if (!live) return;
+  const now = data.now ?? Date.now() / 1000, lastRun = data.runs.at(-1);
+  if (data.live && now - data.live < 120) {
+    if (data.live === liveAt) return; const w = ++want;
+    try { const r = await (await fetch('/api/live')).json(); if (w !== want || !live) return; liveAt = data.live; r.meta.live = r.meta.made; if (s.run && playing && cur?.live) next = r; else put(r); } catch { }
+  } else if (lastRun && cur?.id !== lastRun.id) open(lastRun.id);
+}
+function goLive(on) { if (on && !live) { liveAt = 0; cur = null; } live = on; next = null; $('#live').classList.toggle('on', on); if (on) { $('#when').value = $('#when').max; newest(); } }
+function play(on) { playing = on; $('#play').textContent = on ? 'pause' : 'play'; }
+
+// ---- first try to now
+let stops = [];
+function timeline() {
+  const r = data.runs, step = Math.max(1, r.length / 80); let n = 0;
+  stops = r.filter((m, i) => { const yes = m.tag || i >= n; if (i >= n) n += step; return yes; });
+  const w = $('#when'), at = w.value; w.max = stops.length; w.value = live ? stops.length : at;      // the last spot is "now"
+}
+$('#when').oninput = e => { const m = stops[+e.target.value]; if (!m) return goLive(true); goLive(false); play(true); open(m.id, 'same'); };
+$('#when').onpointerenter = $('#when').onpointerdown = () => { const k = Math.max(1, stops.length / 12); for (let i = 0; i < stops.length; i += k) get(stops[Math.floor(i)].id).catch(() => { }); };
+$('#first').onclick = () => { if (!stops.length) return; goLive(false); $('#when').value = 0; play(true); open(stops[0].id); };
+$('#live').onclick = () => { play(true); goLive(true); };
+
+// ---- buttons
+for (const n of SHOTS) { const b = el('button', n === s.shot ? 'on' : '', n); b.onclick = () => { s.shot = n; dirty = true; for (const x of $('#shots').children) x.classList.toggle('on', x === b); }; $('#shots').append(b); }
+$('#play').onclick = () => play(!playing);
 $('#slow').onclick = () => { speed = speed === 1 ? .25 : 1; $('#slow').classList.toggle('on', speed !== 1); };
-$('#latest').onclick = () => { auto = !auto; $('#latest').classList.toggle('on', auto); poll(); };
-$('#scrub').oninput = e => { t = e.target.value * s.dur; if (playing) $('#play').click(); };
-$('#film').onclick = async () => {
-  const b = $('#film'); b.disabled = true; let ok = false;
-  try { ok = (await fetch('/api/film', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cur, shot: s.shot, slow: speed !== 1 }) })).ok; } catch {}
-  b.textContent = ok ? 'on the list' : "didn't work"; setTimeout(() => { b.textContent = 'film this angle'; b.disabled = false; }, 1500);
-};
-const sorts = document.querySelectorAll('[data-sort]');
-sorts.forEach(b => b.onclick = () => { sort = b.dataset.sort; sorts.forEach(x => x.classList.toggle('on', x === b)); list(true); });
+$('#clip').oninput = e => { t = e.target.value * (s.dur || 0); dirty = true; play(false); };
+addEventListener('keydown', e => { if (e.key === ' ' && !e.target.closest('button,input,video')) { e.preventDefault(); play(!playing); } });
+const post = async (url, body = {}) => { try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok && (await r.json()).ok; } catch { return false; } };
+async function press(b, job, yes, no) { const was = b.textContent; b.disabled = true; b.textContent = await job() ? yes : no; setTimeout(() => { b.textContent = was; b.disabled = false; }, 1800); }
+$('#film').onclick = e => { const m = cur; if (m) press(e.target, () => post('/api/film', { id: m.id, live: m.live, shot: s.shot, slow: speed !== 1 }), 'on the list', "didn't work"); };
+$('#test').onclick = e => press(e.target, () => post('/api/test'), 'sent', "didn't send");
+$('#ok').onclick = async () => { if (await post('/api/ok')) $('#need').hidden = true; };
 
-function list(force) {
-  const key = data.runs.length + sort + cur; if (key === runKey && !force) return; runKey = key;
-  const k = { new: r => r.made, silly: r => r.silly, best: r => r.lesson * 1000 + r.total }[sort];
-  $('#runs').replaceChildren(...[...data.runs].sort((a, b) => k(b) - k(a)).slice(0, 24).map(r => {
-    const b = el('button', r.id === cur ? 'on' : ''); b.append(el('b', '', r.total), el('span', '', r.title), el('small', '', (r.attempt ? r.attempt.toLocaleString() + ' tries' : 'first try ever') + (r.silly >= 40 ? ', funny one' : '')));
-    b.onclick = () => { auto = false; $('#latest').classList.remove('on'); openRun(r.id); scrollTo({ top: 0, behavior: 'smooth' }); }; return b;
-  }));
+// ---- the tabs
+const WHY = { flipped: 'flipped', out: 'fell out', stuck: 'stuck' };
+const failOf = m => m.fail ?? m.events?.find(e => WHY[e.type]);
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shown = 24; document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); list(); });
+$('#more').onclick = () => { shown += 24; list(); };
+const mark = () => { for (const b of $('#list').children) if (b.dataset.id) b.classList.toggle('on', !cur?.live && b.dataset.id === cur?.id); };
+function card(m) {
+  const f = failOf(m), b = el('button', '', tab === 'fails' ? WHY[f.type] : m.title); b.dataset.id = m.id; b.append(el('small', '', num(m.attempt)));
+  b.onclick = () => { goLive(false); const i = stops.findIndex(x => x.made >= m.made); $('#when').value = i < 0 ? stops.length - 1 : i; play(true); open(m.id, tab === 'fails' ? Math.max(0, f.t - 1.5) : 0); box.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  return b;
+}
+const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
+function video(f) {
+  const d = el('div'), v = el('video'), id = f.split('/').pop().replace('.mp4', ''), m = data.runs.find(r => id.startsWith(r.id + '_'));
+  v.dataset.src = `/footage/${f}#t=0.1`; v.playsInline = true; v.preload = 'metadata'; v.tabIndex = 0; near.observe(v);
+  v.onclick = e => { if (!v.controls) { e.preventDefault(); v.controls = true; v.play(); } }; v.onkeydown = e => { if (e.key === 'Enter') v.click(); };
+  d.append(v, el('small', '', m ? `${num(m.attempt)}, ${id.slice(m.id.length + 1).replaceAll('_', ' ').toLowerCase()}` : id.replaceAll('_', ' '))); return d;
+}
+function list() {
+  const L = $('#list'), st = data.status; let all = [], make = card; L.className = tab === 'videos' ? 'vids' : '';
+  if (tab === 'fails') all = data.runs.filter(failOf).sort((a, b) => b.silly - a.silly);
+  if (tab === 'best') all = [...data.runs].sort((a, b) => b.lesson - a.lesson || b.total - a.total);
+  if (tab === 'videos') { all = data.footage.filter(f => !f.includes('.part')).reverse(); make = video; }
+  if (tab === 'school') {
+    L.replaceChildren(Object.assign(el('div'), { id: 'chart' }), ...data.lessons.map(l => { const done = st?.passed.includes(l.id); return el('div', 'lesson' + (done ? ' done' : st?.lesson === l.id ? ' now' : ''), l.title); }));
+    chart(data.progress);
+  } else L.replaceChildren(...all.slice(0, shown).map(make));
+  $('#more').hidden = all.length <= shown; mark();
 }
 function chart(p) {
-  if (p.length < 2) { $('#chart').textContent = 'shows up after a minute of training'; return; }
-  const W = Math.max(320, $('#chart').clientWidth), mx = p[p.length - 1].steps, X = v => 44 + v / mx * (W - 56), Y = v => 160 - v * 145; let d = '', L = 0, marks = '';
-  for (const q of p) { if (q.lesson !== L) { L = q.lesson; marks += `<line x1="${X(q.steps)}" x2="${X(q.steps)}" y1="12" y2="160" stroke="#dccfba"/><text x="${X(q.steps) + 5}" y="180">lesson ${L}</text>`; d += 'M'; } else d += 'L'; d += X(q.steps).toFixed(1) + ' ' + Y(q.rate).toFixed(1); }
-  $('#chart').innerHTML = `<svg viewBox="0 0 ${W} 190" role="img" aria-label="pass rate over time">${[0, .5, 1].map(v => `<line x1="44" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6dac6"/><text x="0" y="${Y(v) + 4}">${v * 100}%</text>`).join('')}${marks}<path d="${d}" fill="none" stroke="#d8472b" stroke-width="3" stroke-linejoin="round"/></svg>`;
-}
-async function poll() {
-  try { data = await (await fetch('/api/state')).json(); } catch { $('#now').textContent = "can't reach the page server, is it still running?"; return; }
-  const st = data.status, live = st && Date.now() / 1000 - st.updated < 120;
-  $('#now').textContent = !st ? 'waiting for his first lesson' : live ? `practicing: ${st.title}, ${st.attempts.toLocaleString()} tries, passing ${Math.round((st.rate || 0) * 100)}%` : `taking a break. ${st.attempts.toLocaleString()} tries so far`;
-  const a = data.alerts[data.alerts.length - 1]; $('#need').textContent = a && a.needs_you ? 'needs you: ' + a.text : '';
-  $('#school').replaceChildren(...data.lessons.map(l => { const done = st && st.passed.includes(l.id), li = el('li', done ? 'done' : st && st.lesson === l.id ? 'now' : '', l.title); li.append(el('small', '', done ? 'passed' : l.ready ? 'ready' : 'not built yet')); return li; }));
-  chart(data.progress); list();
-  if (auto && data.runs.length) { const n = data.runs[data.runs.length - 1].id; if (n !== cur) openRun(n); }
-  const key = data.footage.join(); if (key !== vidKey || !vidKey) {
-    vidKey = key; $('#vids').replaceChildren(...data.footage.slice(-18).reverse().map(f => { const d = el('div'), v = el('video'); v.src = '/footage/' + f; v.controls = true; v.preload = 'metadata'; d.append(v, el('small', '', f)); return d; }));
-    if (!data.footage.length) $('#vids').textContent = 'the camera crew puts videos here';
+  const C = $('#chart'); if (p.length < 2) return;
+  const W = Math.max(320, C.clientWidth), mx = p.at(-1).steps, X = v => 44 + v / mx * (W - 56), Y = v => 160 - v * 145; let d = '', L = 0, marks = '', free = 0;
+  for (const q of p) {
+    if (q.lesson !== L) { L = q.lesson; const x = X(q.steps); marks += `<line x1="${x}" x2="${x}" y1="12" y2="160" stroke="#dccfba"/>`; if (x >= free) { marks += `<text x="${x + 5}" y="180">${L}</text>`; free = x + 24; } d += 'M'; } else d += 'L';
+    d += X(q.steps).toFixed(1) + ' ' + Y(q.rate).toFixed(1);
   }
+  C.innerHTML = `<svg viewBox="0 0 ${W} 190" role="img" aria-label="how often he passes">${[0, .5, 1].map(v => `<line x1="44" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6dac6"/><text x="0" y="${Y(v) + 4}">${v * 100}%</text>`).join('')}${marks}<path d="${d}" fill="none" stroke="#d8472b" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+}
+
+// ---- keep up with him
+async function poll() {
+  try { const r = await fetch('/api/state'); if (!r.ok) throw 0; data = await r.json(); } catch { $('#now').textContent = "can't reach frank"; return; }
+  const st = data.status, on = st && (data.now ?? Date.now() / 1000) - st.updated < 120, ready = data.lessons.find(l => l.id === st?.lesson)?.ready;
+  $('#now').textContent = !st ? 'warming up' : on && ready ? `${st.title}, ${Math.round((st.rate || 0) * 100)}%` : ready ? 'resting' : `next up: ${st.title}`;
+  $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
+  $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
+  $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';
+  const k = [data.runs.length, data.footage.length, data.progress.length, st?.lesson].join();
+  if (k !== key) { key = k; timeline(); if (![...document.querySelectorAll('video')].some(v => !v.paused)) list(); }      // don't pull a video out from under her
+  newest();
 }
 (function tick(n) {
   const dt = Math.min(.1, (n - last) / 1000); last = n;
-  if (playing && s.run) { t += dt * speed; if (t >= s.dur) { t = s.dur; hold += dt; if (hold > 1) { t = 0; hold = 0; } } }
-  if (s.run) { s.seek(t); s.draw(); $('#scrub').value = t / s.dur; }
+  if (playing && s.run) { t += dt * speed; dirty = true; if (t >= s.dur) { t = s.dur; hold += dt; if (next) { const r = next; next = null; put(r); } else if (hold > 1) { t = 0; hold = 0; } } }
+  if (s.run && dirty && seen) { dirty = false; s.seek(t); s.draw(); const c = $('#clip'); c.value = t / s.dur; c.style.setProperty('--at', 100 * t / s.dur + '%'); }
   requestAnimationFrame(tick);
 })(last);
 poll(); setInterval(poll, 4000);

@@ -1,19 +1,64 @@
-"""The live page. python -m frank.server  ->  http://localhost:4600"""
-import argparse, json, re, functools
+"""The live page. python -m frank.server  ->  http://localhost:4600   (--wifi for your phone too)"""
+import argparse, functools, importlib, json, re, socket, threading, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from .lessons import LESSONS
+from . import lessons, notify
+from .watch import Watch, load, mtime, rows
 ROOT = Path(__file__).resolve().parent.parent
+RUNS, FOOTAGE = ROOT / "runs", ROOT / "footage"
 SHOTS = {"follow", "wide", "face", "low", "top", "orbit", "pov"}
+FAILS = ("flipped", "out", "stuck")
+ID = r"[\w\-]+"
+lock, memo, lives, last_test = threading.Lock(), {}, {}, [0.]
 
 
-def lines(p, n=None):
-    if not p.exists(): return []
-    out = []
-    for l in p.read_text().splitlines()[-n if n else 0:]:
-        try: out.append(json.loads(l))
-        except ValueError: pass
-    return out
+def cached(p, make):
+    """Only re-read a file when it changed."""
+    try: s = p.stat()
+    except OSError: return make()
+    sig = (s.st_mtime_ns, s.st_size)
+    if memo.get(p, (None,))[0] != sig: memo[p] = (sig, make())
+    return memo[p][1]
+
+
+def school():
+    """Lessons get built while the page is up, so pick up changes. If the file is half edited, keep the old one."""
+    def again():
+        try: importlib.reload(lessons)
+        except Exception: pass
+        return lessons.LESSONS
+    return cached(ROOT / "frank" / "lessons.py", again)
+
+
+def small(m):
+    r = {k: m.get(k) for k in ("id", "lesson", "title", "attempt", "tag", "total", "silly", "made")}
+    r["fail"] = next((dict(t=e["t"], type=e["type"]) for e in m.get("events", []) if e["type"] in FAILS), None)
+    return r
+
+
+def progress():
+    pr = rows(RUNS / "progress.jsonl"); step = max(1, len(pr) // 400)
+    return pr[::step] + (pr[-1:] if (len(pr) - 1) % step else [])
+
+
+def need(st):
+    """The newest thing that needs her and isn't sorted yet."""
+    told = notify.told()
+    a = next((a for a in reversed(rows(RUNS / "alerts.jsonl")) if a.get("needs_you")), None)
+    if not a or a["t"] <= told.get("_ok", 0) or ("key" in a and a["key"] not in told): return None
+    # he moved on by himself
+    if st and re.search(r"isn't built yet|crashed", a["text"]) and st["updated"] > a["t"] + 60: return None
+    return a
+
+
+def state():
+    st = load(RUNS / "status.json")
+    vids = sorted((p for p in FOOTAGE.rglob("*.mp4") if ".part" not in p.name), key=lambda p: p.stat().st_mtime)
+    with lock:
+        return dict(now=time.time(), status=st, lessons=school(), need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"),
+                    progress=cached(RUNS / "progress.jsonl", progress),
+                    runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl")]),
+                    footage=[str(p.relative_to(FOOTAGE)) for p in vids])
 
 
 class H(SimpleHTTPRequestHandler):
@@ -27,7 +72,7 @@ class H(SimpleHTTPRequestHandler):
         for pre, ext in (("/runs/", ".json"), ("/footage/", ".mp4")):
             if path.startswith(pre):
                 f = path[len(pre):]
-                ok = re.fullmatch(r"[\w\-]+(/[\w\-]+)?" + re.escape(ext), f)
+                ok = re.fullmatch(ID + "(/" + ID + ")?" + re.escape(ext), f)
                 return str(ROOT / pre.strip("/") / f) if ok else str(ROOT / "nope")
         return super().translate_path(path)
 
@@ -36,33 +81,88 @@ class H(SimpleHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
+    def live(self):
+        """What he's doing right now. Keeps the last few, so one she wants filmed isn't gone already."""
+        r = load(RUNS / "live.json")
+        if not r: return self.send(404, {})
+        with lock:
+            lives[r["meta"]["made"]] = r
+            for k in sorted(lives)[:-8]: del lives[k]
+        self.send(200, r)
+
+    def clip(self):
+        """iPhones only play video from a server that can send part of a file."""
+        p = Path(self.translate_path(self.path)); m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers["Range"])
+        if not p.is_file() or not m or not any(m.groups()): return super().do_GET()
+        n = p.stat().st_size; a, b = m.groups()
+        lo, hi = (int(a), min(int(b or n), n - 1)) if a else (max(0, n - int(b)), n - 1)
+        if lo > hi: self.send_response(416); self.send_header("Content-Range", f"bytes */{n}"); self.send_header("Content-Length", "0"); return self.end_headers()
+        self.send_response(206); self.send_header("Content-Type", "video/mp4"); self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {lo}-{hi}/{n}"); self.send_header("Content-Length", str(hi - lo + 1)); self.end_headers()
+        with open(p, "rb") as f:
+            f.seek(lo); left = hi - lo + 1
+            while left and (d := f.read(min(left, 1 << 18))): self.wfile.write(d); left -= len(d)
+
     def do_GET(self):
-        if self.path.split("?")[0] == "/api/state":
-            R = ROOT / "runs"
-            try: st = json.loads((R / "status.json").read_text())
-            except (OSError, ValueError): st = None
-            pr = lines(R / "progress.jsonl"); step = max(1, len(pr) // 400)
-            return self.send(200, dict(status=st, lessons=LESSONS, alerts=lines(R / "alerts.jsonl", 30),
-                             progress=pr[::step], runs=lines(R / "index.jsonl", 600),
-                             footage=[str(p.relative_to(ROOT / "footage")) for p in
-                                      sorted((ROOT / "footage").rglob("*.mp4"), key=lambda p: p.stat().st_mtime)]))
-        return super().do_GET()
+        path = self.path.split("?")[0]
+        try:
+            if path == "/api/state": return self.send(200, state())
+            if path == "/api/live": return self.live()
+            if path.startswith("/footage/") and self.headers.get("Range"): return self.clip()
+            return super().do_GET()
+        except (BrokenPipeError, ConnectionResetError): pass      # she scrubbed past it
 
     def do_POST(self):
-        if self.path != "/api/film" or self.headers.get("Content-Type") != "application/json": return self.send(404, {})
-        try:
-            q = json.loads(self.rfile.read(min(2000, int(self.headers.get("Content-Length", 0)))))
-            assert re.fullmatch(r"[\w\-]+", q["id"]) and q["shot"] in SHOTS
-        except (ValueError, KeyError, AssertionError, TypeError): return self.send(400, {})
-        with open(ROOT / "runs" / "film_queue.jsonl", "a") as f:
-            f.write(json.dumps(dict(id=q["id"], shot=q["shot"], slow=bool(q.get("slow")))) + "\n")
+        # json only, so other websites can't press these buttons
+        if self.headers.get("Content-Type") != "application/json": return self.send(404, {})
+        try: q = json.loads(self.rfile.read(min(2000, int(self.headers.get("Content-Length", 0))))); assert isinstance(q, dict)
+        except (ValueError, AssertionError): return self.send(400, {})
+        if self.path == "/api/film": return self.film(q)
+        if self.path == "/api/ok":
+            with notify._told() as d: d["_ok"] = time.time()
+            return self.send(200, dict(ok=True))
+        if self.path == "/api/test":
+            with lock:
+                if time.time() - last_test[0] < 5: return self.send(429, {})
+                last_test[0] = time.time()
+            return self.send(200, dict(ok=notify.send("test, frank says hi")))
+        self.send(404, {})
+
+    def film(self, q):
+        try: assert re.fullmatch(ID, q["id"]) and q["shot"] in SHOTS
+        except (KeyError, AssertionError, TypeError): return self.send(400, {})
+        rid = q["id"]
+        with lock:
+            r = lives.get(q.get("live"))
+            if r:                         # a live moment only gets kept if she films it
+                rid = f"L{r['meta']['lesson']:02d}_{r['meta']['steps']:010d}_live"
+                r = dict(r, meta=dict(r["meta"], id=rid)); f = RUNS / f"{rid}.json"
+                if not f.exists():
+                    tmp = f.with_suffix(".tmp"); tmp.write_text(json.dumps(r, separators=(",", ":"))); tmp.rename(f)
+            if not (RUNS / f"{rid}.json").is_file(): return self.send(404, {})
+            with open(RUNS / "film_queue.jsonl", "a") as f:
+                f.write(json.dumps(dict(id=rid, shot=q["shot"], slow=bool(q.get("slow")), t=time.time())) + "\n")
         self.send(200, dict(ok=True))
+
+
+def lesson_ready(n):
+    with lock: return any(l["id"] == n and l["ready"] for l in school())
+
+
+def my_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try: s.connect(("192.0.2.1", 9)); return s.getsockname()[0]      # sends nothing, just asks which way is out
+    except OSError: return None
+    finally: s.close()
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--port", type=int, default=4600)
     ap.add_argument("--wifi", action="store_true", help="also let your phone on the same wifi see it")
     a = ap.parse_args()
-    (ROOT / "footage").mkdir(exist_ok=True)
+    FOOTAGE.mkdir(exist_ok=True)
+    srv = ThreadingHTTPServer(("0.0.0.0" if a.wifi else "127.0.0.1", a.port), functools.partial(H, directory=str(ROOT / "web")))
+    threading.Thread(target=Watch().forever, args=(lesson_ready,), daemon=True).start()
     print(f"watch frank: http://localhost:{a.port}", flush=True)
-    ThreadingHTTPServer(("0.0.0.0" if a.wifi else "127.0.0.1", a.port), functools.partial(H, directory=str(ROOT / "web"))).serve_forever()
+    if a.wifi and my_ip(): print(f"on your phone: http://{my_ip()}:{a.port}", flush=True)
+    srv.serve_forever()
