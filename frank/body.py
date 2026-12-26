@@ -5,6 +5,7 @@ kitchen) is drawn in web/frank.js, which follows the bodies named here.
 Units are toy metres: x = along the counter, y = toward the back wall, z = up.
 """
 import mujoco
+from .cooking import ITEMS, HINGES, items_xml, fixed_xml
 
 # The floor Frank is allowed to walk on. Leaving it is an "out of bounds".
 BOUNDS = dict(x=(-2.6, 2.6), y=(-1.15, 0.55))
@@ -75,7 +76,25 @@ def _food(name, k):
     </body>"""
 
 
-def build_xml(edge=False, food=()):
+def _hinge(name):
+    """fridge door, stove knob: something that swings. Stiff enough to stay where it's left."""
+    h = HINGES[name]; j = lambda v: " ".join(f"{x:.4f}" for x in v)
+    grip = f'<geom type="box" pos="{j(h["handle"])}" size=".012 .02 .10" mass=".02"/>' if "handle" in h else ""
+    return f"""
+    <body name="{name}" pos="{j(h['at'])}">
+      <joint name="{name}" axis="{j(h['axis'])}" range="{j(h['range'])}" limited="true" damping=".06" frictionloss=".12" armature=".002"/>
+      <geom name="{name}" type="box" pos="{j(h['box'][0])}" size="{j(h['box'][1])}" mass="{h['mass']}" contype="2" conaffinity="1"/>
+      {grip.replace("<geom", '<geom contype="2" conaffinity="1"')}
+    </body>"""
+
+
+def _room(fixed):
+    """the real counter, fridge and so on instead of one plain block. contype 2 so doors don't scrape on their own frame"""
+    if not fixed: return '<geom name="cabinets" type="box" pos="0 1.0 .17" size="2.75 .35 .17"/>'
+    return fixed_xml(fixed).replace("<geom", '<geom contype="2" conaffinity="1"')
+
+
+def build_xml(edge=False, food=(), hinges=(), fixed=()):
     acts = "\n".join(
         f'<position name="{j}" joint="{j}" kp="{14 if j[2:] in ("hip","splay","knee") else 7}" '
         f'forcerange="-{6 if j[2:] in ("hip","splay","knee") else 3} {6 if j[2:] in ("hip","splay","knee") else 3}"/>'
@@ -91,7 +110,7 @@ def build_xml(edge=False, food=()):
   </default>
   <worldbody>
     {'<geom name="floor" type="box" pos="0 .1 -.2" size="2.72 1.3 .2"/>' if edge else '<geom name="floor" type="plane" size="6 6 .1"/>'}
-    <geom name="cabinets" type="box" pos="0 1.0 .17" size="2.75 .35 .17"/>
+    {_room(fixed)}
     <body name="frank" pos="0 -.3 .16">
       <freejoint name="root"/>
       <geom name="belly" type="ellipsoid" size=".17 .13 .095" mass=".75"/>
@@ -106,7 +125,8 @@ def build_xml(edge=False, food=()):
         </body>
       </body>
     </body>
-    {"".join(_food(f, k) for k, f in enumerate(food))}
+    {"".join(_food(f, k) for k, f in enumerate(food) if f in FOOD)}{items_xml([f for f in food if f not in FOOD])}
+    {"".join(map(_hinge, hinges))}
   </worldbody>
   <contact>
     <exclude body1="frank" body2="l_shin"/><exclude body1="frank" body2="r_shin"/>
@@ -129,6 +149,6 @@ def build_xml(edge=False, food=()):
 </mujoco>"""
 
 
-def build_model(edge=False, food=()):
+def build_model(edge=False, food=(), hinges=(), fixed=()):
     """edge=True gives the floor a real edge, so in recordings he falls off the kitchen."""
-    return mujoco.MjModel.from_xml_string(build_xml(edge, food))
+    return mujoco.MjModel.from_xml_string(build_xml(edge, food, hinges, fixed))

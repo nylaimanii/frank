@@ -49,7 +49,12 @@ CHANGES = [
          tell="His calm went up to about 70% while he passed 0%. He never got his tongue on the lid when he started from scratch.",
          did="Some practice tries start already stretched up, in poses his own body got into by itself. Getting his tongue closer to the lid also pays double. Quizzes and recordings still start from scratch.",
          kind="making it easier, and rewards", before="opened the jar in {open_b[before_stretched]} of easier practice starts, 0% from scratch",
-         after="{open_b[after_stretched]} of easier starts, still {open_b[scratch]} from scratch, after about 8 frank hours", worked="too early to say. still practising"),
+         after="{open_b[after_stretched]} of easier starts, still {open_b[scratch]} from scratch, after about 8 frank hours", worked="yes, slowly. a bit later it was {open_c[eased]}, and {open_c[scratch]} from scratch"),
+    dict(id="L05-aim", lesson=5, title="he aimed at the floor", at="dec 26, about 5:56 pm", frog="a copy of the real frank",
+         wrong="The grabbing game taught him to point his tongue at the floor. The jar is above him, so he stood in the right spot, close enough, and pointed the wrong way.",
+         tell="We measured his pose. His mouth was 0.31 from the lid and his tongue reaches 0.34, but it was aimed down.",
+         did="Pointing his tongue at the thing he wants to open now pays a little.", kind="rewards",
+         before="opened the jar in {open_c[scratch]} of tries from scratch", after="{open_d[scratch]}, and {open_d[door]} for the fridge. Best quiz with both in one try: {L05_c[best]}", worked="yes. this was the real problem"),
 ]
 
 TECH = {

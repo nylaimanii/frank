@@ -28,7 +28,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
     env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True)
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
-    foods = {f: env.m.body(f).id for f in env.food}
+    foods = {f: env.m.body(f).id for f in env.food + env.hinges}
     props = {f: dict(pos=[], quat=[]) for f in foods}
     tip, tongue = env.m.body("tongue_tip").id, dict(tip=[], out=[], stuck=[])
     every = max(1, round(1 / FPS / .005))
@@ -45,7 +45,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         a = a.numpy()
         if over: a = a * 0
         tgt = env.target[0].copy()
-        what = env.food[env.item[0]] if env.food else "spot"
+        what = env.things[env.item[0]] if env.things else "spot"
         _, _, timeout, info = env.step(a)
         if not over:
             if info["hit"][0]:

@@ -4,14 +4,18 @@ import numpy as np
 import mujoco
 from mujoco import rollout
 from .body import build_model, BOUNDS, STATIONS, JOINTS, FOOD, GAME, MOUTH, TIP, TONGUE_OUT
+from .cooking import HINGES, ITEMS
 
 FULL = mujoco.mjtState.mjSTATE_FULLPHYSICS
 SKIP = 8            # physics steps per decision (0.005 * 8 = 25 decisions a second)
 DT = 0.005 * SKIP
 LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
-OBS = 53 + 24       # the first 53 never move, so an old brain can be grown (see brain.grow)
+OBS = 53 + 24 + 3       # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
+# the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
+DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
+DOOR_OPEN, LID_OFF = 1.1, .10       # radians, metres
 
 
 def quat_axes(q):
@@ -36,9 +40,12 @@ class FrankEnv:
     """practice = share of tries that start with food right in front of him. Only the trainer uses it:
     tests and recordings always start from scratch."""
     def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0.):
-        self.food = GAME if lesson == 4 else []
+        self.game, self.opening = lesson == 4, lesson == 5
+        self.food = GAME if self.game else ["jar_lid"] if self.opening else []
+        self.hinges = ["fridge_door"] if self.opening else []
+        self.things = self.food if self.game else ["fridge_door", "jar_lid"] if self.opening else []   # what he's after
         self.practice = practice
-        self.m = build_model(edge=film, food=self.food)
+        self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
         self.nq, self.nv = self.m.nq, self.m.nv
         self.n, self.lesson, self.film = n, lesson, film
         self.T = int(seconds / DT)
@@ -63,7 +70,7 @@ class FrankEnv:
         self.got = np.zeros(n, int)
         self.calm = np.zeros(n)
         self.last_station = np.full(n, -1)
-        k = len(self.food)
+        k = len(self.things)
         self.item = np.zeros(n, int)                 # which food he's after
         self.held = np.zeros(n)                      # how many decisions in a row it's been stuck to his tongue
         self.safe = np.zeros(n)                      # ...and pulled all the way in
@@ -71,9 +78,13 @@ class FrankEnv:
         self.best_in = np.zeros(n)                   # closest he's pulled it to his mouth so far
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
-        self.kind = np.array([["sphere", "cylinder", "box"].index(FOOD[f]["type"]) for f in self.food], int)
-        self.size = np.array([(FOOD[f]["size"] + (0, 0))[:3] for f in self.food]).reshape(k, 3)
-        self.tall = np.array([FOOD[f]["size"][-1] for f in self.food])
+        self.opened = np.zeros((n, k), bool)
+        self.best_open = np.zeros(n)
+        shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1])}
+        self.kind = np.array([["sphere", "cylinder", "box"].index(shape[f]["type"]) for f in self.things], int)
+        self.size = np.array([(shape[f]["size"] + (0, 0))[:3] for f in self.things]).reshape(k, 3)
+        self.tall = np.array([shape[f]["size"][-1] for f in self.things])
+        self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if self.opening and practice else None
         self.reset(np.arange(n))
 
     # state layout: time, qpos(nq), qvel(nv), act. Frank: qpos 0-20 (root 7, legs 12, tongue aim, tongue out), qvel 0-19
@@ -85,7 +96,21 @@ class FrankEnv:
     def sticky(self): return self.s[:, 1 + self.nq + self.nv]
 
     def food_pos(self):
-        return self.qpos[:, 21:].reshape(self.n, len(self.food), 7)
+        return self.qpos[:, 21:21 + 7 * len(self.food)].reshape(self.n, len(self.food), 7)
+
+    def thing_pos(self):
+        """where everything he can be after is, (n, things, x y z + quat)"""
+        f = self.food_pos()
+        if not self.opening: return f
+        a, h, g = self.qpos[:, 28], HINGES["fridge_door"]["at"], DOOR_GRIP[0]
+        door = np.stack([h[0] + g[0] * np.cos(a) - g[1] * np.sin(a), h[1] + g[0] * np.sin(a) + g[1] * np.cos(a), h[2] + g[2] + 0 * a,
+                         np.cos(a / 2), 0 * a, 0 * a, np.sin(a / 2)], 1)
+        return np.concatenate([door[:, None], f], 1)
+
+    def open_now(self):
+        """how open the thing he's after is. 0 shut, 1 open"""
+        lid = np.linalg.norm(self.food_pos()[:, 0, :2] - np.array(ITEMS["jar_lid"]["pos"][:2]), axis=1)
+        return np.clip(np.where(self.item == 0, -self.qpos[:, 28] / DOOR_OPEN, lid / LID_OFF), 0, 1)
 
     def tongue(self):
         """mouth and tongue tip, in the room"""
@@ -97,7 +122,7 @@ class FrankEnv:
     def chase(self):
         """everything about the food he's after: position, gap from tongue tip to its surface, distance to mouth"""
         i = np.arange(self.n)
-        f = self.food_pos()[i, self.item]
+        f = self.thing_pos()[i, self.item]
         mouth, tip = self.tongue()
         p = unturn(f[:, 3:7], tip - f[:, :3])
         s, kind = self.size[self.item], self.kind[self.item]
@@ -111,7 +136,15 @@ class FrankEnv:
 
     def new_target(self, i):
         k = len(i)
-        if self.food:
+        if self.opening:
+            w = self.rng.random((k, 2)) - 5 * self.opened[i]
+            self.item[i] = w.argmax(1)
+            self.target[i] = self.thing_pos()[i, self.item[i], :2]
+            self.held[i] = 0
+            self.stuck_once[i] = False
+            self.best_open[i] = self.open_now()[i]
+            return
+        if self.game:
             # something else on the floor. never moves the food, only changes which one he's after
             p = self.food_pos()[i, :, :3]
             on = ((np.abs(p[:, :, 0]) < BOUNDS["x"][1] - .1) & (p[:, :, 1] > BOUNDS["y"][0] + .1) &
@@ -159,9 +192,20 @@ class FrankEnv:
         self.calm[i] = 1
         self.last_station[i] = -1
         self.eased[i] = False
-        if self.food:
+        if self.game:
             self.scatter(i, yaw)
+        self.opened[i] = False
         self.new_target(i)
+        if self.opening:       # practice: start in front of what he's after, looking at it
+            e = i[self.rng.random(k) < self.practice]
+            self.eased[e] = True
+            yaw = np.pi / 2 + self.rng.uniform(-.4, .4, len(e))
+            self.s[e, 1] = np.clip(self.target[e, 0] + self.rng.uniform(-.12, .12, len(e)), -2.4, 2.4)
+            self.s[e, 2] = self.rng.uniform(.1, .35, len(e))
+            self.s[e, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
+            # and sometimes already stretched up at the jar. Poses his own body really got into, see starts_jar.npy
+            up = e[(self.item[e] == 1) & (self.rng.random(len(e)) < .6)]
+            if len(up): self.s[up] = self.high[self.rng.integers(0, len(self.high), len(up))]
 
     def scatter(self, i, yaw):
         """food lands around the floor, not on top of frank or other food"""
@@ -207,21 +251,29 @@ class FrankEnv:
             np.stack([tf, tl, np.minimum(dist[:, 0], 1.5)], 1),
             q[:, 0:1] / 2.6, q[:, 1:2], h,
             q[:, 19:20], q[:, 20:21] * 3, v[:, 18:19] * .1, v[:, 19:20] * .3, self.sticky[:, None], self.a[:, LEGS:],
-            self.see_food(),
+            self.see_food(), self.see_job(),
         ], 1).astype(np.float32)
+
+    def see_job(self):
+        """how far along it is, and what kind of job: door, lid"""
+        o = np.zeros((self.n, 3))
+        if self.opening:
+            o[:, 0] = self.open_now(); o[:, 1] = self.item == 0; o[:, 2] = self.item == 1
+        return o
 
     def see_food(self):
         o = np.zeros((self.n, 14))
-        if self.food:
+        if self.things:
             f, mouth, tip, gap, _ = self.chase()
             q = self.qpos[:, 3:7]
-            fv = self.qvel[:, 20:].reshape(self.n, len(self.food), 6)[np.arange(self.n), self.item, :3]
+            fv = self.qvel[:, 20:20 + 6 * len(self.food)].reshape(self.n, len(self.food), 6)[:, :, :3]
+            fv = fv[np.arange(self.n), self.item] if self.game else fv[:, 0] * (self.item == 1)[:, None]
             o[:, 0:3] = np.clip(unturn(q, f[:, :3] - mouth), -1, 1) * 2
             o[:, 3:6] = np.clip(unturn(q, f[:, :3] - tip), -.5, .5) * 4
             o[:, 6] = np.clip(gap, -.1, .5) * 4
             o[:, 7] = np.minimum(self.held, 5) / 5
             o[:, 8:11] = np.clip(unturn(q, fv - self.qvel[:, :3]), -2, 2) * .5
-            o[:, 11:14] = self.size[self.item] * 10
+            o[:, 11:14] = np.minimum(self.size[self.item] * 10, 1)
         return o
 
     def step(self, act):
@@ -231,7 +283,7 @@ class FrankEnv:
         ctrl = np.concatenate([np.where(legs >= 0, legs * self.hi, -legs * self.lo),
                                .75 + np.where(act[:, 12:13] >= 0, act[:, 12:13] * .55, act[:, 12:13] * 1.25),
                                np.maximum(act[:, 13:14], 0) * TONGUE_OUT, np.maximum(act[:, 14:], 0)], 1)
-        if self.food:
+        if self.things:
             phi0 = self.closeness()
         d0 = np.linalg.norm(self.target - self.qpos[:, :2], axis=1)
         st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
@@ -258,8 +310,8 @@ class FrankEnv:
         w = {1: .0, 2: .25}.get(self.lesson, .5)
         r = 4.0 * speed + .3 * face * (speed > .05) + .1 * u[:, 2] - .15 + w * c * np.clip(speed * 4, 0, 1)
         r -= (.02 + .08 * w) * jerk + .02 * lr + .0006 * (v[:, 6:18] ** 2).mean(1)
-        if self.food:
-            hit, extra = self.grab(act, prev, d0, d1, phi0, u)
+        if self.things:
+            hit, extra = (self.grab if self.game else self.pull)(act, prev, d0, d1, phi0, u)
             r += extra
             self.bonus = 25 + 5 * np.minimum(self.got, 4)
         else:
@@ -272,16 +324,22 @@ class FrankEnv:
                (q[:, 1] < BOUNDS["y"][0]) | (q[:, 1] > BOUNDS["y"][1]))
         r -= 6 * flipped + (4 if self.lesson == 1 else 10) * out
         self.got += hit
+        if self.opening:
+            self.opened[np.flatnonzero(hit), self.item[hit]] = True
         if hit.any():
             self.new_target(np.flatnonzero(hit))
-        if self.food:
+        finished = np.zeros(self.n, bool)
+        if self.opening:
+            self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
+            finished = self.opened.all(1)
+        if self.game:
             # food rolls. follow it, and give up on it if it leaves the kitchen
             self.target[:] = self.food_pos()[np.arange(self.n), self.item, :2]
             lost = ((np.abs(self.target[:, 0]) > 2.7) | (self.target[:, 1] < BOUNDS["y"][0] - .1)) & ~hit
             if lost.any():
                 self.new_target(np.flatnonzero(lost))
         fail = out | flipped | bad
-        timeout = self.t >= self.T
+        timeout = (self.t >= self.T) | finished
         info = dict(hit=hit, flipped=flipped, out=out, calm=c, up=u[:, 2], speed=speed, bad=bad)
         return r * .1, fail, timeout, info
 
@@ -290,11 +348,32 @@ class FrankEnv:
         He learned to stand on the spot in lesson 3, so without this he just parks his belly on the food."""
         q = self.qpos
         _, _, _, gap, _ = self.chase()
-        d = self.food_pos()[np.arange(self.n), self.item, :2] - q[:, :2]
+        d = self.thing_pos()[np.arange(self.n), self.item, :2] - q[:, :2]
         dist = np.linalg.norm(d, axis=1)
         f, _, _ = quat_axes(q[:, 3:7])
         off = np.abs(np.arctan2(f[:, 0] * d[:, 1] - f[:, 1] * d[:, 0], (f[:, :2] * d).sum(1)))
-        return -100 * np.abs(dist - .42) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - 60 * np.minimum(gap, .5)
+        aim = 0
+        if self.opening:      # is his tongue pointing at it? the grabbing game taught him to always aim at the floor
+            f3, mouth, _, _, _ = self.chase()
+            want = unturn(q[:, 3:7], f3[:, :3] - mouth); want /= np.linalg.norm(want, axis=1, keepdims=True) + 1e-6
+            aim = 15 * np.arccos(np.clip(want[:, 0] * np.cos(q[:, 19]) - want[:, 2] * np.sin(q[:, 19]), -1, 1)) * np.exp(-(dist / .7) ** 2)
+        return -aim - 100 * np.abs(dist - .42) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - (120 if self.opening else 60) * np.minimum(gap, .5)
+
+    def pull(self, act, prev, d0, d1, phi0, u):
+        """lesson 5: get near it, tongue on it, and open it. Any way of opening it counts, it's his kitchen."""
+        r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
+        busy = self.open_now()
+        # once it's moving, only opening it further pays. otherwise he'd lose points for the door swinging away
+        r += np.where(busy > .15, 0, np.clip(self.closeness() - phi0, -15, 15))
+        _, _, _, gap, _ = self.chase()
+        r += .15 * self.sticky * (gap < .02)
+        self.held = np.where((gap < .008) & (self.sticky > .4), self.held + 1, 0)
+        first = (self.held >= 2) & ~self.stuck_once
+        self.stuck_once |= first
+        r += 6 * first + 40 * np.maximum(busy - self.best_open, 0)
+        self.best_open = np.maximum(self.best_open, busy)
+        r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
+        return busy >= 1, r
 
     def grab(self, act, prev, d0, d1, phi0, u):
         """lesson 4: get near it, tongue on it, pull it in, hold it for a moment."""

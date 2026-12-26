@@ -9,7 +9,7 @@ LESSONS = [
     dict(id=2, key="bounds", title="stay in the kitchen", ready=True, pass_at=0.90, goal=3),
     dict(id=3, key="places", title="where everything is", ready=True, pass_at=0.90, goal=3),
     dict(id=4, key="grab", title="the grabbing game", ready=True, pass_at=0.80, goal=3, seconds=20),
-    dict(id=5, key="open", title="opening stuff", ready=False),       # fridge door, pickle jar lid
+    dict(id=5, key="open", title="opening stuff", ready=True, pass_at=0.80, goal=2, seconds=20),       # fridge door, pickle jar lid
     dict(id=6, key="stove", title="turning on the stove", ready=False),
     dict(id=7, key="cut", title="knife skills", ready=False),         # chop lettuce, slice tomato, slice a whole pickle
     dict(id=8, key="grill", title="patty and cheese", ready=False),   # salt and pepper both sides (shake a shaker), cook, flip, melt
