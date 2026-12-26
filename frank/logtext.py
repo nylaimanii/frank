@@ -44,6 +44,12 @@ CHANGES = [
     dict(id="L05-first", lesson=5, title="first try at the fridge and the jar", at="dec 26, about 5:35 pm", frog="a copy of the real frank",
          wrong="New lesson. He had never opened anything.", tell="A pass means opening both in one try.", did="Paid him for getting his tongue on the thing and for every bit it opens.", kind="rewards",
          before="0%", after="opens the fridge in {open_a[door]} of tries, the jar in {open_a[lid]}, so 0% passes", worked="half. the fridge yes, the jar no"),
+    dict(id="L05-stretch", lesson=5, title="he gave up on the jar", at="dec 26, about 5:47 pm", frog="a copy of the real frank",
+         wrong="The jar lid is high up and he almost never found the stretch that reaches it, so he stood still in front of it.",
+         tell="His calm went up to about 70% while he passed 0%. He never got his tongue on the lid when he started from scratch.",
+         did="Some practice tries start already stretched up, in poses his own body got into by itself. Getting his tongue closer to the lid also pays double. Quizzes and recordings still start from scratch.",
+         kind="making it easier, and rewards", before="opened the jar in {open_b[before_stretched]} of easier practice starts, 0% from scratch",
+         after="{open_b[after_stretched]} of easier starts, still {open_b[scratch]} from scratch, after about 8 frank hours", worked="too early to say. still practising"),
 ]
 
 TECH = {

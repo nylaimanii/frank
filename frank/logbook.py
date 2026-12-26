@@ -36,6 +36,7 @@ def practice_stats():
     m["true4"] = pct(m["passed4"][3])
     m["grab_a"] = {k: pct(v) if k in ("near", "stuck") else v for k, v in m["grab_a"].items()}
     m["open_a"] = {k: pct(v) if k in ("door", "lid") else v for k, v in m["open_a"].items()}
+    if "open_b" in m: m["open_b"] = {k: pct(v) if k != "steps" else v for k, v in m["open_b"].items()}
     for f in (RUNS / "practice").glob("L0*.jsonl"):
         r = rows(f)
         if not r: continue
