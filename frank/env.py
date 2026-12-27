@@ -16,7 +16,6 @@ LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
 OBS = 53 + 24 + 11      # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
-DEEP = float(os.environ.get("FRANK_DEEP", 0))
 # the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
 DOOR_OPEN, LID_OFF = 1.1, .10       # radians, metres
@@ -109,7 +108,6 @@ class FrankEnv:
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
         self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
-        self.deep = np.zeros(n)              # lesson 7: how deep he has cut so far, all cuts together
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
                  "knife": dict(type="box", size=KNIFE_GRIP[1]), "food": dict(type="cylinder", size=(.04, .04))}
@@ -181,14 +179,16 @@ class FrankEnv:
         seam = (p[:, :-1, :3] + ax[:, :-1] * self.half[:-1, None] + p[:, 1:, :3] - ax[:, 1:] * self.half[1:, None]) / 2
         cut = self.broken(); beside = np.zeros_like(cut); beside[:, 1:] |= cut[:, :-1]; beside[:, :-1] |= cut[:, 1:]
         off = seam[..., 0] - HINGES["knife"]["at"][0] - self.qpos[:, 21:22]      # from where the knife is now, it slides
-        k = np.where(~cut & (beside | ~cut.any(1)[:, None]), np.abs(off), 9).argmin(1)       # next to an old cut, so it makes a slice
+        slid = self.qpos[:, 21:22]; reach = np.maximum(objects.SLIDE, np.abs(slid)) + .8 * self.blade.near(self.cutting)
+        far = np.abs(off + slid) - reach          # > 0: the knife can't get there. A cut this close to the blade still works, the food shifts under it while he presses
+        k = np.where(~cut & (beside | ~cut.any(1)[:, None]), np.abs(off) + 5 * np.maximum(far, 0), 9).argmin(1)       # next to an old cut, so it makes a slice. one he can reach first
         lo, hi = k.copy(), k + 1
         for _ in range(K):
             lo = np.where((lo > 0) & ~cut[i, np.maximum(lo - 1, 0)], lo - 1, lo)
             hi = np.where((hi < K - 1) & ~cut[i, np.minimum(hi, K - 2)], hi + 1, hi)
         a, b = p[i, lo], p[i, hi]
         long = np.linalg.norm(b[:, :3] - a[:, :3], axis=1) / 2 + (self.half[lo] + self.half[hi]) / 2
-        return dict(off=off[i, k], far=np.abs(off[i, k] + self.qpos[:, 21]) - objects.SLIDE, chunk=np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1), long=long)
+        return dict(off=off[i, k], far=far[i, k], chunk=np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1), long=long)
 
     def spot(self):
         """what to stand in front of. For the knife that's the next cut, not the handle: he pulls it toward himself, so then it lines up"""
@@ -298,7 +298,7 @@ class FrankEnv:
         self.eased[i] = False
         if self.game:
             self.scatter(i, yaw)
-        self.opened[i] = False; self.deep[i] = 0
+        self.opened[i] = False
         if self.cutting: self.put_food(i)
         self.new_target(i)
         if self.opening:       # practice: start in front of what he's after, looking at it
@@ -551,9 +551,6 @@ class FrankEnv:
         r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.03, .03), 0)
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
         r += np.where(made > 0, 0, 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
-        # sawing deeper into the food pays bit by bit, only the first time he gets that deep
-        if DEEP:
-            now = self.blade.slit[0].sum(1); r += DEEP * np.maximum(now - self.deep, 0); self.deep = np.maximum(self.deep, now)
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         return made > 0, r
 
