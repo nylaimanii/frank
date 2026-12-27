@@ -533,7 +533,7 @@ class FrankEnv:
             self.target[:] = self.spot()
             gone = (see["chunk"][:, 2] < cooking.TOP - .05) | (np.abs(see["chunk"][:, 0] + 1.1) > .5)      # he threw it off the board
             if self.practice:       # practice only: on the small steps where the food starts in place, a try is over a second after he lost it. He used to spend 80% of his practice dragging it around
-                self.lost_for = np.where((self.item == 1) & np.isin(self.level, (2, 6, 8)), self.lost_for + 1, 0); gone |= self.lost_for > 25; self.lost_for[gone] = 0
+                self.lost_for = np.where((self.item == 1) & (np.isin(self.level, (2, 6, 8)) | (self.level == 3) & bool(self.near)), self.lost_for + 1, 0); gone |= self.lost_for > 25; self.lost_for[gone] = 0
             r -= 5 * gone; finished = self.good() | gone; r += 20 * self.good()
         if self.long: finished = self.after(hit, r)
         if self.game:
