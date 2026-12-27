@@ -69,6 +69,16 @@ CHANGES = [
          wrong="The second cut only comes up after a good first one, so he'd rarely get to practise it.", tell="We expected it. The body test showed the second cut is the hard part.",
          did="4 in 10 practice tries start in front of the knife with the food under it, and some of those with one cut already made. Quizzes and recordings always start from scratch with whole food.", kind="making it easier",
          before="not measured without it", after="easier starts went from 3% finished to between 5% and 14%", worked="probably. it was added together with the sliding knife, so we can't split them"),
+    dict(id="L07-stand", lesson=7, title="stand closer to the knife", at="dec 26, about 9:05 pm", frog="a copy of the real frank",
+         wrong="His knife score sat around 6% for about 11 frank hours while he got calmer, which looked like he was giving up.",
+         tell="His mouth usually ended up {k7[mouth]} from the handle and his tongue reaches {k7[reach]}. When he did hold the knife, it was rarely over the right spot.",
+         did="Paid him for standing closer in, right in front of the next cut.", kind="rewards", before="{k7[live19]} of 300 tries without the change", after="{k7[stand]} of 300 tries with it",
+         worked="no. the same score. the real frank never got this change"),
+    dict(id="L07-pull", lesson=7, title="a pull that hangs from the knife", at="dec 26, about 9:12 pm", frog="a copy of the real frank",
+         wrong="The knife handle rests high up. He ends up right under it, and his tongue can't point straight up.", tell="From a normal start he had hold of the knife {k7[held_before]} of the time on the tomato.",
+         did="Hung a small pull from the handle, at tongue height. Then made the knife harder to slide, because it shot to the end of the rod whenever he pulled a bit crooked.", kind="the kitchen",
+         before="holding the knife {k7[held_before]} of the time", after="{k7[held_after]} of the time, but lined up with the next cut in only {k7[aligned]} of it, before the stiffer slide",
+         worked="half. he reaches it much more, but the real frank kept improving without it, {k7[live19]} to {k7[live21]}, so he doesn't have it. still comparing"),
 ]
 
 TECH = {

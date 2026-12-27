@@ -36,6 +36,7 @@ def practice_stats():
     m["true4"] = pct(m["passed4"][3])
     m["true5"] = f"{m['true5'][0]:.1%}"
     m["true6"] = pct(m["true6"][0])
+    m["k7"] = {k: v if k in ("mouth", "reach") else pct(v) for k, v in m["k7"].items()}
     m["knife"] = {k: pct(v) if isinstance(v, float) else v for k, v in m["knife"].items()}
     m["grab_a"] = {k: pct(v) if k in ("near", "stuck") else v for k, v in m["grab_a"].items()}
     m["open_a"] = {k: pct(v) if k in ("door", "lid") else v for k, v in m["open_a"].items()}
