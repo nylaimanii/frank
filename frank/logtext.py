@@ -223,12 +223,17 @@ CHANGES = [
          wrong="Let go and cut stayed between 29 and 41% for 25 minutes. It was meant to be easier than the full step 3, but it's harder, because we made up its starts: he hangs right over the food.",
          tell="The same brain, 201 tries each: let go and cut 41%, full step 3 71%, the full real cut 58%.",
          did="It isn't a test of its own anymore. He still practises it as part of the next steps. The final test is the same: the full real cut, 80%.", kind="order of the steps",
-         before="full step 3 71%, full real cut 58%", after="not measured yet", worked="just started"),
+         before="full step 3 71%, full real cut 58%", after="about 25 minutes later: full step 3 58 to 72%, full real cut 46 to 52%", worked="not clear, he stayed about the same"),
     dict(id="L07-oncepaid", lesson=7, title="paid only once per cut", at="dec 27, 11:08 am", frog="the real frank",
          wrong="After the big loophole we looked for more. Losing the food and getting it back paid again for touching and lifting the knife.",
          tell="We added up every point rule in 240 tries.",
          did="Each of those pays once per cut now.", kind="points",
          before="the best failed tries earned 51 points", after="48 points", worked="only a small difference, no second big loophole found"),
+    dict(id="L07-cutfetch", lesson=7, title="fetching food that already has slices cut off", at="dec 27, 11:38 am", frog="a copy first, then the real frank",
+         wrong="After one or two cuts he sometimes loses the food, and can't bring the shorter piece back. He had only ever practised fetching whole food.",
+         tell="600 tries of the full step 3. Most of the failed ones ended with the food lost after a cut.",
+         did="In half of the fetching practice a slice or more is already cut off. Practice only.", kind="how he practises",
+         before="full step 3: 66 to 72% on the real frank in the same time", after="72 to 76% on the copy, one run", worked="a bit better, so the real frank has it now"),
 ]
 
 TECH = {

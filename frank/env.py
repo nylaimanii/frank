@@ -371,6 +371,10 @@ class FrankEnv:
             self.s[low, 1] = -1.0 + self.rng.uniform(-.15, .15, len(low)); self.s[low, 2] = self.rng.uniform(.1, .35, len(low))
             self.s[low, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
         self.s[np.ix_(i, 24 + 7 * np.arange(len(self.half)))] += dx[:, None]
+        if self.practice:       # practice only: half of the fetching is with a slice or two already cut off. after a cut the rest often lands out of reach, and he had only ever fetched whole food
+            for z in np.flatnonzero((lv == 7) & (self.rng.random(k) < .5)):
+                left = self.rng.random() < .5
+                for c in range(self.rng.integers(1, max(2, len(self.half) - 2))): self.blade.on[i[z], self.blade.at.welds[f"{self.cutting}_w{c if left else len(self.half) - 2 - c}"]] = 0
         j = i[lv == 5]; self.eased[j] = True       # the food is out of reach and already on his tongue. moments he really got into, held still for a second, see starts_food.npz
         if len(j): self.s[j, 1:] = self.grips[self.rng.integers(0, len(self.grips), len(j)), 1:]
         j = i[(lv == 6) | (lv == 9)]; self.eased[j] = True       # the same, but he just got it in place
