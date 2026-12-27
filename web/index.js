@@ -185,9 +185,9 @@ function openClip(file) {
   return () => big(root, root.alts.find(x => x.file === file) ?? root);
 }
 function clipButton(p) {        // the camera crew's clips for this moment, and how far off they are
-  const d = el('div', 'watchers'), mine = logClips[p.id], cs = mine?.clips?.length ? mine.clips : p.clip ? [{ file: p.clip }] : [];
+  const d = el('div', 'watchers'), mine = logClips[p.id], all = mine?.clips?.length ? mine.clips : p.clip ? [{ file: p.clip }] : [], cs = all.filter(c => !all.some(o => o !== c && o.file === c.file));      // the same clip as before and after shows nothing
   for (const c of cs) for (const [f, t] of [[c.file, c.when && c.when !== 'then' ? 'watch ' + c.when : 'watch'], [c.fail?.file ?? c.fail, 'the fail']]) { const go = typeof f === 'string' && openClip(f); if (!go) continue; const b = el('button', '', t); b.onclick = go; d.append(b); if (f === c.file && c.off) d.append(el('small', '', c.off)); }
-  if (mine?.note) d.append(el('small', '', mine.note)); return d;
+  const note = mine?.note || (all.length > cs.length ? 'not filmed' : ''); if (note) d.append(el('small', '', note)); return d;
 }
 const S = (t, a, x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; return e; };
 function line(rows, start, points) {       // how often he passes, over frank hours, with numbered marks
@@ -214,31 +214,32 @@ function line(rows, start, points) {       // how often he passes, over frank ho
 }
 function fold(key, title, ...kids) { const d = el('details'); d.open = unfolded.has(key); d.ontoggle = () => unfolded[d.open ? 'add' : 'delete'](key); d.append(el('summary', '', title), ...kids); return d; }
 function change(c) {
-  const d = el('div', 'change'), did = c.worked === true ? 'worked' : c.worked === false ? "didn't work" : 'not known yet';
-  d.append(el('small', '', [c.kind, c.hour != null && 'hour ' + hrs(c.hour), did].filter(Boolean).join(', ')));
-  for (const [k, x] of [['wrong: ', c.wrong], ['how we knew: ', c.saw], ['what we did: ', c.did], ['', c.before != null && c.after != null && `${pct(c.before)} before, ${pct(c.after)} after`]]) if (x) d.append(el('p', '', k + x));
+  const d = el('div', 'change');
+  d.append(el('small', '', [c.kind, c.frog, c.at].filter(Boolean).join(', ')), el('b', '', c.title));
+  for (const [k, x] of [['wrong', c.wrong], ['how we knew', c.tell], ['what we did', c.did], ['before', c.before], ['after', c.after], ['did it work', c.worked]]) if (x) d.append(el('p', '', `${k}: ${x}`));
   d.append(clipButton(c)); return d;
 }
 function table(rows) {
   const t = el('table'), tr = (tag, xs) => { const r = el('tr'); r.append(...xs.map(x => el(tag, '', x))); t.append(r); }; tr('th', ['hour', 'passes', 'calm', '']);
-  for (const h of rows) tr('td', [`${+(+h.from).toFixed(1)} to ${+(+h.to).toFixed(1)}`, pct(h.rate), pct(h.calm), h.text]); return t;
+  for (const h of rows) tr('td', [h.hours, h.rate, h.calm, h.doing]); return t;
 }
 function logPage() {
   const by = new Map(); for (const q of data.progress) by.set(q.lesson, [...(by.get(q.lesson) ?? []), q]);
-  const out = []; let start = 0, tried = 0;
-  for (const id of [...new Set([...by.keys(), ...(log?.lessons ?? []).map(l => l.lesson)])].sort((a, b) => a - b)) {
-    const rows = by.get(id) ?? [], w = log?.lessons?.find(l => l.lesson === id) ?? {}, sec = el('section'), z = rows.at(-1), k = 'l' + id;
-    const pts = (w.points ?? []).filter(p => p.hour != null).sort((a, b) => a.hour - b.hour), hours = w.hours ?? (z && (z.steps - start) / HOUR), tries = w.tries ?? (z && z.attempts - tried);
-    sec.append(el('h2', '', data.lessons.find(l => l.id === id)?.title ?? 'lesson ' + id), el('div', 'sum', [hours != null && hrs(hours) + ' frank hours', w.minutes != null && Math.max(1, Math.round(w.minutes)) + ' real minutes', tries != null && num(tries) + ' tries'].filter(Boolean).join(', ')));
+  const out = [], n = log?.next, words = [...(log?.lessons ?? [])]; let start = 0, tried = 0;
+  if (n?.changes?.length && !words.some(l => l.id === n.id)) words.push(n);
+  for (const id of [...new Set([...by.keys(), ...words.map(l => l.id)])].sort((a, b) => a - b)) {
+    const rows = by.get(id) ?? [], w = words.find(l => l.id === id) ?? {}, sum = w.totals ?? {}, sec = el('section'), z = rows.at(-1), k = 'l' + id;
+    const pts = (w.points ?? []).filter(p => p.hour != null).sort((a, b) => a.hour - b.hour), hours = sum.hours ?? (z && (z.steps - start) / HOUR), tries = sum.tries ?? (z && z.attempts - tried);
+    sec.append(el('h2', '', data.lessons.find(l => l.id === id)?.title ?? 'lesson ' + id), el('div', 'sum', [hours != null && hrs(hours) + ' frank hours', sum.minutes != null && +(+sum.minutes).toFixed(sum.minutes < 10 ? 1 : 0) + ' real minutes', tries != null && num(tries) + ' tries'].filter(Boolean).join(', ')));
     if (z) { sec.append(line(rows, start, pts)); start = z.steps; tried = z.attempts; }
     if (pts.length) { const ol = el('ol'); pts.forEach((p, i) => { const li = el('li'), d = el('div'); d.append(el('small', '', [p.kind, 'hour ' + hrs(p.hour), p.tries != null && 'try ' + num(p.tries)].filter(Boolean).join(', ')), el('div', '', p.text)); li.append(el('i', '', i + 1), d, clipButton(p)); ol.append(li); }); sec.append(ol); }
     if (w.facts?.length) { const f = el('div', 'facts'); f.append(...w.facts.map(x => el('p', '', x))); f.style.margin = '18px 0'; sec.append(f); }
-    if (w.hourly?.length) sec.append(fold(k + 'h', 'hour by hour', table(w.hourly)));
+    if (w.by_hour?.length) sec.append(fold(k + 'h', 'hour by hour', table(w.by_hour)));
     if (w.changes?.length) sec.append(fold(k + 'c', 'what we changed', ...w.changes.map(change)));
-    if (w.how?.length) sec.append(fold(k + 't', 'how it works', ...w.how.map(x => el('p', '', x.plain + (x.term ? ` (${x.term})` : '')))));
+    if (w.tech?.length) sec.append(fold(k + 't', 'how it works', ...w.tech.map(x => el('p', '', x))));
     out.push(sec);
   }
-  const b = log?.before; if (b) { const sec = el('section'); sec.append(el('h2', '', b.title ?? 'test franks, before this mac'), ...(b.text ? [el('p', '', b.text)] : []), ...(b.changes ?? []).map(change)); out.unshift(sec); }
+  if (log?.before_mac?.length) { const sec = el('section'); sec.append(el('h2', '', 'test franks, not this one'), el('div', 'sum', 'before this mac'), ...log.before_mac.map(change)); out.unshift(sec); }
   return out;
 }
 function list() {
