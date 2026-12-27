@@ -46,4 +46,8 @@ STEPS = {7: {
 PASS_STEP = .80
 
 
+OLD_STEPS = {7: {4.8: dict(name="knife step 3f, let go and cut", does="the food is in place but still on his tongue, he lets go of it, gets the knife and cuts. taken out later")}}      # not used anymore, but his records still have them
+def about(lesson, step): return STEPS.get(lesson, {}).get(step) or OLD_STEPS.get(lesson, {}).get(step) or dict(name=f"step {step}", does="")
+
+
 def next_step(lesson, step): return min(s for s in STEPS[lesson] if s > step)

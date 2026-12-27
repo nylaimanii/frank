@@ -8,7 +8,7 @@ runs/index.jsonl and runs/practice/. Words come from logtext.py. If something is
 import json, os, time
 from pathlib import Path
 from .env import DT
-from .lessons import LESSONS, STEPS
+from .lessons import LESSONS, STEPS, about
 from . import logtext as W
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -69,7 +69,7 @@ def small_steps(where, lesson):
         if r["lesson"] != lesson: continue
         if r["what"].startswith("went back"): back.append(f"{time.strftime('%b %d, %I:%M %p', time.localtime(r['t'])).lower()}, try {r['attempts']:,}: he had dropped to {pct(r['rate'])}, so he went back to his best version ({pct(r['best'])})")
         if not r["step"]: continue
-        d = out.setdefault(r["step"], dict(step=r["step"], name=STEPS[lesson][r["step"]]["name"], does=STEPS[lesson][r["step"]]["does"], rates=[], t0=r["t"], passed=False, best=None))
+        d = out.setdefault(r["step"], dict(step=r["step"], name=about(lesson, r["step"])["name"], does=about(lesson, r["step"])["does"], rates=[], t0=r["t"], passed=False, best=None))
         if r["what"] == "step quiz": d["rates"].append(r["rate"])
         if r["what"] == "new best": d["best"] = r["rate"]
         if r["what"] == "passed the step": d["passed"] = True
