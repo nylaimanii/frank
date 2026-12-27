@@ -149,6 +149,12 @@ CHANGES = [
          tell="We split 600 tries by how far the knife has to slide to the cut: he passed about 72% under 1.5 cm, 38% up to 3 cm, 20% up to 4.5 cm, 7% up to 7 cm, and none beyond that.",
          did="3a: the food is up to 3 cm off. 3b: up to 5 cm off. Then the whole step 3. The final test is still the full real cut.", kind="easier practice, same test",
          before="41% on step 3, last quiz", after="see the table", worked="being tested now"),
+    dict(id="L07-strength", lesson=7, title="his brain asked for more than full strength", at="dec 27, 2:35 am", frog="two copies, one run each, then the real frank",
+         wrong="A lot of his moves were set so far past full strength that the little variations he practises with changed nothing. Then he can't find out if doing it differently would be better.",
+         tell="A copy practising the patty stayed at 0 to 2% through five different fixes. We measured it: 53% of his leg moves there were stuck past full strength, and 32% with the knife.",
+         did="Asking for more than full strength now costs a little. It doesn't change what his body can do.", kind="how he learns",
+         before="patty step 1: 1%. knife step 3a: 72 to 77%. old lessons: grabbing 62%, opening 51%, stove 84%",
+         after="after about 1.5 million steps on copies: patty step 1: 7%. knife step 3a: 71 to 80%, so no clear difference. old lessons: grabbing 70%, opening 67%, stove 93%. Stuck leg moves with the knife went from 32% to 11%", worked="yes, on the copies. now on the real frank"),
 ]
 
 TECH = {

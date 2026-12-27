@@ -1,6 +1,11 @@
 """Frank's brain: a small neural net trained with PPO."""
+import os
+
 import torch
 import torch.nn as nn
+
+
+BOUND = float(os.environ.get("FRANK_BOUND", .02))       # 0 = like before dec 27
 
 
 class Norm(nn.Module):
@@ -77,6 +82,8 @@ def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=.012
             ratio = (nlp - lp[idx]).exp()
             loss = -torch.min(ratio * adv[idx], ratio.clamp(1 - clip, 1 + clip) * adv[idx]).mean()
             loss = loss + .5 * (brain.value(o[idx]) - ret[idx]).pow(2).mean() - .002 * d.entropy().sum(-1).mean()
+            # asking for more than full strength does nothing extra, and out there the practice noise doesn't do anything either, so he can't learn from it
+            loss = loss + BOUND * (d.mean.abs() - 1.1).clamp(min=0).pow(2).sum(-1).mean()
             opt.zero_grad(); loss.backward()
             nn.utils.clip_grad_norm_(brain.parameters(), 1.0)
             opt.step()
