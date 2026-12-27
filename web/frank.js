@@ -1,7 +1,10 @@
 // What Frank looks like. Follows the physics bodies, plus a face that acting.js moves.
 // Sim axes: x forward, y left, z up.
 import * as THREE from 'three';
-import { act } from './acting.js';
+import { act, past } from './acting.js';
+// how his tries have been going, for his mood. see past() in acting.js
+const LOG = '/api/state', lines = t => { try { return JSON.parse(t).runs ?? []; } catch { return []; } };
+let log = await fetch(LOG).then(q => q.ok ? q.text() : '').then(lines).catch(() => []);
 
 const M = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: .5, clearcoat: .35, clearcoatRoughness: .45, ...o });
 const V = (...a) => new THREE.Vector3(...a), D = Math.PI / 180;
@@ -204,7 +207,12 @@ export function makeFrank() {
 
   // ---- acting
   let show = null; const inv = new THREE.Quaternion(), up = V(), Z = V(0, 0, 1), bend = new THREE.Quaternion(), c = V(), w = V(), eul = new THREE.Euler(0, 0, 0, 'ZYX');
-  const load = r => { run = r; show = act(r); };
+  const load = r => {
+    // a new recording the list doesn't know yet: read the list again first, so every angle of a try gets the same Frank. it's a small local file
+    const id = r.meta?.id ?? '', saved = /^L\d/.test(id) && r.meta.tag !== 'timelapse';
+    if (saved && !log.some(m => m.id === id)) try { const q = new XMLHttpRequest(); q.open('GET', LOG, false); q.send(); if (q.status === 200) log = lines(q.responseText); } catch {} else if (!saved) fetch(LOG).then(q => q.ok ? q.text() : '').then(t => { if (t) log = lines(t); }).catch(() => {});
+    run = r; show = act(r, past(r, log));
+  };
   // x: frame number (can be in between), cam: where the camera is, in sim axes
   // fov: together with the distance it says how small he is on screen. the smaller he is, the more his body acts. his legs and arms always stay true to the run
   function play(x, cam, fov = 34) {
@@ -233,9 +241,9 @@ export function makeFrank() {
     }
     // the tie rides on both the chest and the head
     w.copy(tieP).sub(NECK).applyQuaternion(neck.quaternion).add(neck.position); tie.position.copy(tieP).multiply(chest.scale).applyQuaternion(chest.quaternion).add(chest.position).lerp(w, .7); tie.position.x += Math.max(0, hp) * .05;
-    tie.quaternion.copy(chest.quaternion).slerp(neck.quaternion, .5).multiply(tieQ);
+    tie.quaternion.copy(chest.quaternion).slerp(neck.quaternion, .5).multiply(inv.setFromAxisAngle(w.set(1, 0, 0), a.tk * D)).multiply(tieQ);
     mouth(a); gasp.visible = a.mo > .03; gasp.scale.setScalar(Math.max(.01, a.mo * (1 + .5 * far)));
-    hat.rotation.set(-.1 - a.ht, .1 + a.hx, 0);
+    hat.rotation.set(-.1 - a.ht + a.hk * D, .1 + a.hx, 0);
     // on his back, the drawn head is bigger than the physics one. lift the drawing so his face rests on the floor instead of in it
     let low = 0; const under = (x, y, z, r, flat) => { w.set(x, y, z).sub(NECK).applyQuaternion(neck.quaternion).add(neck.position).applyQuaternion(b.quaternion); if (flat) r *= Math.sqrt(Math.max(0, 1 - up.x * up.x)); low = Math.min(low, b.position.z + w.z - r); };
     up.set(0, 0, 1).applyQuaternion(inv.copy(b.quaternion).invert()).applyQuaternion(inv.copy(neck.quaternion).invert());
