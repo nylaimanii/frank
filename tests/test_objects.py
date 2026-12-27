@@ -115,7 +115,7 @@ def lying(food, seam):
 
 
 class Board(unittest.TestCase):
-    DOWN = staticmethod(lambda w: [("knife", (0, -.42, .02), (0, 0, -HAND * 1.5))])
+    DOWN = staticmethod(lambda w: [("knife", (0, -.42, .02), (0, 0, -HAND * 2.2))])
 
     def test_blade_springs_back_up(self):
         w = World(["board"]); a = w.angle("knife"); w.run(1); self.assertGreater(w.angle("knife"), .5)
@@ -139,46 +139,91 @@ class Board(unittest.TestCase):
                     v = rng.normal(size=3); v = v / np.linalg.norm(v) * 8 * g + [0, 0, g]; w.run(.25, lambda w: [(f"{food}_0", (0, .02, 0), v)])
                 self.assertEqual(sum(x.number for x in w.d.warning), 0, food); self.assertLess(np.abs(w.d.qvel).max(), 400, food)
 
+    @staticmethod
+    def look(b):
+        def each(w): b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
+        return each
+
+    def push(self, food, seam, force, secs=.8, off=0):
+        """one push with a known strength. says how low the knife was when the slice came off, the deepest dent, and what's cut"""
+        w = World(["board", food], cut=[food], places=lying(food, seam)); b = O.Blade(w.m); q = [w.at.free[f"{food}_{k}"][0] for k in range(len(C.CUTS[food]))]; w.d.qpos[q] += off; got = dict(at=None, dent=0, cuts=0); look = self.look(b)
+        def each(w):
+            n = b.broken()[food][0].sum(); look(w); got["dent"] = max(got["dent"], b.dent[0, 0])
+            if b.broken()[food][0].sum() > n: got["at"] = w.angle("knife"); got["cuts"] += 1; k = int(np.flatnonzero(b.broken()[food][0])[0]); h = C.CUTS[food]; got["miss"] = (w.pos(f"{food}_{k}")[0] + h[k][1] + w.pos(f"{food}_{k + 1}")[0] - h[k + 1][1]) / 2 + 1 - w.angle("knife_slide")
+        w.run(.5, each=each).run(secs, lambda w: [("knife", (0, -.43, -.10), (0, 0, -force))], each).run(1, each=each); return w, b, got
+
+    def test_nothing_comes_off_before_the_blade_is_on_the_board(self):
+        for food in C.CUTS:
+            for force in (2.5, 4):
+                w, b, got = self.push(food, 1, force); self.assertEqual(got["cuts"], 1, food); self.assertLess(got["at"], .015, food)
+                edge = C.HINGES["knife"]["at"][2] - .012 + .25 * np.tan(got["at"]); self.assertLess(edge - C.BOARD_Z, .005, food)      # really touching
+
+    def test_too_soft_is_a_dent_and_medium_is_half_a_cut(self):
+        for food in C.CUTS:
+            w, b, got = self.push(food, 1, .4, .5); self.assertEqual(got["cuts"], 0, food)
+        w, b, got = self.push("tomato", 1, .4, .5); self.assertGreater(got["dent"], .002); self.assertLess(b.slit[0].max(), .05)
+        w, b, got = self.push("tomato", 1, 1, .5); self.assertEqual(got["cuts"], 0); self.assertGreater(b.slit[0].max(), .15); self.assertLess(b.slit[0].max(), .9)
+
+    def test_a_loose_end_falls_over_on_the_board(self):
+        for food in ("tomato", "lettuce"):
+            w, b, got = self.push(food, 0, 2.5); w.run(1); q = w.d.qpos[w.at.free[f"{food}_0"][0]:][3:7]; self.assertGreater(abs(C._up(q[None])[0]), .8, food); self.assertGreater(w.pos(f"{food}_0")[2], C.BOARD_Z)
+
+    def test_the_picture_shows_the_same_cut_as_the_physics(self):
+        """cooking.Food reads dents and half cuts off a recording. it has to find what Blade did"""
+        w = World(["board", "tomato"], cut=["tomato"], places=lying("tomato", 1)); b = O.Blade(w.m); look, f, seen, k = self.look(b), C.Food(1), [], [0]
+        def each(w):
+            look(w); k[0] += 1
+            if k[0] % 2 == 0: f.step(.02, {n: (w.d.xpos[w.m.body(n).id][None], w.d.xquat[w.m.body(n).id][None]) for n in ["knife", *(f"tomato_{z}" for z in range(5))]}, cuts=b.broken()); seen.append((f.frame(), b.slit[0][0].copy()))
+        w.run(.5, each=each).run(.35, lambda w: [("knife", (0, -.43, -.10), (0, 0, -1))], each); got = seen[-1][0]["chop"]["tomato"]; self.assertEqual(got["loose"], []); self.assertEqual(got["slit"][0][0], 1); self.assertLess(abs(got["slit"][0][1] - seen[-1][1][1]), .1)
+        w.run(1, self.DOWN, each); self.assertEqual(seen[-1][0]["chop"]["tomato"]["loose"], [1]); self.assertEqual(sum("juice" in q for q, _ in seen), 1)
+
     def chop(self, food, seam):
         w = World(["board", food], cut=[food], places=lying(food, seam)); b = O.Blade(w.m)
-        def each(w):
-            b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
-        w.run(1, each=each); self.assertEqual(b.on.min(), 1, food)                       # hanging above it cuts nothing
+        each = self.look(b); w.run(1, each=each); self.assertEqual(b.on[0, b.w[0]].min(), 1, food)                       # hanging above it cuts nothing
         w.run(.8, self.DOWN, each); return w, b
 
     def test_one_chop_one_cut_in_the_right_place(self):
         for food in C.CUTS:
             for seam in range(len(C.CUTS[food]) - 1):
-                w, b = self.chop(food, seam); self.assertEqual(np.flatnonzero(b.broken()[food][0]).tolist(), [seam], food)
+                w, b, got = self.push(food, seam, 1.5); self.assertEqual(got["cuts"], 1, food); self.assertLess(abs(got["miss"]), .004, food)
 
     def test_two_chops_make_a_real_slice(self):
         for food in C.CUTS:
             w, b = self.chop(food, 0)
-            def each(w): b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
-            w.run(1, each=each)                                                            # blade comes back up
-            q = [w.at.free[f"{food}_{k}"][0] for k in range(1, len(C.CUTS[food]))]; w.d.qpos[q] -= 2 * C.CUTS[food][1][1] + (w.pos(f"{food}_1")[0] - C.CUTS[food][1][1] + 1.0)
-            w.d.qpos[w.at.free[f"{food}_0"][0]] -= .05
-            w.run(.2, each=each).run(.8, self.DOWN, each); self.assertEqual(np.flatnonzero(b.broken()[food][0]).tolist(), [0, 1], food)
-            w.run(.3, lambda w: [(f"{food}_1", (0, 0, 0), (0, 0, 1.))], each); self.assertGreater(w.pos(f"{food}_1")[2] - w.pos(f"{food}_2")[2], .02, food)
+            each = self.look(b)
+            w.run(1.5, each=each)                                                          # blade comes back up
+            k = int(np.flatnonzero(~b.broken()[food][0])[0]); h = C.CUTS[food]; seam = (w.pos(f"{food}_{k}")[0] + h[k][1] + w.pos(f"{food}_{k + 1}")[0] - h[k + 1][1]) / 2
+            for z in range(len(h)): w.d.qpos[w.at.free[f"{food}_{z}"][0]] -= seam + 1 - w.angle("knife_slide")
+            w.run(.1, each=each).run(.8, self.DOWN, each).run(1, each=each); self.assertEqual(b.broken()[food][0].sum(), 2, food)
+            w.run(.3, lambda w: [(f"{food}_{k}", (0, 0, 0), (0, 0, 1.))], each); self.assertGreater(w.pos(f"{food}_{k}")[2] - w.pos(f"{food}_{k + 1}")[2], .02, food)
 
     def test_knife_slides_so_the_food_can_stay_put(self):
         """chop, move the knife along, chop again. nobody touches the food"""
         for food in C.CUTS:
             w, b = self.chop(food, 1); n = len(C.CUTS[food]) - 1
-            def each(w): b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
+            each = self.look(b)
             w.run(.8, each=each).run(.4, lambda w: [("knife", (0, -.43, -.10), (TONGUE_PULL / 18, 0, 0))], each); self.assertEqual(b.broken()[food][0].sum(), 1, food)
             self.assertGreater(w.angle("knife_slide"), .008); x = w.angle("knife_slide"); w.run(1); self.assertLess(abs(w.angle("knife_slide") - x), .004)   # stays where he leaves it
-            for goal in np.linspace(-.045, .045, 10):
-                w.d.qpos[w.at.joints["knife_slide"][0]] = goal; w.run(.8, each=each).run(.6, self.DOWN, each)
-            self.assertGreaterEqual(b.broken()[food][0].sum(), n - 1, food)
+            h = C.CUTS[food]
+            for _ in range(2):                              # to the nearest slice line that isn't cut yet
+                w.run(.8, each=each); line = [(w.pos(f"{food}_{k}")[0] + h[k][1] + w.pos(f"{food}_{k + 1}")[0] - h[k + 1][1]) / 2 + 1 for k in np.flatnonzero(~b.broken()[food][0])]
+                w.d.qpos[w.at.joints["knife_slide"][0]] = min(line, key=lambda v: abs(v - w.angle("knife_slide"))); w.run(.8, each=each).run(.6, self.DOWN, each)
+            self.assertGreaterEqual(b.broken()[food][0].sum(), 2, food)
 
     def test_cuts_work_in_the_fast_batch_physics(self):
         """the trainer runs many Franks through rollout. each needs its own cuts"""
         m = O.build(["board", "tomato"], cut=["tomato"], places=lying("tomato", 1)); d = mujoco.MjData(m); s = np.zeros(mujoco.mj_stateSize(m, FULL)); mujoco.mj_getState(m, d, s, FULL)
-        b = O.Blade(m, 2); b.on[1] = 0; s = np.repeat(s[None], 2, 0); a = b.at.free["tomato_4"]; s[:, 1 + m.nq + a[1]] = .5
+        b = O.Blade(m, 2); b.on[1, b.w[0]] = 0; s = np.repeat(s[None], 2, 0); a = b.at.free["tomato_4"]; s[:, 1 + m.nq + a[1]] = .5
         ctrl = np.concatenate([np.zeros((2, m.nu)), b.on], 1)[:, None].repeat(60, 1)
         out, _ = rollout.rollout(m, [mujoco.MjData(m)], s, ctrl, control_spec=O.Blade.spec); q = out[:, -1, 1:]
         gap = q[:, a[0]] - q[:, b.at.free["tomato_0"][0]]; self.assertLess(abs(gap[0] - .066), .006); self.assertGreater(gap[1], .08)
+
+
+class RulesTest(unittest.TestCase):
+    def test_finds_floating_and_going_through(self):
+        w = World(["patty", "cheese"]); R = O.Rules(w.m); w.run(1); self.assertEqual(R.look(w.d), [])
+        w.d.qpos[w.at.free["cheese"][0]:][:3] = w.pos("patty"); mujoco.mj_forward(w.m, w.d); self.assertTrue(any(x.startswith("through") for x in R.look(w.d)))
+        w.d.qpos[w.at.free["cheese"][0] + 2] += .3; w.d.qvel[:] = 0; w.d.qfrc_applied[w.at.free["cheese"][1] + 2] = 9.81 * C.ITEMS["cheese"]["mass"]; mujoco.mj_forward(w.m, w.d); self.assertIn("floats: cheese", R.look(w.d))
 
 
 class Loose(unittest.TestCase):

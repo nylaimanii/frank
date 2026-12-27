@@ -19,6 +19,9 @@ FLAT = (1, 0, 0, 0)
 TURNED = (.7071, 0, 0, .7071)           # a quarter turn, so a soft side of the bottle faces him
 
 
+SKIN = .007                            # how far food dents before the blade breaks through
+
+
 def _i(kind, size, mass, pos, quat=FLAT, friction="1 .01 .004"):
     return dict(type=kind, size=size, mass=mass, pos=pos, quat=quat, friction=friction)
 
@@ -143,6 +146,23 @@ def _up(q):
     return 1 - 2 * (q[:, 1] ** 2 + q[:, 2] ** 2)
 
 
+def under_blade(food, p, q, on, slit, angle, slide):
+    """What the knife is over. p (n, pieces, 3), q (n, pieces, 4), on (n, seams) still joined, slit (n, seams) how deep they're cut.
+    x: where the blade is. edge: height of the edge there. top: height of the food under it. k, off: closest slice line that isn't cut, and how far it is."""
+    n, K = p.shape[:2]; i = np.arange(n); r, h = np.array([c[0] for c in CUTS[food]]), np.array([c[1] for c in CUTS[food]]); hx, hy, hz = HINGES["knife"]["at"]
+    ax = _turn(q.reshape(-1, 4), np.tile([0., 0, 1], (n * K, 1))).reshape(n, K, 3); x = hx + slide
+    wide = np.abs(ax[..., 0]) * h + np.sqrt(np.maximum(0, 1 - ax[..., 0] ** 2)) * r; tops = p[..., 2] + np.abs(ax[..., 2]) * h + np.sqrt(np.maximum(0, 1 - ax[..., 2] ** 2)) * r
+    reach = hy - p[..., 1]; here = (np.abs(p[..., 2] - BOARD_Z) < .15) & (reach > .02) & (reach < .35)
+    a, b = p[:, :-1] + ax[:, :-1] * h[:-1, None], p[:, 1:] - ax[:, 1:] * h[1:, None]; seams = ((a + b) / 2)[..., 0]
+    stand = (np.abs(ax[:, :-1, 0]) > .85) & here[:, :-1]; full = np.maximum(tops[:, :-1], tops[:, 1:]); far = np.where(on & stand, np.abs(seams - x[:, None]), 9)
+    k = far.argmin(1); k = np.where(far[i, k] < 9, k, -1); off = np.where(k >= 0, seams[i, k] - x, 9)
+    cover = here & (np.abs(p[..., 0] - x[:, None]) < wide + .0015); high = np.where(cover, tops, -9); piece = high.argmax(1); top = high[i, piece]
+    cut_here = (k >= 0) & (np.abs(off) < .004); top = np.where(cut_here, np.minimum(top, full[i, k] - slit[i, k] * (full[i, k] - BOARD_Z)), top)
+    rch = np.maximum(reach[i, piece], .05); edge = hz + rch * np.tan(angle) - .012 / np.cos(angle)
+    return dict(x=x, k=k, off=off, cover=cover.any(1), piece=piece, top=top, edge=edge, meet=np.arctan((top - hz + .012) / rch), seams=seams, full=full,
+                gap=np.abs((b - a)[..., 0]), tall=np.where(here, tops, 0).max(1))
+
+
 class Food:
     def __init__(self, n=1):
         self.n = n
@@ -155,13 +175,16 @@ class Food:
         self.cuts = {k: np.zeros((n, len(p) - 1), bool) for k, p in CUTS.items()}
         self.out = np.zeros((n, len(FROM_FRIDGE)), bool)
         self.opened, self.whole_pickle, self.lit = (np.zeros(n, bool) for _ in range(3))
-        self.pose, self.drips = {}, [[] for _ in range(n)]
+        self.chop = {k: dict(over=np.zeros(n, bool), inside=np.full(n, -1), dent=z(), at=z(), slit=z(len(p) - 1), up=z(len(p) - 1, 3)) for k, p in CUTS.items()}
+        self.pose, self.drips, self.juice = {}, [[] for _ in range(n)], [[] for _ in range(n)]
 
     def reset(self, i):
         for a in (self.pan, self.stove, self.patty, self.hot, self.toast, self.melt, self.season, self.sauced, self.mess,
                   self.out, self.opened, self.whole_pickle, self.lit, *self.cuts.values()):
             a[i] = 0
-        for k in np.atleast_1d(i): self.drips[k] = []
+        for c in self.chop.values():
+            for k, a in c.items(): a[i] = -1 if k == "inside" else 0
+        for k in np.atleast_1d(i): self.drips[k] = []; self.juice[k] = []
         self._last = None
 
     _last = None
@@ -197,7 +220,11 @@ class Food:
                 on = self._in_pan(p, ITEMS[name]["size"][1]) & cut_down
                 self._cook(self.toast, np.full(self.n, k), on * fire * dt / TOAST)
         for k, v in (squeeze or {}).items(): self._sauce(dt, k, np.asarray(v, float))
+        self.juice = [[] for _ in range(self.n)]; was = {k: v.copy() for k, v in self.cuts.items()}
         for k, v in (cuts or {}).items(): self.cuts[k] |= np.asarray(v, bool)
+        if "knife" in pose:
+            for food in CUTS:
+                if f"{food}_0" in pose: self._knife(food, was[food])
         for k, name in enumerate(FROM_FRIDGE):
             w = self._where(name)
             if w is not None: self.out[:, k] |= (w[:, 1] < .68) | (w[:, 0] > -1.86)
@@ -272,6 +299,24 @@ class Food:
                     cut={k: float(c[i].mean()) for k, c in self.cuts.items()}, count=count, stack=stack, off=off, on_plate=on_plate,
                     did=dict(fridge=bool(self.out[i].all()), jar=bool(self.opened[i] and self.whole_pickle[i]), stove=bool(self.lit[i])))
 
+    def _knife(self, food, was):
+        """For the picture: where the food is dented and how deep the cuts are, read off where the blade really is. objects.Blade is what does the cutting."""
+        K = len(CUTS[food]); c = self.chop[food]; kp, kq = self.pose["knife"]; angle, slide = -2 * np.arctan2(kq[:, 1], kq[:, 0]), kp[:, 0] - HINGES["knife"]["at"][0]
+        p, q = (np.stack([self.pose[f"{food}_{k}"][z] for k in range(K)], 1) for z in (0, 1))
+        u = under_blade(food, p, q, ~self.cuts[food], c["slit"], angle, slide); c["over"] |= u["edge"] > u["tall"]; c["dent"][:] = 0
+        for i in range(self.n):
+            for k in np.flatnonzero(self.cuts[food][i] & ~was[i]):
+                c["slit"][i, k] = 1; c["inside"][i] = -1; c["over"][i] = False; self.juice[i].append([food, round(float(u["x"][i]), 4), round(float(p[i, k:k + 2, 1].mean()), 4)])
+            k, inn = u["k"][i], c["inside"][i]; pressed = c["over"][i] and u["cover"][i] and u["edge"][i] < u["top"][i]
+            if inn < 0 and pressed and k >= 0 and abs(u["off"][i]) < .004 and u["top"][i] - u["edge"][i] > SKIN: inn = k
+            if inn >= 0 and (u["edge"][i] > u["full"][i, inn] + .003 or self.cuts[food][i, inn]): inn = -1
+            if inn >= 0:
+                d = min(1, (u["full"][i, inn] - u["edge"][i]) / (u["full"][i, inn] - BOARD_Z))
+                if d > c["slit"][i, inn]: c["slit"][i, inn] = d; c["up"][i, inn] = _turn(q[i, inn][None] * [1, -1, -1, -1], np.array([[0., 0, 1]]))[0]
+            elif pressed: c["dent"][i], c["at"][i] = u["top"][i] - u["edge"][i], u["x"][i]
+            c["inside"][i] = inn
+        c["over"] &= (angle > .03) | (u["edge"] > u["tall"])
+
     def frame(self, i=0):
         """what goes in the run file for this moment"""
         s = self.state(i); r = lambda v: np.round(v, 3).tolist()
@@ -280,6 +325,11 @@ class Food:
                    season=r(s["season"]), cut={k: round(v, 3) for k, v in s["cut"].items()},
                    sauce={k: round(v, 3) for k, v in s["sauce"].items()}, stack=s["stack"], plate=s["on_plate"])
         if self.drips[i]: out["drip"] = self.drips[i]
+        if self.juice[i]: out["juice"] = self.juice[i]
+        for k, c in self.chop.items():                     # dent: [how deep, where]. slit: [which, how deep, which way is up in the food]. loose: cut all the way
+            if c["slit"][i].any() or c["dent"][i] > .0005:
+                out.setdefault("chop", {})[k] = dict(dent=[round(float(c["dent"][i]), 4), round(float(c["at"][i]), 4)] if c["dent"][i] > .0005 else None, loose=np.flatnonzero(self.cuts[k][i]).tolist(),
+                                                     slit=[[int(z), round(float(c["slit"][i, z]), 3), *r(c["up"][i, z])] for z in np.flatnonzero((c["slit"][i] > 0) & ~self.cuts[k][i])])
         return out
 
 
