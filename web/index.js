@@ -123,9 +123,10 @@ function notes(c, v) {         // the words beside a video. with v, the moments 
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
   const laps = (c.timecodes ?? []).map(x => ({ t: x.from, see: (x.first_try === x.last_try ? `try ${num(x.first_try)}` : `tries ${num(x.first_try)} to ${num(x.last_try)}`) + (x.text ? ', ' + x.text : '') }));
+  const box = laps.length && !v ? fold(c.file, 'what happens when') : d; if (box !== d) d.append(box);      // the long lists stay shut until she wants them
   for (const w of laps.length ? laps : [c.watch ?? []].flat()) {
     const at = w.t, x = w.see; if (!x) continue;
-    const b = el(v && at != null ? 'button' : 'p', 'watch', (at != null ? clock(at) + ' ' : '') + x); if (v && at != null) b.onclick = () => { v.currentTime = Math.max(0, at - .5); v.play(); }; d.append(b);
+    const b = el(v && at != null ? 'button' : 'p', 'watch', (at != null ? clock(at) + ' ' : '') + x); if (v && at != null) b.onclick = () => { v.currentTime = Math.max(0, at - .5); v.play(); }; box.append(b);
   }
   return d;
 }
@@ -137,7 +138,7 @@ function big(m, first = m) {   // one moment. switching angle stays at the same 
   const pick = c => {
     const at = now ? v.currentTime / (now.slow || 1) * (c.slow || 1) : 0, x = el('button', 'shut', 'close'); now = c;
     v.src = vid(c.file); v.onloadedmetadata = () => { v.currentTime = Math.min(at, v.duration - .05); }; x.onclick = () => $('#big').close();
-    const n = notes(c, v); n.append(x); side.replaceChildren(n); left.replaceChildren(v, angles(m, c, pick)); v.play().catch(() => { });
+    side.replaceChildren(notes(c, v)); left.replaceChildren(v, angles(m, c, pick), x); $('#big').scrollTop = 0; v.play().catch(() => { });
   };
   pick(first); $('#big').replaceChildren(left, side); $('#big').showModal(); play(false);
 }
