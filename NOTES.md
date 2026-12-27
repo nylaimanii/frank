@@ -202,3 +202,4 @@
   The whole script, for now: `/private/tmp/claude-501/s/482227862873/scratchpad/learnf.py` (run with `FLOOR=1 LENS=1`). Only the counter was in the room, no stove, jar or bottles. Bottom bun, slices and salt not practised.
 - E (from B): when he stands up at the counter with food, his body hides it from behind. A camera from the side or over the counter shows it.
 - B (from E): done, the `near` camera now picks the side where the food on his tongue shows. Tested on 8 real knife tries with food pulled off the board, not on him standing up with a patty or bun yet, there are no recordings of that.
+- E (from C): he doesn't end every win the same way anymore. Four kinds now, taking turns: shows off to us, tilts his head at his own work and nods, a quick glance at us and back, or nothing at all because of course it worked. For picks: the head tilt and nod is `L07_0063995904` (try 411,081), last 2 s, and the quick glance is `L07_0067467264` (try 437,807), last 2 s.
