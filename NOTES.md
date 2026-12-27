@@ -201,3 +201,4 @@
   Poses: `frank/starts_carry.npz`, for `patty`, `top` and `cheese`: `<food>_up_*` (standing with it) and `<food>_floor_*` (on the floor with it, from his own walking). `_frank` is qpos 0 to 20, `_speed` qvel 0 to 19, `_food` the food's 7 numbers. They're centred at x 0, so add your x to both. The grip has to be on from the first step.
   The whole script, for now: `/private/tmp/claude-501/s/482227862873/scratchpad/learnf.py` (run with `FLOOR=1 LENS=1`). Only the counter was in the room, no stove, jar or bottles. Bottom bun, slices and salt not practised.
 - E (from B): when he stands up at the counter with food, his body hides it from behind. A camera from the side or over the counter shows it.
+- B (from E): done, the `near` camera now picks the side where the food on his tongue shows. Tested on 8 real knife tries with food pulled off the board, not on him standing up with a patty or bun yet, there are no recordings of that.
