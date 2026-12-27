@@ -44,7 +44,7 @@ def practice(L, second):
     ok = lambda m: not m["eased"] and not (not begun(m) and m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
     every = [m for m in tape.index(L, second) if not m["eased"] and not (m["end"] == "time" and m["seconds"] < 1 and not (m["hits"] and m["hits"][0] > .2))]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
     # pick() is only a sample, so a "first" has to come from everything that was saved
-    for test in (lambda m: m["got"] >= 1, lambda m: m["good"] if L >= 7 and "good" in m else m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
+    for test in (lambda m: m["hits"] and m["hits"][0] > .2, lambda m: m["good"] if L >= 7 and "good" in m else m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
         f = next((m for m in every if test(m)), None)
         if f: rows.setdefault(f["try"], f); keep.add(f["try"])
     for m in (rows[k] for k in sorted(rows)):
@@ -100,7 +100,7 @@ def turning(ms, L):
         p = next((i for i in of[l] if passed_at(ms[i], goal(ms[i])) is not None), None)
         if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if passed_at(ms[p], goal(ms[p])) - h[0] < 6.5 else passed_at(ms[p], goal(ms[p])) - 6, passed_at(ms[p], goal(ms[p])), f"{first(p)} he {passes(ms[p]) or f'passes{name}, {goal(ms[p])} in a row'}" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - passed_at(ms[p], goal(ms[p])):.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - passed_at(ms[p], goal(ms[p])) < 2 else ""))
         if L == "journey": continue
-        g = next((i for i in of[l] if hit(ms[i])), None)
+        g = next((i for i in of[l] if hit(ms[i]) and hit(ms[i])[0] > .2), None)      # before that the target was already under him when he started
         if g is not None and g != p and l not in (2, 3): add(1, g, hit(ms[g])[0] - 2, hit(ms[g])[0], f"{first(g)} he {thing(ms[g])}")
         up = next(((i, b) for i in of[l] for b in [back_up(ms[i])] if b and b[1] - b[0] < 5), None)
         if up: add(2, up[0], up[1][0] - 1, up[1][1], f"{first(up[0])} he tips over and gets back up")
