@@ -158,6 +158,17 @@ class Board(unittest.TestCase):
             w.run(.2, each=each).run(.8, self.DOWN, each); self.assertEqual(np.flatnonzero(b.broken()[food][0]).tolist(), [0, 1], food)
             w.run(.3, lambda w: [(f"{food}_1", (0, 0, 0), (0, 0, 1.))], each); self.assertGreater(w.pos(f"{food}_1")[2] - w.pos(f"{food}_2")[2], .02, food)
 
+    def test_knife_slides_so_the_food_can_stay_put(self):
+        """chop, move the knife along, chop again. nobody touches the food"""
+        for food in C.CUTS:
+            w, b = self.chop(food, 1); n = len(C.CUTS[food]) - 1
+            def each(w): b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
+            w.run(.8, each=each).run(.4, lambda w: [("knife", (0, -.40, .02), (HAND / 3, 0, 0))], each); self.assertEqual(b.broken()[food][0].sum(), 1, food)
+            self.assertGreater(w.angle("knife_slide"), .008); x = w.angle("knife_slide"); w.run(1); self.assertLess(abs(w.angle("knife_slide") - x), .004)   # stays where he leaves it
+            for goal in np.linspace(-.045, .045, 10):
+                w.d.qpos[w.at.joints["knife_slide"][0]] = goal; w.run(.8, each=each).run(.6, self.DOWN, each)
+            self.assertGreaterEqual(b.broken()[food][0].sum(), n - 1, food)
+
     def test_cuts_work_in_the_fast_batch_physics(self):
         """the trainer runs many Franks through rollout. each needs its own cuts"""
         m = O.build(["board", "tomato"], cut=["tomato"], places=lying("tomato", 1)); d = mujoco.MjData(m); s = np.zeros(mujoco.mj_stateSize(m, FULL)); mujoco.mj_getState(m, d, s, FULL)

@@ -22,9 +22,9 @@ SOLID = 'contype="2" conaffinity="1"'   # touches Frank and food, but not other 
 _j = lambda v: " ".join(f"{x:.4f}" for x in np.atleast_1d(v))
 
 
-def _hinge(name, joint, geoms):
+def _hinge(name, joint, geoms, more=""):
     h = HINGES[name]
-    return f'<body name="{name}" pos="{_j(h["at"])}"><joint name="{name}" axis="{_j(h["axis"])}" range="{_j(h["range"])}" limited="true" {joint}/>{geoms}</body>'
+    return f'<body name="{name}" pos="{_j(h["at"])}">{more}<joint name="{name}" axis="{_j(h["axis"])}" range="{_j(h["range"])}" limited="true" {joint}/>{geoms}</body>'
 
 
 def _box(pos, size, extra="", quat=(1, 0, 0, 0)):
@@ -61,14 +61,17 @@ def stove():
 
 
 # ---- lesson 7
+SLIDE = .05                             # how far the knife slides each way
 def board():
-    """Food lies in the groove. The knife is on a hinge at the back with a weak spring, the handle hangs over the edge toward him."""
+    """Food lies in the groove. The knife is on a hinge at the back with a weak spring, the handle hangs over the edge toward him.
+    The hinge slides sideways too, so he can cut in another spot by moving the knife. Moving the food 14 mm was too fine for a frog."""
     z = BOARD_Z
     rails = "".join(f'<geom type="capsule" fromto="{x0} {LANE + s * .034} {z + .002} {x1} {LANE + s * .034} {z + .002}" size=".008" {SOLID}/>'
                     for s in (-1, 1) for x0, x1 in ((-1.43, -1.012), (-.988, -.87)))
     return _solid("board") + rails + _hinge("knife", 'damping=".02" frictionloss=".01" stiffness=".45" springref="1.0" armature=".002"',
         _box((0, -.18, .016), (.0025, .16, .024), f'name="blade" mass=".03" {SOLID}') +
-        f'<geom name="knife_handle" type="capsule" fromto="0 -.345 .02 0 -.44 .02" size=".014" mass=".02" friction="1.4 .02 .001" {SOLID}/>')
+        f'<geom name="knife_handle" type="capsule" fromto="0 -.345 .02 0 -.44 .02" size=".014" mass=".02" friction="1.4 .02 .001" {SOLID}/>',
+        f'<joint name="knife_slide" type="slide" axis="1 0 0" range="{-SLIDE} {SLIDE}" limited="true" damping=".4" frictionloss=".12"/>')
 
 
 # ---- lesson 9
@@ -151,7 +154,7 @@ class Blade:
 
     def step(self, qpos, qvel):
         """Call after every physics chunk. Changes qvel a little where something was just cut. Returns how many cuts each Frank made."""
-        made = np.zeros(self.n, int); a = self.at.angle(qpos, "knife"); hx, hy, hz = HINGES["knife"]["at"]; i = np.arange(self.n)
+        made = np.zeros(self.n, int); a = self.at.angle(qpos, "knife"); hx, hy, hz = HINGES["knife"]["at"]; hx = hx + self.at.angle(qpos, "knife_slide")[:, None]; i = np.arange(self.n)
         for f_i, f in enumerate(self.foods):
             ad = [self.at.free[f"{f}_{k}"] for k in range(len(CUTS[f]))]
             p = np.stack([qpos[:, q:q + 3] for q, _ in ad], 1)

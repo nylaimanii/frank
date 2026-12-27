@@ -177,7 +177,8 @@ export function makeKitchen() {
   // ---- cutting board, and a knife on a hinge at the back of it so a frog can push it down
   const bd = group(-1.15, .83, TOP, K); box(.6, .36, .03, C.oakDark, 0, 0, .015, bd, .014);
   for (const s of [-1, 1]) for (const [a, b] of [[-.28, .138], [.162, .28]]) { const q = mesh(new THREE.CapsuleGeometry(.008, b - a, 6, 14), C.oak, (a + b) / 2, -.08 + s * .034, .032, bd); q.rotation.z = Math.PI / 2; }   // two rails so round food doesn't roll
-  const kn = group(.15, .17, .042, bd); for (const s of [-1, 1]) box(.012, .035, .045, C.oak, s * .012, 0, .008, kn.parent, .005).position.set(.15 + s * .012, .17, .046);
+  const kn = group(.15, .17, .042, bd); for (const s of [-1, 1]) box(.014, .024, .045, C.oak, 0, 0, 0, bd, .005).position.set(.15 + s * .078, .17, .046);   // the knife slides along this rod
+  { const rod = mesh(new THREE.CylinderGeometry(.0055, .0055, .156, 16), C.brass, .15, .17, .054, bd); rod.rotation.z = Math.PI / 2; }
   { const s = new THREE.Shape(); s.moveTo(.012, -.004); s.lineTo(-.33, -.008); s.quadraticCurveTo(-.342, .012, -.34, .034); s.lineTo(-.02, .04); s.quadraticCurveTo(.018, .036, .012, -.004); const geo = new THREE.ExtrudeGeometry(s, { depth: .005, bevelEnabled: true, bevelSize: .001, bevelThickness: .001, bevelSegments: 2 }); geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))); mesh(geo, C.steel, -.0025, 0, 0, kn);
     box(.026, .125, .028, C.dark, 0, -.392, .020, kn, .012); const pin = mesh(new THREE.CylinderGeometry(.006, .006, .042, 16), C.brass, 0, 0, .012, kn); pin.rotation.z = Math.PI / 2; }
   const tomato = makeTomato(), lettuce = makeLettuce(); props.board = { group: bd, lettuce: lettuce.group, tomato: tomato.group, knife: kn };
