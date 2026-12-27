@@ -24,7 +24,7 @@ KNOB_ON = .801                      # radians. the flame comes on past .8, see c
 THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "food"]}      # what he's after in each lesson
 # what he's told about the job. add new ones at the END
 JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
-LIFT = float(os.environ.get("FRANK_LIFT", 0)); LOST, BACK = float(os.environ.get("FRANK_LOST", 30)), 10.; PUT = 10.; FETCH = .3
+LIFT = float(os.environ.get("FRANK_LIFT", 0)); LOST, BACK = float(os.environ.get("FRANK_LOST", 30)), 10.; PUT = 10.; FETCH = .4
 CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
 KNIFE_GRIP = ((0, -.43, -.07), (.012, .012, .06))       # the pull that hangs from the handle
 BLADE_UP = .55
@@ -248,10 +248,10 @@ class FrankEnv:
     def new_target(self, i):
         k = len(i)
         if self.cutting:
-            self.item[i] = np.where((self.look()["far"][i] < 0) & ~np.isin(self.level[i], (5, 7, 9)), 0, 1)      # the knife, unless the food is out of its reach
+            self.item[i] = np.where((self.look()["far"][i] < 0) & ~np.isin(self.level[i], (5, 7, 9)) & ~((self.level[i] == 6) & (self.t[i] == 0) & (self.sticky[i] > .4)), 0, 1)      # the knife, unless the food is out of its reach
             self.target[i] = self.spot()[i]
             self.held[i] = 0; new = self.t[i] == 0; self.placed[i[new]] = False; self.rest[i[new]] = 0
-            self.stuck_once[i] = (self.item[i] == 1) & np.isin(self.level[i], (5, 9)) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
+            self.stuck_once[i] = (self.item[i] == 1) & np.isin(self.level[i], (5, 6, 9)) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
             self.best_open[i] = self.open_now()[i]
             return
         if self.opening:
@@ -335,9 +335,11 @@ class FrankEnv:
         # 2: food in place, he grabs the knife himself. 3: he puts the food in place too. 4: everything
         lv = np.full(k, self.small or 4)
         if self.practice and self.small and self.small > 1:      # some tries from the earlier steps, so he doesn't forget them
-            lv = np.where(self.rng.random(k) < .25, 1 if self.small == 8 else self.rng.choice([1, 8, 2, 3, 5] if self.small == 9 else [1, 8] + list(range(2, self.small)) + [9] * (self.small == 6), k), lv)      # 8: he already holds the knife too, but it has to be all the cuts, lifting the blade in between
+            # the later steps are about getting the food in place. half of the practice stays on cutting: with a quarter he forgot it, step 2 fell from 90 to 65% while he learned to let go
+            late = self.small in (5, 6, 7, 9); old = [2, 2, 2, 3, 3, 1, 8, 5] + [9, 9] * (self.small in (6, 7)) if late else [1] if self.small == 8 else [1, 8] + list(range(2, self.small))
+            lv = np.where(self.rng.random(k) < (.5 if late else .25), self.rng.choice(old, k), lv)
         if self.practice and self.small in (None, 3) and not self.near:      # and some tries where only one of the hard parts counts: 5 slide the food in place, 6 let go of it and cut, 7 fetch it
-            lv = np.where(self.rng.random(k) < FETCH, self.rng.choice([5, 6, 7, 9], k), lv)
+            lv = np.where(self.rng.random(k) < FETCH, self.rng.choice([5, 6, 7, 9, 2, 2], k), lv)
         low = (lv < 4) | (lv == 7) | (lv == 8); easy &= lv == 4; self.eased[i] = low | easy; self.level[i] = lv
         if self.practice:       # practice only: the knife can mostly reach the food as it is. Dragging food without knocking it off the board is hard, that comes a bit at a time
             dx = np.where(~low & (self.rng.random(k) < .75), self.rng.uniform(-.05, .05, k), dx)
@@ -517,13 +519,13 @@ class FrankEnv:
             finished = self.opened.all(1)
         if self.cutting:
             see = self.look(); want = np.where(see["far"] < -.005, 0, np.where(see["far"] > 0, 1, self.item))
-            fetch = np.isin(self.level, (5, 7, 9)); let = self.level == 9; lies = want == 0; want = np.where(fetch, 1, want)       # when only getting the food in place counts, it stays the target until it really lies there
+            fetch = np.isin(self.level, (5, 7, 9)); let = ~np.isin(self.level, (5, 7)); lies = want == 0; want = np.where(fetch | (self.item == 1) & lies & (self.rest < 3), 1, want)      # and the knife only comes once he has let go of the food and it stays there.       # when only getting the food in place counts, it stays the target until it really lies there
             swap = np.flatnonzero((want != self.item) & ~hit)
             # it was out of reach, and now it's lying in place, not just swinging past it
             slow = np.exp(-(np.linalg.norm(see["chunk"][:, :3] - self.food0, axis=1) / DT / .2) ** 2)
             new = lies & (slow > .37) & ~self.placed; self.placed |= new
             free = ~let | (self.sticky < .3) | (self.chase()[3] > .008); self.rest = np.where(self.placed & lies & (slow > .37) & free, self.rest + 1, 0)      # 9: he has to let go of it too, and it stays there
-            r += fetch * (PUT * new * ~let + .3 * lies * slow * np.where(let, 1 - self.sticky, 1) + 30 * (self.rest == np.where(let, 6, 4))) - 2. * let * lies * self.sticky * (self.chase()[3] < .02)       # finishing has to be worth more than holding it there
+            r += fetch * (PUT * new * ~let + .3 * lies * slow * np.where(let, 1 - self.sticky, 1) + 30 * (self.rest == np.where(let, 6, 4))) - np.where(fetch, 2., 1.) * let * (self.item == 1) * lies * self.sticky * (self.chase()[3] < .02)       # finishing has to be worth more than holding it there
             stuck = np.linalg.norm(self.tongue()[1] - see["chunk"][:, :3], axis=1) < self.fat + .035
             r -= .4 * self.sticky * ((self.level == 6) & (self.item == 0) & stuck & (self.held == 0))            # it's in place: let go of it, the knife is next
             # knocking the food out of the knife's reach costs more than he can earn by getting it back, or he'd do it on purpose
