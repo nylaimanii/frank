@@ -108,7 +108,7 @@ $('#ok').onclick = async () => { if (await post('/api/ok')) $('#need').hidden = 
 // ---- the tabs
 const WHY = { flipped: 'flipped', out: 'fell out', stuck: 'stuck' };
 const failOf = m => m.fail ?? m.events?.find(e => WHY[e.type]);
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shown = 24; if (tab === 'log') loadLog(); document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); list(); });
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shown = 24; if (tab === 'log' || tab === 'script') loadLog(); document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); list(); });
 $('#more').onclick = () => { shown += 24; list(); };
 const mark = () => { for (const b of $('#list').children) if (b.dataset.id) b.classList.toggle('on', !cur?.live && b.dataset.id === cur?.id); };
 function card(m) {
@@ -176,7 +176,7 @@ function story() {             // one card per moment: the wide, with its other 
 let log = null, logClips = {}, logText = '';
 async function loadLog() {
   const get = async f => { try { const r = await fetch(`/runs/${f}.json`); return r.ok ? await r.text() : ''; } catch { return ''; } }, [a, b] = await Promise.all([get('frank_log'), get('log_clips')]);
-  if (a + b === logText) return; try { log = a ? JSON.parse(a) : log; logClips = b ? JSON.parse(b) : logClips; logText = a + b; } catch { return; } if (tab === 'log') list();
+  if (a + b === logText) return; try { log = a ? JSON.parse(a) : log; logClips = b ? JSON.parse(b) : logClips; logText = a + b; } catch { return; } if (tab === 'log' || tab === 'script') list();
 }
 const pct = v => v == null ? '' : typeof v === 'number' ? Math.round(v * 100) + '%' : v, hrs = h => (+h).toFixed(1), unfolded = new Set();
 const HOUR = 3600 / .04;      // steps in one frank hour
@@ -243,8 +243,48 @@ function logPage() {
   if (log?.before_mac?.length) { const sec = el('section'); sec.append(el('h2', '', 'test franks, not this one'), el('div', 'sum', 'before this mac'), ...log.before_mac.map(change)); out.unshift(sec); }
   return out;
 }
+
+// ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
+const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
+function reading(c) {             // the clips of one lesson in story order, the time lapse last
+  return filmed().filter(x => x.lesson === c && !x.short && (lapse(x) || (!x.wide && !x.extra && !x.posed))).sort((a, b) => lapse(a) - lapse(b));
+}
+function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
+  let k = sections.get(l.id);
+  if (!k) {
+    k = { el: el('section'), v: el('video'), what: el('p', 'what'), picks: el('ol'), words: el('div', 'words'), at: null }; sections.set(l.id, k);
+    k.v.controls = k.v.playsInline = k.v.muted = true; k.v.preload = 'metadata';
+    const left = el('div', 'left'), h = el('h2', '', l.title); left.append(k.v, k.what, k.picks); k.el.append(h, left, k.words);
+  }
+  const cs = reading(l.id), say = c => lapse(c) ? 'time lapse' : c.title.replace('the first time he gets it', 'first recording where he gets it');
+  const pick = (c, go) => {
+    k.at = c.file; k.v.src = vid(c.file) + (go ? '' : '#t=0.1'); if (go) k.v.play().catch(() => { }); show();
+  };
+  const show = () => {
+    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}` : 'no clip yet'; k.v.hidden = !c;
+    k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
+  };
+  const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what]));
+  if (ck !== k.ck) { k.ck = ck; if (cs.some(c => c.file === k.at)) show(); else if (cs.length) pick(cs[0]); else { k.at = null; show(); } }
+  const wk = JSON.stringify([l, l.id === 1 && log.before_mac]); if (wk === k.wk) return k.el; k.wk = wk;
+  const t = l.totals ?? {}, pts = l.points ?? [], end = pts.find(p => p.kind === 'passed'), W = [], last = l.line?.at(-1)?.[1], part = (title, ...kids) => W.push(el('h3', '', title), ...kids), P = (x, c = '') => el('p', c, x);
+  const known = (x, tail) => x == null ? 'not known' : x + tail;
+  const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', known(t.hours, ' hours')], ['real time', known(t.minutes, ' minutes')]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
+  W.push(nums, P(l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${pct(l.pass_at)}.`));
+  const slides = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)), drop = p => { const m = p.text.match(/from (\d+)% to (\d+)%/); return m ? m[1] - m[2] : 0; }, worst = [...slides].sort((a, b) => drop(b) - drop(a))[0];
+  const rough = pts.filter(p => /stuck/.test(p.kind) || p === worst).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
+  part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
+  const fixes = [...(l.id === 1 ? (log.before_mac ?? []).map(c => ({ ...c, frog: 'an earlier test frank, not this one' })) : []), ...(l.changes ?? [])].map(c => {
+    const d = el('div', 'fix'), s = c.short ?? c; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version, when there is one
+    for (const [a, b] of [['wrong', s.wrong], ['fix', s.did], ['before', s.before], ['after', s.after], ['did it work', s.worked]]) if (b && b !== 'not known') { const p = P(b); p.prepend(el('i', '', a)); d.append(p); } return d;
+  });
+  part('what we changed', ...(fixes.length ? fixes : [P('No changes in the log.')]));
+  part('3 facts', ...(l.facts?.length ? l.facts.slice(0, 3).map(x => P(x, 'fact')) : [P(l.passed ? 'none yet' : 'They come when he passes.')]));
+  k.words.replaceChildren(...W); return k.el;
+}
+function scriptPage() { return log?.lessons ? [top, ...[...log.lessons].sort((a, b) => a.id - b.id).map(script)] : [top]; }
 function list() {
-  const L = $('#list'), st = data.status; let all = []; L.className = { videos: 'vids', log: 'log' }[tab] ?? '';
+  const L = $('#list'), st = data.status; let all = []; L.className = { videos: 'vids', log: 'log', script: 'script' }[tab] ?? '';
   if (tab === 'fails') all = data.runs.filter(failOf).sort((a, b) => b.silly - a.silly);
   if (tab === 'best') all = [...data.runs].sort((a, b) => b.lesson - a.lesson || b.total - a.total);
   if (tab === 'school') {
@@ -252,6 +292,7 @@ function list() {
     chart(data.progress);
   } else if (tab === 'videos') L.replaceChildren(...story());
   else if (tab === 'log') L.replaceChildren(...logPage());
+  else if (tab === 'script') { const now = scriptPage(); if (now.length !== L.children.length || now.some((x, i) => x !== L.children[i])) L.replaceChildren(...now); }      // untouched while she reads
   else L.replaceChildren(...all.slice(0, shown).map(card));
   $('#more').hidden = all.length <= shown; mark();
 }
@@ -275,7 +316,7 @@ async function poll() {
   $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';
   const k = [data.runs.length, data.footage.length, data.progress.length, st?.lesson, JSON.stringify(data.clips ?? '')].join();
   if (k !== key) { key = k; timeline(); list(); }
-  if (tab === 'log') loadLog();
+  if (tab === 'log' || tab === 'script') loadLog();
   newest();
 }
 (function tick(n) {
