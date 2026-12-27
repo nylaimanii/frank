@@ -81,7 +81,7 @@ FACE, LOW, TOP = ("face", 1, "His reaction."), ("low", 1, "The fall looks big fr
 # things he does with one prop. what -> (key, title, what happens, which burger step it belongs to, alternates)
 DOES = dict(jar_lid=("jar", "opening the pickle jar", "He sticks his tongue to the lid and pulls it off the jar.", "The start of burger step 3. He can open the jar, but he can't get the pickle out yet.", [("low", 1, "You can see his tongue stick to the lid."), ("shoulder", 1, "What he sees while he does it.")]),
             fridge_door=("fridge", "opening the fridge", "He pulls the fridge door open.", "The start of burger step 1. He can open the fridge, but he can't take the food out yet.", [("shoulder", 1, "You can see the food inside when the door swings open."), ("face", 1, "His face right at the handle.")]),
-            knob=("stove", "turning on the stove", "He turns the knob and the burner comes on. The flame is under the pan, so it's hard to see.", "This is burger step 4.", [("face", 1, "You can see his tongue on the knob."), ("counter", 1, "From the worktop, looking down at him.")]))
+            knob=("stove", "turning on the stove", "He turns the knob and the burner comes on.", "This is burger step 4.", [("face", 1, "You can see his tongue on the knob, and the fire."), ("counter", 1, "From the worktop, looking down at him.")]))
 
 
 def does(r):
