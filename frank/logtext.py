@@ -164,11 +164,16 @@ CHANGES = [
          wrong="Step 3 was too big a jump.", tell="See the step table.",
          did="3a and 3b, with the food up to 3 cm and then 5 cm off.", kind="easier practice, same test",
          before="41% on the full step 3", after="3a passed with 87%, 3b with 81%, and 56% on the full step 3 right after", worked="yes, for food the knife can reach. not for food that's too far away"),
-    dict(id="L07-blade", lesson=7, title="the blade could go through food without cutting it", at="dec 27, 5:25 am", frog="found on a copy, then the real frank",
+    dict(id="L07-blade", lesson=7, title="the blade could go through food without cutting it", at="dec 27, 5:20 am", frog="found on a copy, then the real frank",
          wrong="After a cut the knife could slide sideways through the food while it was still too low, and that lined up his next cut. That can't happen in a real kitchen, and he had learned to use it. So part of his knife scores from tonight came from our mistake.",
          tell="A new checker looks at every moment of real tries for things that can't happen. Agent B replayed 16 tries per food: the blade was more than 1 cm inside uncut food at some point in 15 tomato, 12 pickle and 13 lettuce tries.",
          did="The blade is solid now: it and the food push each other, and he has to lift it over the food before the next slice. He went back to step 2 to learn that. His old best versions are saved, but they don't count anymore.", kind="fixing a mistake of ours",
          before="same brain, 201 tries each, old blade: step 1 96%, step 2 87%, full real cut 45%", after="new blade, no practice yet: step 1 94%, step 2 27%, full real cut 9%. The blade is more than 1 cm inside uncut food for longer than a blink 17 times instead of 44 in 72 tries, so it's much better but not zero yet", worked="yes, it's honest now, and his score dropped because of it"),
+    dict(id="L08-smallsteps", lesson=8, title="smaller learning steps", at="dec 27, 5:10 am", frog="a copy practising the patty, two short runs",
+         wrong="On the patty his score jumps up and down a lot, once from 67% to 9% in one quiz.",
+         tell="Quizzes of 201 tries on patty steps 2 and 3.",
+         did="Let his brain change half as much per round.", kind="how he learns",
+         before="step 2: 46 to 75%. step 3: 57 to 80%, then the drop to 9%", after="step 2: 53 to 60%. step 3: 35 to 72%, still jumping", worked="no, not used"),
 ]
 
 TECH = {
