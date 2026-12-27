@@ -77,8 +77,8 @@ CHANGES = [
     dict(id="L07-pull", lesson=7, title="a pull that hangs from the knife", at="dec 26, about 9:12 pm", frog="a copy of the real frank",
          wrong="The knife handle rests high up. He ends up right under it, and his tongue can't point straight up.", tell="From a normal start he had hold of the knife {k7[held_before]} of the time on the tomato.",
          did="Hung a small pull from the handle, at tongue height. Then made the knife harder to slide, because it shot to the end of the rod whenever he pulled a bit crooked.", kind="the kitchen",
-         before="holding the knife {k7[held_before]} of the time", after="{k7[held_after]} of the time, but lined up with the next cut in only {k7[aligned]} of it, before the stiffer slide",
-         worked="half. he reaches it much more, but the real frank kept improving without it, {k7[live19]} to {k7[live21]}, so he doesn't have it. still comparing"),
+         before="holding the knife {k7[held_before]} of the time", after="{k7[held_after]} of the time, but lined up with the next cut in only {k7[aligned]} of it, before the stiffer slide. With both changes and the same amount of practice: {k7[eq_copy]} finished, against {k7[eq_live]} without, 390 tries each",
+         worked="yes. we waited until both had practised equally, because the real frank was improving without it too"),
 ]
 
 TECH = {

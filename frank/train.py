@@ -112,6 +112,8 @@ def main():
     if steps == 0:
         recorder.save(brain, lesson, 0, 0, "first_ever", noise=.55)
     t0 = last_rec = time.time()
+    again_please = RUNS / "restart"            # `touch runs/restart` = please start over with the new code after the next save
+    again_please.unlink(missing_ok=True)
     it, best, best_at, warned = 0, 0., steps, False
     last_live = 0.
     early = [k for k in EARLY if k > attempts - since]
@@ -164,6 +166,8 @@ def main():
             print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
             save(); status(rate=rate, calm=calm)
             if "FRANK_RUNS" not in os.environ: logbook.write()
+            if again_please.exists():       # new code is ready. he's just been saved, school.sh starts him right back up
+                again_please.unlink(); print("restarting with the newest code", flush=True); return
             if rate > best + .03: best, best_at, warned = rate, steps, False
             passing = rate >= BY_ID[lesson]["pass_at"]
             if passing and lesson > 4:            # 48 tries can be luck (that's how he passed lesson 4), so check on 200 new ones

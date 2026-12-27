@@ -25,7 +25,7 @@ THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "foo
 # what he's told about the job. add new ones at the END
 JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
 CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
-KNIFE_GRIP = ((0, -.3925, .02), (.014, .075, .014))
+KNIFE_GRIP = ((0, -.43, -.07), (.012, .012, .06))       # the pull that hangs from the handle
 BLADE_UP = .55
 
 
@@ -114,6 +114,7 @@ class FrankEnv:
         self.size = np.array([(shape[f]["size"] + (0, 0))[:3] for f in self.things]).reshape(k, 3)
         self.tall = np.array([shape[f]["size"][-1] for f in self.things])
         self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if ("jar_lid" in self.things or self.cutting) and practice else None
+        if self.cutting and practice: self.high = self.high[self.clear()]
         self.jobs = np.array([JOBS.index(t) if t in JOBS else -1 for t in self.things], int)
         self.goal = BY_ID[lesson].get("goal", 1)
         self.reset(np.arange(n))
@@ -147,6 +148,14 @@ class FrankEnv:
                          np.cos(a / 2), 0 * a, 0 * a, np.sin(a / 2)], 1)
         return np.concatenate([door[:, None], f], 1)
 
+    def clear(self):
+        """which of his jar poses don't start inside the knife"""
+        d, k, ok = mujoco.MjData(self.m), self.m.body("knife").id, []
+        for h in self.high:
+            d.qpos[:] = self.s0[1:1 + self.nq]; d.qpos[:21] = h[1:22]; d.qpos[0] += -1.0 - ITEMS["jar_lid"]["pos"][0]; mujoco.mj_forward(self.m, d)
+            ok.append(not any(c.dist < -.004 and k in self.m.geom_bodyid[[c.geom1, c.geom2]] for c in (d.contact[j] for j in range(d.ncon))))
+        return np.array(ok)
+
     def broken(self): return self.blade.broken()[self.cutting]
 
     def slices(self):
@@ -174,6 +183,12 @@ class FrankEnv:
         a, b = p[i, lo], p[i, hi]
         long = np.linalg.norm(b[:, :3] - a[:, :3], axis=1) / 2 + (self.half[lo] + self.half[hi]) / 2
         return dict(off=off[i, k], far=np.abs(off[i, k] + self.qpos[:, 21]) - objects.SLIDE, chunk=np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1), long=long)
+
+    def spot(self):
+        """what to stand in front of. For the knife that's the next cut, not the handle: he pulls it toward himself, so then it lines up"""
+        p = self.thing_pos()[np.arange(self.n), self.item, :2]
+        if self.cutting: p[:, 0] = np.where(self.item == 0, p[:, 0] + np.clip(self.look()["off"], -.1, .1), p[:, 0])
+        return p
 
     def good(self):
         """did he do what the lesson asks"""
@@ -215,7 +230,7 @@ class FrankEnv:
         k = len(i)
         if self.cutting:
             self.item[i] = np.where(self.look()["far"][i] < 0, 0, 1)      # the knife, unless the food is out of its reach
-            self.target[i] = self.thing_pos()[i, self.item[i], :2]
+            self.target[i] = self.spot()[i]
             self.held[i] = 0; self.stuck_once[i] = False; self.best_open[i] = self.open_now()[i]
             return
         if self.opening:
@@ -394,7 +409,7 @@ class FrankEnv:
         d0 = np.linalg.norm(self.target - self.qpos[:, :2], axis=1)
         made = 0
         if self.cutting:
-            self.off0 = self.look()["off"]
+            self.off0 = self.look()["off"]; self.side0 = np.abs(self.spot()[:, 0] - self.qpos[:, 0])
             st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(np.concatenate([ctrl, self.blade.on], 1)[:, None], SKIP, 1),
                                     control_spec=objects.Blade.spec)
         else: st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
@@ -449,7 +464,7 @@ class FrankEnv:
             see = self.look(); want = np.where(see["far"] < -.005, 0, np.where(see["far"] > 0, 1, self.item))
             swap = np.flatnonzero((want != self.item) & ~hit)
             if len(swap): self.new_target(swap); self.item[swap] = want[swap]
-            self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
+            self.target[:] = self.spot()
             gone = (see["chunk"][:, 2] < cooking.TOP - .05) | (np.abs(see["chunk"][:, 0] + 1.1) > .5)      # he threw it off the board
             r -= 5 * gone; finished = self.good() | gone; r += 20 * self.good()
         if self.game:
@@ -468,7 +483,7 @@ class FrankEnv:
         He learned to stand on the spot in lesson 3, so without this he just parks his belly on the food."""
         q = self.qpos
         _, _, _, gap, _ = self.chase()
-        d = self.thing_pos()[np.arange(self.n), self.item, :2] - q[:, :2]
+        d = self.spot() - q[:, :2]
         dist = np.linalg.norm(d, axis=1)
         f, _, _ = quat_axes(q[:, 3:7])
         off = np.abs(np.arctan2(f[:, 0] * d[:, 1] - f[:, 1] * d[:, 0], (f[:, :2] * d).sum(1)))
@@ -477,7 +492,7 @@ class FrankEnv:
             f3, mouth, _, _, _ = self.chase()
             want = unturn(q[:, 3:7], f3[:, :3] - mouth); want /= np.linalg.norm(want, axis=1, keepdims=True) + 1e-6
             aim = 15 * np.arccos(np.clip(want[:, 0] * np.cos(q[:, 19]) - want[:, 2] * np.sin(q[:, 19]), -1, 1)) * np.exp(-(dist / .7) ** 2)
-        stand = np.where(self.item == 0, .22, .32) if self.cutting else .42      # the handle hangs over the edge, so closer
+        stand = np.where(self.item == 0, .20, .32) if self.cutting else .42      # the handle hangs over the edge, so closer
         return -aim - 100 * np.abs(dist - stand) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - (120 if self.opening or self.cutting else 60) * np.minimum(gap, .5)
 
     def pull(self, act, prev, d0, d1, phi0, u):
@@ -508,8 +523,10 @@ class FrankEnv:
         self.stuck_once |= first
         r += 6 * first + 40 * np.maximum(busy - self.best_open, 0) * knife
         self.best_open = np.maximum(self.best_open, busy)
+        # hanging off the handle: get in front of the cut, the knife comes along
+        r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.03, .03), 0)
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
-        r += np.where(made > 0, 0, 400 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
+        r += np.where(made > 0, 0, 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         return made > 0, r
 
