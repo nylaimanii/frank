@@ -260,6 +260,11 @@ CHANGES = [
          tell="0% on five quizzes, also after letting go became its own step.",
          did="Agent B taught a copy to put food down before, so B is working on this one now.", kind="open problem",
          before="0%", after="0%", worked="no"),
+    dict(id="L07-triedfull", short=dict(wrong="We looked for a way to help him with the last knife step.", did="One copy looked further ahead, one practised harder starts.", before="65 to 69% on the real frank", after="63% and 65% on the copies", worked="no"), lesson=7, title="two more ideas that didn't help", at="dec 27, 1:41 pm", frog="copies, one run each",
+         wrong="The full real cut has to go from about 65 to 80%.",
+         tell="He mostly plans about 2 seconds ahead, and only about a third of his practice looks like the real test.",
+         did="One copy planned about twice as far ahead (gamma .99 instead of .98). Another got practice that looks much more like the test.", kind="tests on copies",
+         before="the real frank in the same time: 65 to 68% next to the first copy, 69% on average next to the second one", after="looking ahead: 63% on average of 5 quizzes. harder practice: 65% on average of 11", worked="no, the real frank did better without them"),
 ]
 
 TECH = {
