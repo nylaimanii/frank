@@ -300,11 +300,11 @@ CHANGES = [
          tell="His quizzes: 79, 66, 64, 59, 67, 67, 62, 68, 61, 64, 59%.",
          did="At 4:11 pm he went back to his best version by himself. That was too late, one lucky quiz in between had started the count over. Now the average of his last four quizzes counts too. We quizzed that best version again: 74% on 603 tries. He keeps the new senses and learns them again from there.", kind="undoing what made him worse",
          before="about 63%", after="73.5% on average in the next 25 minutes, 78% for a new best version (402 tries), and two single quizzes over 80%", worked="yes"),
-    dict(id="L07-lettuce", short=dict(wrong="Lettuce is what he's worst at.", did="He practises it more than the other two now.", before="lettuce 66%, pickle 73%, tomato 84%", after="not measured yet", worked="not checked yet"), lesson=7, title="more practice for the lettuce", at="dec 27, 5:04 pm", frog="the real frank",
+    dict(id="L07-lettuce", short=dict(wrong="Lettuce is what he's worst at.", did="He practises it more than the other two now.", before="lettuce 66%, pickle 73%, tomato 84%", after="all three together: 77% on average of 8 quizzes, about 25 minutes later, and 80.6% for a new best version", worked="yes, up from 73%"), lesson=7, title="more practice for the lettuce", at="dec 27, 5:04 pm", frog="the real frank",
          wrong="He practised all three foods the same amount, but he isn't equally good at them.",
          tell="His best version, 400 tries of the full real cut per food: tomato 84%, pickle 73%, lettuce 66%. When the lettuce starts out of reach it's 48%.",
          did="45% of today's practice is lettuce now, 30% pickle and 25% tomato. The test still asks all three the same amount.", kind="how he practises",
-         before="lettuce 66%, pickle 73%, tomato 84%", after="not measured yet", worked="not checked yet"),
+         before="lettuce 66%, pickle 73%, tomato 84%", after="all three together: 77% on average of 8 quizzes, about 25 minutes later, and 80.6% for a new best version", worked="yes, up from 73%"),
 ]
 
 TECH = {
