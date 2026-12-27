@@ -98,6 +98,9 @@ export function act(run, past = {}) {
   for (let i = 0, was = -1e9; i < n;) { if (mood[i] !== 'panic') { i++; continue; } let j = i; while (j < n && mood[j] === 'panic') j++; const soon = (i - was) * dt < 4; for (let k = i; k < j; k++) { if ((j - i) * dt < .16) mood[k] = 'focus'; else if (soon) much[k] = .3; } if (soon && (i - was) * dt < .5) for (let k = was; k < i; k++) { mood[k] = 'panic'; much[k] = .3; } was = j; i = j; }
   // nobody can be shocked for five seconds. it wears off
   for (let i = 0; i < n;) { if (mood[i] !== 'panic') { i++; continue; } let j = i; while (j < n && mood[j] === 'panic') j++; for (let k = i; k < j; k++) much[k] = Math.min(much[k], 1 - .75 * step(.8, 1.8, (k - i) * dt)); i = j; }
+  // tipping over for a blink isn't falling, and nobody stays pleased with himself for half a minute of nothing
+  for (let i = 0; i < n;) { const m = mood[i]; let j = i; while (j < n && mood[j] === m) j++; if (m === 'dizzy' && i && j < n && (j - i) * dt < .24) for (let k = i; k < j; k++) { mood[k] = mood[i - 1]; much[k] = much[i - 1]; } i = j; }
+  for (let i = 0, had = 0, gap = 0; i < n; i++) { if (mood[i] === 'smug') { gap = 0; had += dt; if (had > 2.6) mood[i] = 'focus'; } else if ((gap += dt) > 5) had = 0; }
   // from the front of the kitchen, is he showing us his back?
   const behind = t => { const [w, x, y, z] = run.quat[at(t)][0], p = run.pos[at(t)][0], a = Math.atan2(-4.5 - p[1], -p[0]) - Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z)); return Math.cos(a) < -.35; };
   const looks = new Float32Array(n);      // how far he turns to the camera on top of a mood. 1 is all the way, half shows us his profile
