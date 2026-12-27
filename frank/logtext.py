@@ -164,6 +164,11 @@ CHANGES = [
          wrong="Step 3 was too big a jump.", tell="See the step table.",
          did="3a and 3b, with the food up to 3 cm and then 5 cm off.", kind="easier practice, same test",
          before="41% on the full step 3", after="3a passed with 87%, 3b with 81%, and 56% on the full step 3 right after", worked="yes, for food the knife can reach. not for food that's too far away"),
+    dict(id="L07-blade", lesson=7, title="the blade could go through food without cutting it", at="dec 27, 5:00 am", frog="found on a copy of the real frank's brain",
+         wrong="The blade could end up inside food that wasn't cut. That can't happen in a real kitchen.",
+         tell="A new checker looks at every moment of real tries for things that can't happen. Agent B replayed 16 tries per food: the blade was more than 1 cm inside uncut food at some point in 15 tomato, 12 pickle and 13 lettuce tries, mostly for a moment, sometimes more than half a second.",
+         did="Being fixed on a copy first. The lesson can't be passed before it's fixed.", kind="fixing a mistake of ours",
+         before="40 of 48 tries had it at some point", after="not measured yet", worked="not fixed yet"),
 ]
 
 TECH = {
