@@ -95,9 +95,9 @@ class Cooking(unittest.TestCase):
         f = self.hot(); self.cook(f, 10, {"patty": in_pan("patty"), "cheese": at(0, 0, 0)}); self.assertEqual(f.melt[0], 0)
 
     def test_buns_cut_side_down(self):
-        f = self.hot(); self.cook(f, 5, {"bottom": in_pan("bottom", UP)}); self.assertEqual(f.toast[0, 0], 0)
-        self.cook(f, 5, {"bottom": in_pan("bottom", DOWN)}); self.assertAlmostEqual(f.toast[0, 0], 1, 1)
-        self.cook(f, 5, {"top": in_pan("top", UP)}); self.assertAlmostEqual(f.toast[0, 1], 1, 1)
+        f = self.hot(); self.cook(f, C.TOAST, {"bottom": in_pan("bottom", UP)}); self.assertEqual(f.toast[0, 0], 0)
+        self.cook(f, C.TOAST, {"bottom": in_pan("bottom", DOWN)}); self.assertAlmostEqual(f.toast[0, 0], 1, 1)
+        self.cook(f, C.TOAST, {"top": in_pan("top", UP)}); self.assertAlmostEqual(f.toast[0, 1], 1, 1)
 
     def test_seasoning(self):
         f = Food(); patty = at(0, .8, TOP + .014)

@@ -33,13 +33,13 @@ ITEMS = {
     "lettuce": _i("sphere", (.065,), .09, (-2.29, .90, SHELF[0] + .065), SIDEWAYS),
     "patty":   _i("cylinder", (.062, .014), .08, (-2.29, .88, SHELF[1] + .014)),
     "cheese":  _i("box", (.055, .055, .007), .02, (-2.06, .88, SHELF[1] + .007)),
-    "bottom":  _i("cylinder", (.064, .012), .03, (1.60, .76, TOP + .014 + .012)),
-    "top":     _i("cylinder", (.064, .023), .035, (1.60, .76, TOP + .014 + .024 + .023)),
+    "bottom":  _i("cylinder", (.064, .012), .03, (1.58, .76, TOP + .014 + .012)),
+    "top":     _i("cylinder", (.064, .023), .035, (1.73, .76, TOP + .014 + .023)),
     "pickle":   _i("capsule", (.017, .036), .03, (-.35, .71, TOP + .067)),
     "pickle_b": _i("capsule", (.017, .036), .03, (-.376, .755, TOP + .067)),
     "pickle_c": _i("capsule", (.017, .036), .03, (-.324, .755, TOP + .067)),
-    "ketchup": _i("cylinder", (.036, .08), .10, (1.22, .70, TOP + .08), TURNED),
-    "mustard": _i("cylinder", (.036, .08), .10, (1.38, .70, TOP + .08), TURNED),
+    "ketchup": _i("cylinder", (.036, .08), .10, (1.22, .685, TOP + .08), TURNED),
+    "mustard": _i("cylinder", (.036, .08), .10, (1.38, .685, TOP + .08), TURNED),
     "salt":    _i("cylinder", (.026, .038), .05, (-.06, .72, TOP + .038)),
     "pepper":  _i("cylinder", (.026, .038), .05, (.03, .72, TOP + .038)),
     "jar_lid": _i("cylinder", (.07, .013), .03, (-.35, .92, TOP + .174)),      # lesson 5 trains with this one, don't move it
@@ -66,7 +66,7 @@ def pieces(name):
 FIXED = {
     "counter": [((.5, 1.0, TOP / 2), (2.25, .35, TOP / 2))],
     "board": [((-1.15, .83, TOP + .015), (.30, .18, .015))],
-    "bun_board": [((1.60, .76, TOP + .007), (.09, .09, .007))],
+    "bun_board": [((1.655, .76, TOP + .007), (.155, .09, .007))],
     "stove": [((.55, .93, TOP - .010), (.43, .28, .015))],
     "fridge": [((-2.18, 1.27, .53), (.31, .03, .51)), ((-2.47, 1.01, .53), (.02, .29, .51)), ((-1.89, 1.01, .53), (.02, .29, .51)),
                ((-2.18, 1.01, .0475), (.27, .27, .0275)), ((-2.18, 1.02, .262), (.27, .23, .008)), ((-2.18, 1.02, .452), (.27, .23, .008)),
@@ -125,7 +125,7 @@ def fixed_xml(names=tuple(FIXED)):
 
 # ---- cooking. seconds are toy seconds, so a try doesn't take all day
 PAN_HEATS, PAN_COOLS = 2., 10.
-COOK, TOAST, MELT = 16., 5., 4.        # seconds on a hot pan to be perfect. twice that and it's burnt. the patty is slow so he has time to season and add cheese
+COOK, TOAST, MELT = 16., 8., 4.        # seconds on a hot pan to be perfect. twice that and it's burnt. the patty is slow so he has time to season and add cheese
 SHAKE, SQUIRT = .5, .5                 # seasoning a second when shaken properly, seconds of spilling that ruins the plate
 SAUCE_R, BLOB = .050, .020             # how far out sauce counts, how fat a line of it is. wide nozzle, a frog can't draw thin lines
 _u = np.linspace(-1, 1, 11)
@@ -268,7 +268,7 @@ class Food:
         b, bq = self.pose[name]
         tip = b + _turn(bq, np.tile([0, 0, ITEMS[name]["size"][1]], (self.n, 1)))
         flows = (press > .2) & (_up(bq) < .5)                 # tipped over at all. it squirts out a bit, not straight down
-        way = _turn(bq, np.tile([0., 0, 1], (self.n, 1))); way[:, 2] = 0; tip = tip + .04 * way
+        way = _turn(bq, np.tile([0., 0, 1], (self.n, 1))); way[:, 2] = 0; tip = tip + .02 * way
         hit = np.zeros(self.n, bool); at = np.zeros((self.n, 3))
         if SAUCE_ON[k] in self.pose:
             t, tq = self.pose[SAUCE_ON[k]]

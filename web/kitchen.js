@@ -186,8 +186,8 @@ export function makeBurger() {
 const m4 = new THREE.Matrix4(), SIDE = [.7071, 0, .7071, 0], UPR = [1, 0, 0, 0];
 // where loose things are when nobody is moving them: [x, y, z, quat]
 const HOME = {
-  bottom: [1.6, .76, TOP + .026], top: [1.6, .76, TOP + .061], jar: [-.35, .92, TOP], pickle: [-.35, .89, TOP + .067], pickle_b: [-.376, .935, TOP + .067], pickle_c: [-.324, .935, TOP + .067],
-  ketchup: [1.22, .70, TOP + .08], mustard: [1.38, .70, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
+  bottom: [1.58, .76, TOP + .026], top: [1.73, .76, TOP + .037], jar: [-.35, .92, TOP], pickle: [-.35, .89, TOP + .067], pickle_b: [-.376, .935, TOP + .067], pickle_c: [-.324, .935, TOP + .067],
+  ketchup: [1.22, .685, TOP + .08], mustard: [1.38, .685, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
   tomato: [-1.13, .75, TOP + .082], lettuce: [-1.30, .75, TOP + .101], patty: [.35, .78, TOP + .034], cheese: null,
 };
 const FRIDGE = { tomato: [-2.05, .90, .12, SIDE], lettuce: [-2.29, .90, .14, SIDE], patty: [-2.29, .88, .284], cheese: [-2.06, .88, .277] };
@@ -255,7 +255,9 @@ export function makeKitchen() {
   const steam = (at, v, burnt, t) => puffs.forEach((s, i) => { const u = (t * .32 + i / 7) % 1, o = v * (.36 + .2 * burnt) * Math.sin(u * Math.PI); s.visible = o > .003; if (!s.visible) return; s.material.opacity = o; s.material.color.set('#ffffff').lerp(new THREE.Color('#5a514b'), burnt); s.position.set(at.x + .03 * Math.sin(i * 2.4) + .018 * Math.sin(t * 1.3 + i * 1.7 + u * 3), at.y + .025 * Math.cos(i * 2.4), at.z + .03 + u * .26); s.scale.setScalar(.05 + u * .11); });
 
   // ---- ketchup, mustard, salt, pepper, buns
-  const bottle = m => { const b = new THREE.Group(); lathe([[0, -.08], [.033, -.08], [.036, -.073], [.036, .018], [.023, .040], [.009, .046], [.0035, .08], [0, .08]], m, b); cyl(.0364, .0364, .038, S('#fffaf0'), 0, 0, -.030, b); b.scale.x = 1.26; const g = new THREE.Group(); g.add(b); return { group: g, soft: b }; };   // oval, the wide sides are the ones that squeeze
+  // four flat sides with round corners, so it lies still. the two soft ones are the ones that squeeze
+  const flat = (a, z) => 1 + (((Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5) ** -.2) - 1) * Math.min(1, Math.max(0, (.034 - z) / .016));
+  const bottle = m => { const b = new THREE.Group(); lathe([[0, -.08], [.033, -.08], [.036, -.073], [.036, .018], [.023, .040], [.009, .046], [.0035, .08], [0, .08]], m, b, 64, flat); lathe([[.0366, -.049], [.0366, -.011]], S('#fffaf0'), b, 64, flat); const g = new THREE.Group(); g.add(b); return { group: g, soft: b }; };
   const shaker = (body, cap, hole) => { const b = new THREE.Group(); lathe([[0, -.038], [.023, -.038], [.026, -.033], [.0245, 0], [.021, .017], [0, .017]], body, b); lathe([[.0225, .015], [.0225, .023], [.019, .032], [.010, .0375], [0, .038]], cap, b); for (let i = 0; i < 5; i++) { const a = i * 1.2566; orb(.0021, hole, i ? .009 * Math.cos(a) : 0, i ? .009 * Math.sin(a) : 0, i ? .0375 : .038, b, 1, 1, .4); } return b; };
   const items = {
     tomato, lettuce, patty, cheese, bottom: makeBun(false), top: makeBun(true), pickle: pickles[0], pickle_b: pickles[1], pickle_c: pickles[2], jar: { group: jr }, jar_lid: { group: lid },
@@ -264,7 +266,7 @@ export function makeKitchen() {
   };
   for (const n in items) { K.add(items[n].group); for (const p of items[n].parts ?? []) { p.userData.home = p.position.z; soften(p); } }
   for (const n of ['ketchup', 'mustard', 'salt', 'pepper']) props[n] = items[n].group;
-  const bn = group(1.6, .76, TOP, K); box(.18, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
+  const bn = group(1.655, .76, TOP, K); box(.31, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
   const lines = { ketchup: { on: makeLine(f.ketchup, items.bottom.group, .018, 9000, .28), off: makeLine(f.ketchup, K, .008) }, mustard: { on: makeLine(f.mustard, items.top.group, .018, 9000, .28), off: makeLine(f.mustard, K, .008) } };
   const grains = [0, 1].map(k => { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.003, .003, .003), S(k ? '#2b2420' : '#fffdf6'), 16); im.count = 0; im.frustumCulled = false; K.add(im); return im; });
 
@@ -293,7 +295,7 @@ export function makeKitchen() {
     jr.scale.z = P.jar ? 1 : 1.27;       // the loose jar from objects.py is shorter than the one that stands still
     door.quaternion.identity(); kn.quaternion.identity(); kn2.forEach(k => k.quaternion.identity());
     for (const [name, o] of [['fridge_door', door], ['knife', kn], ['knob', kn2[0]]]) if (P[name]) hung.push([o, P[name]]);
-    for (const s in lines) { items[s].soft.scale.x = 1.26; const p = ['a', 'b'].map(k => P[`${s}_${k}`]).filter(Boolean); if (p.length && P[s]) pads.push([items[s].soft, p, P[s]]); }
+    for (const s in lines) { items[s].soft.scale.x = 1; const p = ['a', 'b'].map(k => P[`${s}_${k}`]).filter(Boolean); if (p.length && P[s]) pads.push([items[s].soft, p, P[s]]); }
     for (const s in lines) {
       const on = [], off = []; food?.forEach((q, i) => q.drip?.forEach(([w, where, x, y, z]) => { if (w === s) where ? on.push([i, x, y, s === 'ketchup' ? .0135 : -.0245]) : off.push([i, x, y, (z ?? 0) + .003]); }));
       dripped[s] = on.length + off.length > 0; lines[s].on.fill(dripped[s] ? on : squiggle(s === 'ketchup' ? .0135 : -.0245, s === 'ketchup' ? 0 : 1.4)); lines[s].off.fill(off);
@@ -311,7 +313,7 @@ export function makeKitchen() {
   function seek(x, t = 0) {
     x = Math.max(0, x); const i = Math.max(0, Math.min(n - 2, Math.floor(x))), k = Math.min(1, x - i);
     for (const [o, d] of loose) at(d, i, k, o); for (const [o, d] of hung) at(d, i, k, o, false);
-    for (const [o, d, c] of pads) { let push = 0; for (const p of d) { const j = Math.min(i, p.pos.length - 1); push = Math.max(push, A.fromArray(p.pos[j]).distanceTo(B.fromArray(c.pos[j]))); } o.scale.x = 1.26 - Math.max(0, push - .004) / .036; }   // pressed in
+    for (const [o, d, c] of pads) { let push = 0; for (const p of d) { const j = Math.min(i, p.pos.length - 1); push = Math.max(push, A.fromArray(p.pos[j]).distanceTo(B.fromArray(c.pos[j]))); } o.scale.x = 1 - push / .036; }   // pressed in
     const a = food?.[Math.min(i, food.length - 1)], b = food?.[Math.min(i + 1, food.length - 1)], num = (g, z = 0) => { const p = a && g(a), q = b && g(b); return p == null ? z : p + ((q ?? p) - p) * k; };
     // pieces that are still one food move as one, in the physics they wiggle by a millimetre and you'd see where the cuts will be
     for (const name in chopped) { const ps = items[name].parts; let s = 0; for (let j = 1; j <= ps.length; j++) { if (j < ps.length && !cutAt(name, j - 1, i)) continue;

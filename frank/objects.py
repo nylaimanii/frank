@@ -77,12 +77,13 @@ def board():
 # ---- lesson 9
 PUSH, REST = .014, .0105                # how far a bottle's side gives. just lying on it pushes it in by REST at most, that's not a squeeze
 def bottle(name):
-    """Soft on two sides. Tip it over and press a side in with a hand, about 1.5 newtons."""
+    """Four flat sides, so it doesn't roll away once it's lying down. The two sides facing him and away from him are soft, about 1.5 newtons."""
     b = ITEMS[name]
     pads = "".join(f'<body name="{name}_{s}"><joint name="{name}_{s}" type="slide" axis="{-x} 0 0" range="0 {PUSH}" limited="true" stiffness="110" damping="1.2" armature=".004"/>'
-                   + _box((x * .039, 0, -.02), (.007, .020, .032), 'mass=".004" friction="1.4 .02 .001"') + "</body>" for s, x in (("a", 1), ("b", -1)))
+                   + _box((x * .029, 0, -.024), (.007, .026, .048), 'mass=".004" friction="1.4 .02 .001"') + "</body>" for s, x in (("a", 1), ("b", -1)))
     return (f'<body name="{name}" pos="{_j(b["pos"])}" quat="{_j(b["quat"])}"><freejoint name="{name}"/>'
-            f'<geom name="{name}" type="cylinder" pos="0 0 -.025" size=".036 .055" mass=".088" condim="6" friction="1 .01 .004"/>'
+            f'<geom name="{name}" type="box" pos="0 0 -.025" size=".020 .024 .055" mass=".064" condim="6" friction="1 .01 .004"/>'
+            + "".join(f'<geom type="cylinder" pos="0 {y} -.025" size=".012 .055" mass=".012" condim="6" friction="1 .01 .004"/>' for y in (-.024, .024)) +
             f'<geom type="capsule" fromto="0 0 .03 0 0 .072" size=".008" mass=".004"/>{pads}</body>')
 
 
