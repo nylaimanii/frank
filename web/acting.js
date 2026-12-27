@@ -57,7 +57,7 @@ export function act(run) {
       if (k < 0 || t - hits[k] > .85) mood[i] = 'focus'; else much[i] = Math.max(.4, 1 - .2 * row);
     }
   }
-  const put = (a, b, m, how = 1) => { a = at(a); b = at(b); for (let i = a; i < b; i++) { mood[i] = m; much[i] = how; } };
+  const put = (a, b, m, how = 1) => { b = b * fps >= n - 1 ? n : at(b); a = at(a); for (let i = a; i < b; i++) { mood[i] = m; much[i] = how; } };
   if (posed) mood.fill('calm');
   const last = end ? end.t : n * dt;
   flips.forEach((t, k) => {
@@ -82,26 +82,31 @@ export function act(run) {
       let u = i * dt; for (const [s, m, a] of parts) { put(u, u + s, m, a); if (m === 'stare') beats.push(u + s * .6); u += s; } return;
     }
   };
+  // the flame comes on. he did that. a try can end right there, so then the jump comes first and the gloating waits
+  const kq = props.knob?.quat, lit = i => food.length ? !!food[Math.min(i, food.length - 1)].stove : !!kq && 2 * Math.asin(Math.min(1, Math.abs(kq[Math.min(i, kq.length - 1)][2]))) > .8;
+  if (food.length || kq) for (let i = 1, was = -1e9; i < n; i++) if (lit(i) && !lit(i - 1) && i * dt - was > 6) {
+    was = i * dt; if (won && Math.abs(was - end.t) < .3) { put(was, was + .4, 'panic', .9); put(was + .4, was + 1.1, 'happy'); put(was + 1.1, stop, 'smug'); for (let j = at(was + 1.25); j < n; j++) much[j] = 1.001; } else beat(was, [.4, 'panic', .9]);
+  }
   if (food.length) {
     const seen = {}, once = (k, t, ...parts) => { if (t - (seen[k] ?? -1e9) > 6) { seen[k] = t; beat(t, ...parts); } }, big = a => Math.max(0, ...(a ?? []).flat()), sum = o => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
     let side = 0;
     for (let i = 1; i < Math.min(n, food.length); i++) {
       const a = food[i - 1], b = food[i], t = i * dt, q = props.patty?.quat[i], p = props.patty?.pos[i], over = (k, v) => big(a[k]) < v && big(b[k]) >= v;
-      if (b.stove && !a.stove) once('lit', t, [.4, 'panic', .9]);                                            // fire. he did that
       if (over('patty_sides', 1.5) || over('toast_each', 1.5)) once('burnt', t, [.35, 'panic', .35], [1.5, 'stare']);
       if (over('season', 1.6)) once('salty', t, [1.2, 'stare']);
       if (b.drip?.some(d => !d[1])) once('missed', t + .3, [1.3, 'away']);                                   // that sauce was already there
       if (sum(b.cut) > sum(a.cut) + .001) chops.push(t);
       if (q && b.hot > .05) {      // a real flip: other side up, and it landed back in the pan
-        const up = 1 - 2 * (q[1] ** 2 + q[2] ** 2), now = Math.abs(up) > .8 && Math.hypot(p[0] - .35, p[1] - .82) < .1 && p[2] > .3 ? Math.sign(up) : 0;
+        const up = 1 - 2 * (q[1] ** 2 + q[2] ** 2), now = Math.abs(up) > .8 && Math.hypot(p[0] - .35, p[1] - .78) < .1 && p[2] > .3 ? Math.sign(up) : 0;
         if (now && side && now !== side && !seen.flip) once('flip', t + .1, [1, 'smug', 1.001]); if (now) side = now;
       }
     }
   }
   // the thing he's after is often up on the counter, so look at it and not at the floor under it
-  const loose = Object.entries(props).filter(([k]) => !['fridge_door', 'knob', 'knife'].includes(k)).map(([, v]) => v.pos);
+  const loose = Object.entries(props).filter(([k]) => !['fridge_door', 'knob', 'knife', 'knife_slide'].includes(k)).map(([, v]) => v.pos);
   const height = (i, [x, y]) => {
     for (const p of loose) { const q = p[Math.min(i, p.length - 1)]; if (q && Math.hypot(q[0] - x, q[1] - y) < .03) return q[2]; }
+    if (props.knife && y < .71 && Math.abs(x + 1) < .12) return .42 + Math.sqrt(Math.max(0, .39 ** 2 - (1 - y) ** 2));      // the handle, lower as he pulls it
     if (props.fridge_door && Math.abs(Math.hypot(x + 2.49, y - .71) - .54) < .12) return .36;
     if (props.knob && Math.hypot(x - .35, y - .63) < .15) return .26;
     return .05;
@@ -130,6 +135,10 @@ export function act(run) {
     const c = 1 - Math.exp(-dt / LAG[k]), a = T[k]; let p = a[0], q = a[0];
     for (let i = 0; i < n; i++) { p += (a[i] - p) * c; q += (p - q) * c; a[i] = q; }
   }
+
+  // which shoulder he looks back over when the camera is behind him. picked when the look starts, kept till it's over, so his head never flicks across
+  T.sh = new Float32Array(n);
+  for (let i = 0, s = 1, on = false; i < n; i++) { const c = Math.abs(T.cam[i]) > .03; if (c && !on) { const [w, x, y, z] = run.quat[i][0], az = -Math.PI / 2 - Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z)); s = Math.sin(az) < 0 ? -1 : 1; } on = c; T.sh[i] = s; }
 
   // ---- blinks: normal ones, slow ones when calm, a squeeze when he lands hard
   const bk = T.bk = new Float32Array(n);

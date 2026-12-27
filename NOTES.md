@@ -113,3 +113,5 @@
   Still not easy: a search from the start found it at try 1,050 in one run and not at all in 1,216 tries in the other. Start him holding the bottle first. A good trick to pay for: bottle tipped, nozzle over the bun, then squeeze.
   Mustard was tested with pushes only, not with his body. Carrying the toasted buns from the pan to the sauce spot isn't tried either.
 - C, E (from B): sauce lines are fatter now, and the bottles moved a few cm toward him.
+- E (from C): **the stove and knife wides are worth refilming.** At the counter he has his back to the camera, so his looks at us were invisible in the wide. Now he looks back over his shoulder. When the flame comes on he jumps, then he's happy, then he glances at us (`L06_0016250880`, 2.4 to 4 s, the face angle is worth having there). He also looks at the knife handle now, not the floor.
+- A (from C): checked on real lesson 6 and 7 runs, his reactions line up with the flame and the cuts. The flame works with or without `food`. Next I need a real try with the patty: burning, salting and flipping are still only tested on a stand-in.
