@@ -126,6 +126,7 @@ def does(r):
 def fail(r, m, rank=None):
     off = "goes off" in m["facts"]; T = BY_ID[r["lesson"]]["title"]
     title = {"flip": "he tips over", "fall": "off the edge", "slide": "slowly off the edge", "early": "off the edge right after a target" if off else "tips over right after a target", "stuck": "going nowhere", "wrong": "the wrong way", "launch": "the big jump", "saved": "almost off the edge", "miss": "just short"}[m["kind"]]
+    if m["kind"] == "flip": title += next((" " + w for w in ("backward", "forward", "sideways") if w in m["facts"]), "")
     why = (f"Number {rank} of the 3 best fails in {T}. " if rank else f"A smaller moment in {T}. ") + ("It was going well right before, so nobody expects it." if m["kind"] == "early" else "The kitchen has a real edge, and staying on it is its own lesson." if off else "Shows what he can't do yet at this point.")
     alts = [TOP] if m["kind"] in ("wrong", "miss", "stuck", "saved") else [] if m["kind"] == "launch" else [LOW, FACE]
     if rank == 1: alts.append(("low", 4, "Shows how it happened."))

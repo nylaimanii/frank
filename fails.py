@@ -54,6 +54,12 @@ def signals(run):
     return s
 
 
+def way(run, i):
+    """Which way he's tipping at frame i, from how his nose and his side point."""
+    w, x, y, z = run["quat"][i][0]; nose, side = 2 * (x * z - w * y), 2 * (y * z + w * x)
+    return " sideways" if abs(side) > 1.7 * abs(nose) else "" if abs(nose) < 1.7 * abs(side) else " backward" if nose > 0 else " forward"      # only when it's clear
+
+
 def find(run):
     s, m = signals(run), run["meta"]; F, n, stop = s["F"], s["n"], s["stop"]; b, up, d = s["pos"], s["up"], s["dist"]
     out = []
@@ -83,7 +89,7 @@ def find(run):
             low = float(up[i:i + F].min())
             if low < -.2:
                 took = f"back on his feet {rec:.1f} s later" if rec is not None else "doesn't get back up"
-                add("flip", i, f"tips over, {took}", size=min(1, .4 - low * .6), after=2.4 if rec is None else min(3.5, rec + 1))
+                add("flip", i, f"tips over{way(run, i)}, {i / F:.1f} s in, {took}", size=min(1, .4 - low * .6), after=2.4 if rec is None else min(3.5, rec + 1))
                 i += round((rec or 99) * F); continue
         i += 1
     # off the edge of the kitchen
@@ -92,7 +98,7 @@ def find(run):
         side = "right side" if b[f, 0] > EDGE_X - .1 else "left side" if b[f, 0] < -EDGE_X + .1 else "front"
         o = f
         while o > 1 and b[o, 2] < b[o - 1, 2] and o > f - F // 2: o -= 1
-        add("slide" if slow else "fall", o, f"goes off the {side} of the kitchen" + (", slowly" if slow else ""), size=1, before=1.8, after=2.2)
+        add("slide" if slow else "fall", o, f"goes off the {side} of the kitchen, {o / F:.1f} s in" + (", slowly" if slow else ""), size=1, before=1.8, after=2.2)
     # nearly off the edge, and gets away with it
     gap = np.minimum(EDGE_X - np.abs(b[:, 0]), b[:, 1] - EDGE_Y); lim = s["fell"] or stop
     near = np.flatnonzero((gap[:lim] < .13) & (up[:lim] > 0))
