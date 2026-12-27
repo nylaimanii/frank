@@ -42,7 +42,7 @@ def practice(L, second):
     ms, keep, goal = [], set(), BY_ID[L].get("goal", 1); helped = any(m["eased"] for m in tape.index(L, second))
     begun = lambda m: L >= 7 and m["in_lesson"] > 300                       # from here on a try can end early for real, because the food is done or he threw it off the board
     ok = lambda m: not m["eased"] and not (not begun(m) and m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
-    every = [m for m in tape.index(L, second) if not m["eased"] and not (m["end"] == "time" and m["seconds"] < 1)]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
+    every = [m for m in tape.index(L, second) if not m["eased"] and not (m["end"] == "time" and m["seconds"] < 1 and not (m["hits"] and m["hits"][0] > .2))]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
     # pick() is only a sample, so a "first" has to come from everything that was saved
     for test in (lambda m: m["got"] >= 1, lambda m: m["good"] if L >= 7 and "good" in m else m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
         f = next((m for m in every if test(m)), None)
