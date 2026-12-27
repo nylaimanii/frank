@@ -296,37 +296,37 @@
   },
   {
    "id": "L07_0019169280",
-   "from": 0,
+   "from": 0.48,
    "to": 3.9,
    "text": "pulls the knife down lying on his back",
    "hold": 0
   },
   {
    "id": "L07_0028600320",
-   "from": 0,
+   "from": 0.54,
    "to": 3.8,
    "text": "the lettuce goes over his head",
    "hold": 0
   },
   {
-   "id": "L07_0036980736",
-   "from": 20.6,
-   "to": 24.8,
-   "text": "slices the tomato. this was the old cutting, where food came apart too easily",
+   "id": "L07_0045225984",
+   "from": 0.3,
+   "to": 2.9,
+   "text": "cuts the lettuce and leans way back. from try 235,297 on the blade has to go all the way through, and from about 254,000 on he starts right next to the knife",
    "hold": 0
   },
   {
-   "id": "L07_0040040448",
-   "from": 0.6,
-   "to": 4.0,
-   "text": "the new cutting. the blade has to go all the way through",
+   "id": "L07_0055547904",
+   "from": 28,
+   "to": 31.7,
+   "text": "hangs on to the knife and never cuts. he does this a lot around here",
    "hold": 0
   },
   {
-   "id": "L07_0044482560",
+   "id": "lapse/P1_L07_0383139",
    "from": 0,
-   "to": 2.75,
-   "text": "cuts the tomato for real, starting right next to the knife",
+   "to": 4.27,
+   "text": "cuts the whole pickle into slices, starting right next to the knife",
    "hold": 0.8
   }
  ]
