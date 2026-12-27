@@ -198,7 +198,12 @@ CHANGES = [
          wrong="Once the food was in place he held on to it with his tongue until time ran out. In the quiz he never let go, not once.",
          tell="His wish to hold on was so strong that practising never made him try anything else. The bit of luck in his practice changed 25 times a second, and letting go takes about ten loose moments in a row. By hand we could let go cleanly in up to 33% of the tries, so it was possible.",
          did="Letting go is its own small step now: the food is in place, he lets go, and it has to stay there. In practice his stickiness varies in longer stretches, holding on costs points once the food lies right, and half the practice tries start just after letting go. Those moments were made by hand. In the quiz the food is always still on his tongue.", kind="a smaller step and how he practises",
-         before="0% on every quiz, on four copies with other fixes", after="0, 0, 0, 0, 3, 84, 85% on a copy, in about 25 minutes. The next step, let go and cut, was at 17% on its first quiz", worked="yes on the copy, and now it's on the real frank. the copy without the small step stayed at 0%"),
+         before="0% on every quiz, on four copies with other fixes", after="0, 0, 0, 0, 3, 84, 85% on a copy, in about 25 minutes. The next step, let go and cut, was at 17% on its first quiz", worked="yes. the real frank went from 0.5% to 54% to 73% in two quizzes, about 45 minutes after he got it. the copy without the small step stayed at 0%"),
+    dict(id="L07-forgot", lesson=7, title="he forgot how to cut while he learned to let go", at="dec 27, 9:52 am", frog="the real frank",
+         wrong="While he practised letting go, his cutting got worse.",
+         tell="The same 201 tries on every knife step: step 2 (grab the knife and cut) was 90% when he passed it and 65% now. Step 3b was 81% and is 52% now.",
+         did="Half of his practice stays on the earlier cutting steps now, it was a quarter. And the food stays his target until he has really let go of it. Before, his target jumped to the knife while the food was still on his tongue.", kind="how he practises",
+         before="step 2 65%, step 3b 52%, let go and cut 15%", after="not measured yet", worked="just started"),
 ]
 
 TECH = {
