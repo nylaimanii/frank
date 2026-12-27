@@ -3,7 +3,7 @@
 <script type="module">
 import { Stage } from './stage.js';
 import { poseRun } from './camera.js';
-const box = document.querySelector('.stage'), s = new Stage(document.querySelector('canvas'), { ratio: 1, film: 16 });
+const box = document.querySelector('.stage'), s = new Stage(document.querySelector('canvas'), { ratio: 1, film: +new URLSearchParams(location.search).get('n') || 16 });
 window.film = { stage: s,
   async load(id, shot, zoom = 1, cut) {
     s.size(innerWidth, innerHeight);
@@ -12,6 +12,7 @@ window.film = { stage: s,
     s.load(r, cut); s.marker.visible = !posed; document.querySelector('.tries').textContent = posed ? '' : Math.max(1, r.meta.attempt).toLocaleString('en-US');
     await document.fonts.load('600 20px Fraunces'); s.shot = shot; s.zoom = zoom; s.seek(cut?.from ?? 0);
     return s.dur; },
+  pick: () => s.cams.pick,
   check: shot => s.cams.check(shot),
   use(shot) { s.shot = shot; },
   seek(t) { s.seek(t); s.draw(); } };

@@ -2,7 +2,7 @@
 // Sim axes: x along the counter, y toward the back, z up. Front of the kitchen is -y, and we always shoot from there,
 // so left stays left. A "cut" is {from, to, at}: the piece being filmed, and the moment it goes wrong.
 export const SHOTS = ['follow', 'wide', 'face', 'low', 'top', 'orbit', 'pov'];                                  // buttons on the page
-export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'counter', 'plate', 'fridge', 'board', 'pan', 'tip'];      // the camera crew's own
+export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'counter', 'plate', 'fridge', 'board', 'pan', 'tip', 'near', 'nearlow', 'nearface'];      // the camera crew's own
 
 // the intro. the only posed thing we film: how he sits at the end of a run he passed, standing still, facing front, and the camera drifts a little.
 // [what to look at, where the camera is from there, how much fits top to bottom]. all in his own directions: forward, his left, up
@@ -38,6 +38,7 @@ export class Cameras {
     const fall = run.pos.findIndex(p => p[0][2] < -.1); this.fall = fall < 0 ? n : fall;
     const ev = (run.meta?.events ?? []).find(e => ['flipped', 'out', 'stuck'].includes(e.type));
     const at = cut?.at ?? ev?.t; this.at = at ?? this.dur * .5;
+    this.ask = cut?.cam ?? {};                                                  // an angle picked by hand: {az, el}
     this.cut = { from: cut?.from ?? (at == null ? 0 : Math.max(0, at - 2.5)), to: cut?.to ?? (at == null ? this.dur : Math.min(this.dur, at + 2)) };
     // once he drops off the edge the camera stays put and lets him go
     const spot = run.pos.map((p, i) => { const q = run.pos[Math.min(i, this.fall)][0]; return [q[0], q[1], Math.max(.1, q[2])]; });
@@ -70,6 +71,48 @@ export class Cameras {
     if (this.all) return this.all; const pts = []; for (const x of [-2.72, 2.72]) for (const p of [[-1.2, 0], [-1.2, -.3], [.65, .4]]) pts.push([x, ...p]); pts.push([-2.5, .7, 1.1], [2.2, .9, .6]);
     const at = [0, -.1, .22], dir = norm([0, -1, .34]); let d = 4; while (d < 14 && !pts.every(p => { const [x, y] = project({ pos: add(at, mul(dir, d)), at, fov: 28 }, p, this.aspect); return Math.abs(x) < .97 && Math.abs(y) < .95; })) d += .05;
     return this.all = { pos: add(at, mul(dir, d)), at, fov: 28 };
+  }
+  // what he's using right now, if he's close enough to be using it: the food on the board, the jar, the fridge handle, the knob, a thing on the floor, or the target
+  thing(i) {
+    const R = this.run, p = R.pos[Math.min(i, this.fall)][0], P = R.props ?? {}, t = R.target[i], gap = q => Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const c = P.knife ? [[-1, .74, .44], .13] : P.jar_lid ? gap([-.35, .92]) < gap([-2, .7]) ? [[-.35, .92, .46], .1] : [[-1.93, .62, .5], .14] : P.knob ? [[.35, .62, .26], .07] : [[t[0], t[1], .04], .1];
+    return gap(c[0]) < (P.knife || P.jar_lid || P.knob ? 1 : .75) ? c : null;
+  }
+  // the director's camera. tries every side and height, and keeps the one where you see his face, his hands and what he's using, with nothing in the way.
+  // all of him and the thing fill about half the picture. bolted down if he stays put, otherwise it glides along with him from the same side.
+  best(kind) {
+    const F = this.fps, R = this.run, a = Math.floor(this.cut.from * F), b = Math.min(this.n - 1, Math.ceil(this.cut.to * F)), face = kind === 'nearface', low = kind === 'nearlow', fov = 30, th = Math.tan(fov * D / 2), S = [];
+    const headAt = i => { const [w, x, y, z] = R.quat[i][0], f = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], u = [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]; return { f, u, head: add(R.pos[i][0], add(mul(f, .12), mul(u, .08))) }; };
+    const box = i => { const j = Math.min(i, this.fall), lo = [9, 9, 9], hi = [-9, -9, -9], put = (q, r) => { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k] - r); hi[k] = Math.max(hi[k], q[k] + r); } };
+      if (face) put(headAt(j).head, .15); else { put(R.pos[j][0], .14); R.pos[j].forEach(q => put(q, .05)); const t = !low && this.thing(i); if (t) put(...t); } lo[2] = Math.max(0, lo[2]); return [lo, hi]; };
+    const every = Array.from({ length: this.n }, (_, i) => box(clamp(i, a, b))), mid = smooth(every.map(([l, h]) => mix(l, h, .5)), .035);
+    let lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = a; i <= b; i++) { lo = lo.map((v, k) => Math.min(v, every[i][0][k])); hi = hi.map((v, k) => Math.max(v, every[i][1][k])); } const still = mix(lo, hi, .5);
+    for (let i = a; i <= b; i += 4) S.push(i);
+    const dots = S.map(i => { const j = Math.min(i, this.fall); if (face) return [[headAt(j).head, .15]]; const t = !low && this.thing(i); return [[R.pos[j][0], .14], [headAt(j).head, .1], ...R.pos[j].slice(1).map(q => [q, .04]), ...(t ? [t] : [])]; });
+    const hit = (e, q, k0 = .03) => { for (let k = k0; k < .985; k += .035) { const m = mix(q, e, k); if ([COUNTER, FRIDGE].some(B => ['x', 'y', 'z'].every((n, j) => m[j] > B[n][0] + .01 && m[j] < B[n][1] - .005))) return 1; } return 0; };
+    let win = null;
+    const H = this.ask; for (const el of H.el != null ? [H.el] : low ? [4] : face ? [6, 16] : [9, 17, 27, 38]) for (let az = -170; az <= 180; az += 10) { if (H.az != null && az !== H.az) continue;
+      const c = Math.cos(el * D), dir = [Math.sin(az * D) * c, -Math.cos(az * D) * c, Math.sin(el * D)], f = mul(dir, -1), rt = norm(cross(f, [0, 0, 1])), up = cross(rt, f);
+      for (const bolt of face ? [0] : [1, 0]) {
+        const ctr = i => bolt ? still : mid[i], need = [];                       // how far back so he and the thing fit, with a little air around them
+        for (const [k, i] of S.entries()) { let d = 0; for (const [q, r] of dots[k]) { const v = sub(q, ctr(i)), z = dot(v, f); d = Math.max(d, (Math.abs(dot(v, up)) + r) / th / .8 - z, (Math.abs(dot(v, rt)) + r) / th / this.aspect / .84 - z); } need.push(d); }
+        const least = face ? .8 : 1.05, far = Math.max(least, ...need); if (bolt && far > 2 && !H.bolt) continue; if (H.bolt != null && !!H.bolt !== !!bolt) continue;
+        const gap = need.map((_, k) => bolt ? far : Math.max(least, ...need.slice(Math.max(0, k - 9), k + 10))), dist = gap.reduce((x, y) => x + y) / gap.length;      // gliding: only as far back as the next second needs
+        let sum = 0, W = 0, bad = false;
+        for (const [k, i] of S.entries()) {
+          const e = add(ctr(i), mul(dir, gap[k])); if (e[2] < .04) e[2] = .04; if ([COUNTER, FRIDGE].some((B, k) => e[0] > B.x[0] - .1 && e[0] < B.x[1] + .1 && e[1] > B.y[0] - .1 && e[1] < B.y[1] + .1 && e[2] < B.z[1] + (k ? .1 : .42))) { bad = true; break; }
+          const j = Math.min(i, this.fall), h = headAt(j), to = norm(sub(e, h.head)), see = clamp((dot(h.f, to) + .25) / .95, 0, 1), w = Math.abs(i / F - this.at) < 1 ? 3 : 1, T = R.tongue?.out?.[j] > .04 ? R.tongue.tip[j] : h.head;
+          const part = n => R.pos[j][R.bodies.indexOf(n)], block = .4 * hit(e, h.head) + .15 * hit(e, T) + .1 * hit(e, part('l_hand')) + .1 * hit(e, part('r_hand')) + .125 * hit(e, part('l_foot')) + .125 * hit(e, part('r_foot'));
+          sum += w * (see - 3 * block); W += w;
+        }
+        if (bad) continue; let front = 0; for (const k of [0, S.length >> 1, S.length - 1]) { const o = ctr(S[k]), e = add(o, mul(dir, gap[k])), h = gap[k] * th; for (const u of [-.9, -.6, -.3, 0, .3, .6, .9]) for (const v of [-.7, 0, .7]) front += hit(e, add(o, add(mul(rt, u * h * this.aspect), mul(up, v * h))), .25); }
+        const score = sum / W - 1.5 * front / 63 + (bolt ? .1 : 0) - .12 * Math.max(0, dist - 1.4) - .0015 * Math.max(0, Math.abs(az) - 60) - (el > 30 ? .08 : 0);
+        if (!win || score > win.score) win = { score, az, el, bolt, dist, dir, gap };
+      }
+    }
+    if (!win) return null; this.pick = { ...this.pick, [kind]: { score: +win.score.toFixed(2), az: win.az, el: win.el, bolt: win.bolt, dist: +win.dist.toFixed(2) } };
+    const back = smooth(Array.from({ length: this.n }, (_, i) => [win.gap[clamp(Math.floor((i - a) / 4), 0, win.gap.length - 1)]]), .03);
+    return Array.from({ length: this.n }, (_, i) => { const at = win.bolt ? still : mid[i], pos = add(at, mul(win.dir, back[i][0])); pos[2] = Math.max(.04, pos[2]); return { pos, at, fov }; });
   }
   // fov that makes something `size` tall fill `part` of the picture from here
   tight(pos, at, size, part) { return clamp(2 * Math.atan(size / part / 2 / len(sub(at, pos))) / D, 5, 40); }
@@ -118,6 +161,7 @@ case 'wide': return this.aspect < 1 ? { pos: [p[0] * .9, -4.5, 1.75], at: [p[0] 
   }
   track(shot) {
     if (this.tracks[shot]) return this.tracks[shot];
+    if (shot.startsWith('near')) return this.tracks[shot] = this.best(shot) ?? this.track('lock');
     let a = Array.from({ length: this.n }, (_, i) => { const c = this.raw(shot, i); return { ...c, pos: this.clear(c.pos, c.set) }; });
     if (shot === 'wide' && this.aspect >= 1) a = a.map(() => this.kitchen());
     const fixed = ['board', 'pan', 'lock', 'spot', 'whip', 'crash', 'push', 'wide'].includes(shot) || shot.startsWith('pose_');
