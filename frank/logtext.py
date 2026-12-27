@@ -229,7 +229,7 @@ CHANGES = [
          tell="We added up every point rule in 240 tries.",
          did="Each of those pays once per cut now.", kind="points",
          before="the best failed tries earned 51 points", after="48 points", worked="only a small difference, no second big loophole found"),
-    dict(id="L07-cutfetch", lesson=7, title="fetching food that already has slices cut off", at="dec 27, 11:38 am", frog="a copy first, then the real frank",
+    dict(id="L07-cutfetch", lesson=7, title="fetching food that already has slices cut off", at="dec 27, 11:35 am", frog="a copy first, then the real frank",
          wrong="After one or two cuts he sometimes loses the food, and can't bring the shorter piece back. He had only ever practised fetching whole food.",
          tell="600 tries of the full step 3. Most of the failed ones ended with the food lost after a cut.",
          did="In half of the fetching practice a slice or more is already cut off. Practice only.", kind="how he practises",
