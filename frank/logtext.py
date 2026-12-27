@@ -295,11 +295,16 @@ CHANGES = [
          tell="His quizzes went up and down between 63 and 74%.",
          did="One copy got a brain about three times as big. One learned faster how well a try is going. For one we averaged its recent brains into one.", kind="tests on copies",
          before="the real frank: 71% on average in the same 25 minutes", after="wider brain 68%, faster sense 71%. The averaged brain 70% against 70% for the plain one, 603 tries each", worked="no"),
-    dict(id="L07-goback", short=dict(wrong="He got worse for half an hour after he could see the food.", did="He went back to his best version, and going back is quicker now.", before="70% before", after="63% while he was worse, 74% for his best version", worked="not measured yet"), lesson=7, title="he got worse and went back to his best", at="dec 27, 4:17 pm", frog="the real frank",
+    dict(id="L07-goback", short=dict(wrong="He got worse for half an hour after he could see the food.", did="He went back to his best version, and going back is quicker now.", before="70% before", after="63% while he was worse, 74% for his best version", worked="yes, 78% is his best so far"), lesson=7, title="he got worse and went back to his best", at="dec 27, 4:17 pm", frog="the real frank",
          wrong="A copy got better with the new senses, 76.5% on 603 tries. The real frank got worse with the same change: about 63% for half an hour. We don't know why for sure.",
          tell="His quizzes: 79, 66, 64, 59, 67, 67, 62, 68, 61, 64, 59%.",
          did="At 4:11 pm he went back to his best version by himself. That was too late, one lucky quiz in between had started the count over. Now the average of his last four quizzes counts too. We quizzed that best version again: 74% on 603 tries. He keeps the new senses and learns them again from there.", kind="undoing what made him worse",
-         before="about 63%", after="not measured yet", worked="not checked yet"),
+         before="about 63%", after="73.5% on average in the next 25 minutes, 78% for a new best version (402 tries), and two single quizzes over 80%", worked="yes"),
+    dict(id="L07-lettuce", short=dict(wrong="Lettuce is what he's worst at.", did="He practises it more than the other two now.", before="lettuce 66%, pickle 73%, tomato 84%", after="not measured yet", worked="not checked yet"), lesson=7, title="more practice for the lettuce", at="dec 27, 5:04 pm", frog="the real frank",
+         wrong="He practised all three foods the same amount, but he isn't equally good at them.",
+         tell="His best version, 400 tries of the full real cut per food: tomato 84%, pickle 73%, lettuce 66%. When the lettuce starts out of reach it's 48%.",
+         did="45% of today's practice is lettuce now, 30% pickle and 25% tomato. The test still asks all three the same amount.", kind="how he practises",
+         before="lettuce 66%, pickle 73%, tomato 84%", after="not measured yet", worked="not checked yet"),
 ]
 
 TECH = {
