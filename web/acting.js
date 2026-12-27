@@ -173,7 +173,7 @@ export function act(run, past = {}) {
   const see = (i, g) => { const p = run.pos[i][0], v = unrot(run.quat[i][0], [g[0] - p[0], g[1] - p[1], g[2] - p[2]]); return [Math.hypot(g[0] - p[0], g[1] - p[1]), Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1]))]; };
   const spot = d => i => d.pos[Math.min(i, d.pos.length - 1)], near = (g, r, from = 1.05, side = 0) => { let any = null; for (let i = at(from); i < at(last) - fps; i++) { const [d, y] = see(i, g(i)); if (d < r && Math.abs(y) < 1.9 && Math.abs(y) > side && mood[i] === 'focus') { const j = Math.min(n - 1, i + 15), q = run.pos[j][0], p = run.pos[i][0]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < .13) return i * dt; any ??= i * dt; } } return any; };      // rather when he's not mid jump
   const catchHim = (g, r, a, side, ...ways) => { for (let t = near(g, r, a, side), k = 0; t != null && k < 12; k++, t = near(g, r, t + 1.1, side)) for (const w of ways) if (beat(t, ...w)) return t; return null; };
-  const meals = Object.entries(props).filter(([k]) => /^(patty|cheese|tomato|lettuce|pickle|top|bottom)/.test(k)), pickle = meals.find(([k]) => k.startsWith('pickle'));
+  const meals = Object.entries(props).filter(([k]) => /^(patty|cheese|tomato|lettuce|pickle|top|bottom)/.test(k)), last1 = at(last), pickle = meals.filter(([k]) => k.startsWith('pickle')).sort(([, a], [, b]) => see(last1, spot(a)(last1))[0] - see(last1, spot(b)(last1))[0])[0];      // the slice that ends up closest to him
   if (!posed) {
     // food on the floor. a chef sees that and it hurts
     for (const [k, d] of meals) { if (k !== 'patty' && !deal(0, 1, 1, 0, 1)) continue; let i = 1; while (i < n && !(d.pos[Math.min(i, d.pos.length - 1)][2] < .12 && d.pos[Math.max(0, Math.min(i, d.pos.length) - 25)][2] > .3)) i++; if (i < n && see(i, spot(d)(i))[0] < 1 && beat(i * dt + .1, [.3, 'freeze', 1, spot(d)], [k === 'patty' ? 1.8 : k.startsWith('pickle') ? 1.5 : 1, 'loss', 1, spot(d)])) break; }
@@ -223,7 +223,7 @@ export function act(run, past = {}) {
     watched = mood[i] === 'watch' ? watched + dt : Math.max(0, watched - dt * 4); if (mood[i] === 'watch') { const c = step(.5, 7, watched), w = Math.floor((watched + 1) / 3.2); T.lean[i] -= 13 * c; T.up[i] += .022 * c; T.hr[i] = w ? (w + turn) % 2 ? 13 : -13 : 0; }
     if (aims[i]) {      // looking at one thing, head and all. the stove only gets the corner of his eye
       const [, a, b] = see(i, aims[i](i)), side = mood[i] === 'wary' ? (a < 0 ? -1 : 1) : 0;
-      T.hy[i] = side ? clamp(a / D * .5 - side * 42, -36, 36) : ['loss', 'love', 'notice'].includes(mood[i]) || mood[i] === 'freeze' ? clamp(a / D * .85, -62, 62) : clamp(a / D * .62, -44, 44); T.gy[i] = Math.max(-1.35, Math.min(1.35, a)); T.gp[i] = Math.max(-.6, Math.min(.5, b)); T.hp[i] += Math.max(-14, Math.min(16, -b / D * .35)); if (side) T.hr[i] = -side * 11; continue;
+      T.hy[i] = side ? clamp(a / D * .5 - side * 42, -36, 36) : ['loss', 'love', 'notice'].includes(mood[i]) || mood[i] === 'freeze' ? clamp(a / D * .85, -62, 62) : clamp(a / D * .62, -44, 44); T.gy[i] = Math.max(-1.35, Math.min(1.35, a)); T.gp[i] = Math.max(-.85, Math.min(.5, b < -.2 ? b * 1.3 : b)); T.hp[i] += Math.max(-14, Math.min(22, -b / D * .45)); if (side) T.hr[i] = -side * 11; continue;
     }
     const own = ['sad', 'dizzy', 'hat', 'tie'].includes(mood[i]) ? 0 : 1;
     T.gy[i] = gy * own; T.gp[i] = (m.gp ?? 0) * D + gp * own; T.hy[i] = gy / D * .3 * own; T.hp[i] += -gp / D * .2 * own;
