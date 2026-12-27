@@ -322,7 +322,7 @@ function chart(p) {
 
 function stepChart(st) {          // his score on each smaller step, one stretch per step, with the 80% he needs
   const all = (data.step_line ?? []).filter(q => q.lesson === st?.lesson), quiz = all.filter(q => q.what === 'step quiz' && q.rate != null), info = data.step_info?.[st?.lesson]?.[st?.step]; if (!st?.step && !quiz.length) return null;
-  const box = el('div', 'steps'); box.append(el('h3', '', 'smaller steps')); if (info) box.append(el('p', '', `now: ${info.name}. ${info.does}`)); if (!quiz.length) return box;
+  const box = el('div', 'steps'); box.append(el('h3', '', 'smaller steps')); if (info) box.append(el('p', '', `now: ${st.step_name ?? info.name}. ${info.does}`)); if (!quiz.length) return box;
   const W = Math.max(320, $('#list').clientWidth), a = quiz[0].steps, z = Math.max(quiz.at(-1).steps, a + 1), X = v => 52 + (v - a) / (z - a) * (W - 72), Y = v => 160 - v * 130, g = S('svg', { viewBox: `0 0 ${W} 170`, role: 'img', 'aria-label': 'his score on each step' });
   for (const v of [0, .5, 1]) g.append(S('line', { x1: 44, x2: W, y1: Y(v), y2: Y(v), stroke: '#e6dac6' }), S('text', { x: 0, y: Y(v) + 4 }, v * 100 + '%'));
   g.append(S('line', { x1: 44, x2: W, y1: Y(.8), y2: Y(.8), stroke: '#6e6153', 'stroke-dasharray': '3 5', opacity: .6 }), S('text', { x: 0, y: Y(.8) + 4 }, '80%'));
