@@ -24,7 +24,7 @@ class Watch:
         self.loose = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == 0]
         self.swing = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and b not in self.loose and m.body_jntnum[b]]
         self.was = {}; self.last = {}; self.free = collections.Counter(); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
-        self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
+        self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.spare = mujoco.MjData(m); self.by = collections.Counter(); self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
 
     def name(self, b): return self.m.body(b).name
 
@@ -37,7 +37,7 @@ class Watch:
         e, m, d = self.e, self.m, self.d
         for i in self.only:
             if i in reset: self.was.pop(i, None); self.pass_.pop(i, None); self.deep.pop(i, None); self.forget(i); continue
-            for s in e.frames[i][1::2]:
+            for u, s in enumerate(e.frames[i][1::2]):
                 mujoco.mj_setState(m, d, s, mujoco.mjtState.mjSTATE_FULLPHYSICS)
                 if self.knife: d.eq_active[:] = e.blade.on[i] > .5
                 mujoco.mj_forward(m, d); links, deep = collections.defaultdict(set), {}
@@ -62,12 +62,12 @@ class Watch:
                     for b in self.loose:
                         v = np.linalg.norm(pos[b] - old[0][b]) / .01
                         if v > FAST: self.add(i, "jump", f"{self.name(b)} at {v:.0f} m/s")
-                        if b not in touched and e.t[i] - self.last.get(i, -99) > 12 and v > .1 and old[2][b] < STILL and pos[b][2] >= old[0][b][2] - .0005 and not links[b] - {0} and not self.licked(b): self.add(i, "touch", f"{self.name(b)} started moving by itself")
+                        if b not in touched and e.t[i] - self.last.get(i, -99) > 12 and v > .1 and old[2][b] < STILL and pos[b][2] >= old[0][b][2] - .0005 and not links[b] - {0} and not self.licked(b) and not self.bumped(i, u, b, touched): self.add(i, "touch", f"{self.name(b)} started moving by itself")
                         self.free[i, b] = self.free[i, b] + 1 if not links[b] and v < .05 else 0
                         if self.free[i, b] == 15: self.add(i, "float", f"{self.name(b)} hangs in the air")
                     for b in self.swing:
                         j = m.body_jntadr[b] + m.body_jntnum[b] - 1; a = m.jnt_qposadr[j]
-                        if m.jnt_stiffness[j] == 0 and b not in touched and abs(ang[a] - old[1][a]) > .01 and abs(d.qvel[m.jnt_dofadr[j]]) > abs(old[3][m.jnt_dofadr[j]]) + .2: self.add(i, "touch", f"{self.name(b)} started moving by itself")
+                        if m.jnt_stiffness[j] == 0 and b not in touched and abs(ang[a] - old[1][a]) > .01 and abs(d.qvel[m.jnt_dofadr[j]]) > abs(old[3][m.jnt_dofadr[j]]) + .2 and not self.bumped(i, u, b, touched): self.add(i, "touch", f"{self.name(b)} started moving by itself")
                     vel = np.linalg.norm(pos - old[0], axis=1) / .01
                 else: vel = np.zeros(m.nbody)
                 self.was[i] = pos, ang, vel, d.qvel.copy()
@@ -83,6 +83,18 @@ class Watch:
             for i in self.only:
                 if i not in reset and (now[i] < self.cooked[i] - 1e-6).any(): self.add(i, "stays", "cooked food got raw again")
             self.cooked = now
+
+    def bumped(self, i, u, b, touched):
+        """a knock can be shorter than the moments we look at, so look at the ones in between too"""
+        m, D = self.m, self.spare; F = self.e.frames[i]; end = 2 * u + 2; ok = set(touched) | {self.me}
+        for s in F[max(0, end - 4):end]:
+            mujoco.mj_setState(m, D, s, mujoco.mjtState.mjSTATE_FULLPHYSICS)
+            if self.knife: D.eq_active[:] = self.e.blade.on[i] > .5
+            mujoco.mj_forward(m, D)
+            for c in range(D.ncon):
+                a, z = self.root[m.geom_bodyid[D.contact[c].geom1]], self.root[m.geom_bodyid[D.contact[c].geom2]]
+                if (a == b and z in ok) or (z == b and a in ok): self.by.update([(self.name(b), self.part(D.contact[c].geom2 if a == b else D.contact[c].geom1))]); return True
+        return False
 
     def licked(self, b):
         """is his tongue on it right now? his pull works a few mm away too, without a touch point"""

@@ -170,7 +170,7 @@ def main():
     early = [k for k in EARLY if k > attempts - since]
     loose = None
     while True:
-        if lesson == 7 and step == 4.75 and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
+        if (lesson, step) in ((7, 4.75), (8, 4.1), (8, 6)) and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
         loose = step
         O, A, L, R, D, V = [], [], [], [], [], []
         for _ in range(H):

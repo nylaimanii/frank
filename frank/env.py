@@ -14,7 +14,7 @@ SKIP = 8            # physics steps per decision (0.005 * 8 = 25 decisions a sec
 DT = 0.005 * SKIP
 LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
-OBS = 53 + 24 + 11 + 15      # the first 53 never move, so an old brain can be grown (see brain.grow)
+OBS = 53 + 24 + 11 + 18      # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
 # the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
@@ -436,7 +436,7 @@ class FrankEnv:
             self.see_food(), self.see_job(), self.see_more(),
         ], 1).astype(np.float32)
 
-    def see_more(self): return np.zeros((self.n, 15))          # only for the long jobs, see grill.py
+    def see_more(self): return np.zeros((self.n, 18))          # only for the long jobs, see grill.py
 
     def see_job(self):
         """how far along it is, and what kind of job, see JOBS"""

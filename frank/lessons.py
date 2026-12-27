@@ -38,11 +38,15 @@ STEPS = {7: {
     # "let go and cut" (level 6) was a step here. its made-up starts were harder than the full step 3, so now it is only part of the practice of the steps after this one
     5: dict(name="knife step 3", does="he puts the food in place, then grabs the knife and cuts", level=3, foods=_all, asks=list(_all)),
     6: dict(name="knife step 4, the real thing", does="the full real cut from anywhere in the kitchen", level=4, foods=_all, asks=list(_all))},
-    8: {k: dict(name=f"patty step {k}, {n}", does=d, level=k if k < 10 else None) for k, (n, d) in enumerate([
-        ("shake", "the shaker is already over the patty, he only seasons it"), ("carry and shake", "he holds the shaker, brings it over and seasons"),
-        ("pick up and shake", "he picks the shaker up himself"), ("tip the patty over", "he already holds the patty, he only turns it over"), ("flip", "he grabs the patty himself and flips it"),
-        ("drop the cheese on", "he holds the cheese over the patty"), ("get the cheese", "he picks the cheese up and puts it on"), ("any one job", "salt, pepper, stove, flip or cheese, whatever is next"),
-        ("finish it", "he starts in the middle and does everything that's left"), ("the real thing", "salt and pepper, stove on, cook, flip, salt and pepper, cheese, melt")], 1)}}
+    8: {k: dict(name=f"patty step {t}, {n}", does=d, level=k if k < 10 else None) for k, t, n, d in [
+        (1, "1", "shake", "the shaker is already over the patty, he only seasons it"), (2, "2", "carry and shake", "he holds the shaker, brings it over and seasons"),
+        (3, "3", "pick up and shake", "he picks the shaker up himself"),
+        (4.1, "4a", "let it lie", "the patty is turned over and nearly down, he lets go of it"), (4.2, "4b", "lay it down", "a bit earlier, it still has to come down"),
+        (4.3, "4c", "lay it over", "the patty is mostly over"), (4.4, "4d", "over from hanging", "the patty hangs from his tongue, he lays it down on its other side"),
+        (4.5, "4e", "lift and lay over", "the patty is still right side up"), (4.6, "4f", "the whole flip", "he just got hold of the patty"),
+        (5, "5", "grab and flip", "he grabs the patty himself and flips it"), (6, "6a", "let go of the cheese", "the cheese is already over the patty, he lays it on and lets go"), (6.5, "6b", "bring the cheese over", "he holds the cheese next to the pan"), (7, "7", "get the cheese", "he picks the cheese up and puts it on"),
+        (8, "8", "any one job", "salt, pepper, stove, flip or cheese, whatever is next"), (9, "9", "finish it", "he starts in the middle and does everything that's left"),
+        (10, "10", "the real thing", "salt and pepper, stove on, cook, flip, salt and pepper, cheese, melt")]}}
 PASS_STEP = .80
 
 
