@@ -28,6 +28,7 @@ STEPS = {7: {
     1: dict(name="knife step 1, pickle", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(pickle=1), asks=["pickle"]),
     2: dict(name="knife step 1, tomato", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(tomato=3, pickle=1), asks=["tomato"]),
     3: dict(name="knife step 1, lettuce", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(lettuce=3, tomato=1, pickle=1), asks=["lettuce"]),
+    3.5: dict(name="knife step 1b, lift and cut again", does="he already holds the knife, he cuts, lifts the blade over the food, moves it and cuts again", level=8, foods=_all, asks=list(_all)),
     4: dict(name="knife step 2", does="food in place, he grabs the knife himself, cuts, lets the blade come up, cuts again", level=2, foods=_all, asks=list(_all)),
     4.3: dict(name="knife step 3a, 3 cm off", does="the food starts up to 3 cm away from the blade, he grabs the knife, slides it there and cuts", level=3, near=.03, foods=_all, asks=list(_all)),
     4.6: dict(name="knife step 3b, 5 cm off", does="the same, but up to 5 cm away", level=3, near=.05, foods=_all, asks=list(_all)),

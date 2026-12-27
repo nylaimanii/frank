@@ -24,7 +24,7 @@ KNOB_ON = .801                      # radians. the flame comes on past .8, see c
 THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "food"]}      # what he's after in each lesson
 # what he's told about the job. add new ones at the END
 JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
-PUT = 10.; FETCH = .3
+LIFT = float(os.environ.get("FRANK_LIFT", 0)); LOST, BACK = float(os.environ.get("FRANK_LOST", 30)), 10.; PUT = 10.; FETCH = .3
 CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
 KNIFE_GRIP = ((0, -.43, -.07), (.012, .012, .06))       # the pull that hangs from the handle
 BLADE_UP = .55
@@ -111,6 +111,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
+        self.lost_for = np.zeros(n, int)
         if not self.long: self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
@@ -334,22 +335,22 @@ class FrankEnv:
         # 2: food in place, he grabs the knife himself. 3: he puts the food in place too. 4: everything
         lv = np.full(k, self.small or 4)
         if self.practice and self.small and self.small > 1:      # some tries from the earlier steps, so he doesn't forget them
-            lv = np.where(self.rng.random(k) < .25, self.rng.integers(1, self.small, k), lv)
+            lv = np.where(self.rng.random(k) < .25, 1 if self.small == 8 else self.rng.choice([1, 8] + list(range(2, self.small)), k), lv)      # 8: he already holds the knife too, but it has to be all the cuts, lifting the blade in between
         if self.practice and self.small in (None, 3) and not self.near:      # and some tries where only one of the hard parts counts: 5 slide the food in place, 6 let go of it and cut, 7 fetch it
             lv = np.where(self.rng.random(k) < FETCH, self.rng.integers(5, 8, k), lv)
-        low = (lv < 4) | (lv == 7); easy &= lv == 4; self.eased[i] = low | easy; self.level[i] = lv
+        low = (lv < 4) | (lv == 7) | (lv == 8); easy &= lv == 4; self.eased[i] = low | easy; self.level[i] = lv
         if self.practice:       # practice only: the knife can mostly reach the food as it is. Dragging food without knocking it off the board is hard, that comes a bit at a time
             dx = np.where(~low & (self.rng.random(k) < .75), self.rng.uniform(-.05, .05, k), dx)
         seams = -self.half.sum() + 2 * np.cumsum(self.half)[:-1]; edge = -(seams.max() + objects.SLIDE + .8 * self.blade.near(self.cutting))
         dx = np.where(lv == 7, self.rng.uniform(edge - .03, edge - .002, k), dx)       # just too far for the knife
         if low.any():
             seam = self.rng.integers(0, len(self.half) - 1, k); at = -self.half.sum() + 2 * np.cumsum(self.half)[seam]
-            dx = np.where(lv < 3, -at + self.rng.uniform(-.008, .008, k), dx)
+            dx = np.where((lv < 3) | (lv == 8), -at + self.rng.uniform(-.008, .008, k), dx)
             if self.near: dx = np.where(lv == 3, -at + self.rng.uniform(-self.near, self.near, k), dx)
             j = i[(lv == 2) | (lv == 3) | (lv == 7)]; yaw = np.pi / 2 + self.rng.uniform(-.4, .4, len(j))
             self.s[j, 1] = -1.0 + self.rng.uniform(-.15, .15, len(j)); self.s[j, 2] = self.rng.uniform(.1, .35, len(j))
             self.s[j, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
-            one = np.flatnonzero(lv == 1); j = i[one]        # moments when he really got hold of it himself, see starts_knife.npy
+            one = np.flatnonzero((lv == 1) | (lv == 8)); j = i[one]        # moments when he really got hold of it himself, see starts_knife.npy
             if len(j):
                 h = self.holds[self.rng.integers(0, len(self.holds), len(j))]
                 self.s[j, 1:24] = h[:, :23]; self.s[j, 1 + self.nq:23 + self.nq] = h[:, 23:45]; self.s[j, 1 + self.nq + self.nv] = h[:, 45]; dx[one] += h[:, 21]
@@ -459,7 +460,7 @@ class FrankEnv:
         d0 = np.linalg.norm(self.target - self.qpos[:, :2], axis=1)
         made = 0
         if self.cutting:
-            self.off0 = self.look()["off"]; self.line0 = self.look()["astray"]; self.food0 = self.look()["chunk"][:, :3].copy(); self.side0 = np.abs(self.spot()[:, 0] - self.qpos[:, 0])
+            self.off0 = self.look()["off"]; self.line0 = self.look()["astray"]; self.slid0 = self.qpos[:, 21].copy(); self.over0 = self.blade.over[:, 0].copy(); self.food0 = self.look()["chunk"][:, :3].copy(); self.side0 = np.abs(self.spot()[:, 0] - self.qpos[:, 0])
             st = self.blade.roll(self.ro, self.ds, self.s, ctrl, SKIP)
         else: st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
         self.frames = st
@@ -522,9 +523,14 @@ class FrankEnv:
             r += fetch * (PUT * new + .3 * lies * slow + 30 * (self.rest == 4))       # finishing has to be worth more than holding it there
             stuck = np.linalg.norm(self.tongue()[1] - see["chunk"][:, :3], axis=1) < self.fat + .035
             r -= .4 * self.sticky * ((self.level == 6) & (self.item == 0) & stuck & (self.held == 0))            # it's in place: let go of it, the knife is next
+            # knocking the food out of the knife's reach costs more than he can earn by getting it back, or he'd do it on purpose
+            lost = np.zeros(self.n, bool); lost[swap] = want[swap] == 1; back = np.zeros(self.n, bool); back[swap] = want[swap] == 0
+            r += np.where(fetch, 0, BACK * back - LOST * lost)
             if len(swap): self.new_target(swap); self.item[swap] = want[swap]
             self.target[:] = self.spot()
             gone = (see["chunk"][:, 2] < cooking.TOP - .05) | (np.abs(see["chunk"][:, 0] + 1.1) > .5)      # he threw it off the board
+            if self.practice:       # practice only: on the small steps where the food starts in place, a try is over a second after he lost it. He used to spend 80% of his practice dragging it around
+                self.lost_for = np.where((self.item == 1) & ((self.level == 2) | (self.level == 8)), self.lost_for + 1, 0); gone |= self.lost_for > 25; self.lost_for[gone] = 0
             r -= 5 * gone; finished = self.good() | gone; r += 20 * self.good()
         if self.long: finished = self.after(hit, r)
         if self.game:
@@ -586,7 +592,11 @@ class FrankEnv:
         # hanging off the handle: get in front of the cut, the knife comes along
         r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.03, .03), 0)
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
-        r += np.where(made > 0, 0, 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
+        # but only with the blade up over the food. Paying for it while the blade was still down taught him to shove the food along
+        near = 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02); clear = (self.over0 & self.blade.over[:, 0]) | (self.item == 1)
+        r += np.where(made > 0, 0, np.where(clear, near, np.minimum(near, 0)))
+        # the blade is still down in the food: up first, then sideways. otherwise it shoves the food along
+        if LIFT: r -= LIFT * np.clip(np.abs(self.qpos[:, 21] - self.slid0), 0, .02) * (~(self.over0 & self.blade.over[:, 0]) & (np.abs(self.look()["chunk"][:, 0] + 1 - self.qpos[:, 21]) < self.look()["long"] + .01))
         # getting food in place: sideways along its line, not into his mouth. off the line costs, back on it pays the same
         far = self.look()["astray"]; r += np.where((self.level > 4) & (made == 0), 300 * np.clip(self.line0 - far, -.03, .03), 0)
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]

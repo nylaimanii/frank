@@ -174,6 +174,16 @@ CHANGES = [
          tell="Quizzes of 201 tries on patty steps 2 and 3.",
          did="Let his brain change half as much per round.", kind="how he learns",
          before="step 2: 46 to 75%. step 3: 57 to 80%, then the drop to 9%", after="step 2: 53 to 60%. step 3: 35 to 72%, still jumping", worked="no, not used"),
+    dict(id="L07-shove", lesson=7, title="he shoves the food away after the first cut", at="dec 27, 6:52 am", frog="copies first, then the real frank",
+         wrong="With the solid blade he makes the first cut in half a second, then moves sideways with the blade still down, and the food slides out of the knife's reach. He spent about 80% of each try dragging it around, so he hardly practised lifting. Two of our point rules made it worse: he got paid for moving toward the next cut with the blade down, and losing the food cost nothing.",
+         tell="We looked at every moment of 630 tries. In about 94% of the losses only the blade was touching the food, and it was still down. When he never lost the food he passed 83 to 100% of the tries.",
+         did="In practice a try now ends one second after he loses the food. Losing it costs points, and moving toward the next cut only pays with the blade up. The quiz is exactly the same as before.", kind="how he practises",
+         before="step 2 on the real frank: 27 to 45%, the last two quizzes 42 and 41%", after="step 2 on two copies after about 20 minutes: 57 and 51%, 53 and 50%", worked="yes on both copies, and now it's on the real frank. his own numbers come next"),
+    dict(id="L07-lifttries", lesson=7, title="three smaller fixes that weren't enough alone", at="dec 27, 5:30 to 6:40 am", frog="short runs on copies",
+         wrong="He shoves the food away after the first cut.",
+         tell="Quizzes of 201 tries.",
+         did="One at a time: a small cost for sliding with the blade down. A step where he already holds the knife. Paying for sliding only with the blade up, with a normal and a heavier knife rail. A cost for losing the food.", kind="points and steps",
+         before="step 2: 34%. holding the knife already: 28%. step 2 for the last one: 31%", after="small cost: 25%. holding the knife already: 26%. paying only with the blade up: 26%, with a heavier rail 35%. cost for losing the food: 27 to 44%, slower than the real frank", worked="no, not alone. most were one run each, so luck counts for a lot"),
 ]
 
 TECH = {
