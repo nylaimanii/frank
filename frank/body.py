@@ -27,7 +27,7 @@ TIP = .02                        # radius of the sticky tip
 # The tip was very light and pulled very hard, so with soft contact settings it sank 1 to 3 cm into whatever it stuck to.
 # Now the surface is firm and the tongue has a bit more weight behind it, so it stays on the outside.
 # The spit stretches 2 mm before it lets go. Without that, every little bump popped him off the fridge door (8 slips a try instead of 1).
-FIRM = 'solref=".01 1" solimp=".95 .99 .002" priority="1" margin=".002" gap=".002"'
+FIRM = 'solref=".01 1" solimp=".95 .999 .002" priority="1" margin=".002" gap=".002"'
 LONG = .26        # the rest of his tongue is solid too, not just the tip. it isn't sticky. pulled in, it sits inside him
 MOUTH = (.205, 0, .035)          # on his face, in body coordinates
 

@@ -26,6 +26,7 @@ THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "foo
 JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
 RAM = float(os.environ.get("FRANK_RAM", 0))      # what slamming the blade sideways into food costs
 IDLE = float(os.environ.get("FRANK_IDLE", 8)); IDLE_COST = float(os.environ.get("FRANK_IDLE_COST", 30))
+CROOKED = float(os.environ.get('FRANK_CROOKED', .6)); REACHES = float(os.environ.get('FRANK_REACHES', .8))      # food tipped or turned more than this isn't in place: the blade never gets in
 LIFT = float(os.environ.get("FRANK_LIFT", 0)); LOST, BACK = float(os.environ.get("FRANK_LOST", 30)), 10.; PUT = 10.; FETCH = .4
 CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
 KNIFE_GRIP = ((0, -.43, -.07), (.012, .012, .06))       # the pull that hangs from the handle
@@ -190,9 +191,10 @@ class FrankEnv:
         seam = (p[:, :-1, :3] + ax[:, :-1] * self.half[:-1, None] + p[:, 1:, :3] - ax[:, 1:] * self.half[1:, None]) / 2
         cut = self.broken(); beside = np.zeros_like(cut); beside[:, 1:] |= cut[:, :-1]; beside[:, :-1] |= cut[:, 1:]
         off = seam[..., 0] - HINGES["knife"]["at"][0] - self.qpos[:, 21:22]      # from where the knife is now, it slides
-        slid = self.qpos[:, 21:22]; reach = np.maximum(objects.SLIDE, np.abs(slid)) + .8 * self.blade.near(self.cutting)
+        slid = self.qpos[:, 21:22]; reach = np.maximum(objects.SLIDE, np.abs(slid)) + REACHES * self.blade.near(self.cutting)
         far = np.abs(off + slid) - reach          # > 0: the knife can't get there. A cut this close to the blade still works, the food shifts under it while he presses
-        k = np.where(~cut & (beside | ~cut.any(1)[:, None]), np.abs(off) + 5 * np.maximum(far, 0), 9).argmin(1)       # next to an old cut, so it makes a slice. one he can reach first
+        lean = np.sqrt(np.clip(1 - ax[..., 0] ** 2, 0, 1)); lean = np.maximum(lean[:, 1:], lean[:, :-1]) * bool(CROOKED)
+        k = np.where(~cut & (beside | ~cut.any(1)[:, None]), np.abs(off) + 5 * np.maximum(far, 0) + (lean > CROOKED) * .3, 9).argmin(1)       # next to an old cut, so it makes a slice. one he can reach first
         lo, hi = k.copy(), k + 1
         for _ in range(K):
             lo = np.where((lo > 0) & ~cut[i, np.maximum(lo - 1, 0)], lo - 1, lo)
@@ -202,7 +204,9 @@ class FrankEnv:
         chunk = np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1)
         # in place means lying there, not hanging from his tongue in front of the board
         astray = np.abs(chunk[:, 1] - cooking.LANE) + np.maximum(chunk[:, 2] - cooking.BOARD_Z - self.fat - .01, 0)
-        return dict(off=off[i, k], far=np.where(astray > .025, np.maximum(far[i, k], astray - .02), far[i, k]), chunk=chunk, long=long, astray=astray)
+        # tipped on its end or turned sideways the blade can't get in, so then it isn't in place either
+        lean = lean[i, k]; far = np.where(astray > .025, np.maximum(far[i, k], astray - .02), far[i, k]); far = np.where(lean > CROOKED, np.maximum(far, .03 * lean), far) if CROOKED else far
+        return dict(off=off[i, k], far=far, lean=lean, chunk=chunk, long=long, astray=astray)
 
     def spot(self):
         """what to stand in front of. For the knife that's the next cut, not the handle: he pulls it toward himself, so then it lines up"""
