@@ -123,7 +123,7 @@ const near = new IntersectionObserver(es => { for (const e of es) if (e.isInters
 const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.before_real_cutting && 'old cutting', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
-  const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
+  const d = el('div', 'notes'); d.append(el('small', 'type ' + (/fail/.test(c.type) ? 'fail' : /win/.test(c.type) ? 'win' : ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
   const laps = (c.timecodes ?? []).map(x => ({ t: x.from, see: (x.first_try === x.last_try ? `try ${num(x.first_try)}` : `tries ${num(x.first_try)} to ${num(x.last_try)}`) + (x.text ? ', ' + x.text : '') }));
   const box = laps.length && !v ? fold(c.file, 'what happens when') : d; if (box !== d) d.append(box);      // the long lists stay shut until she wants them
@@ -326,7 +326,7 @@ function stepChart(st) {          // his score on each smaller step, one stretch
   g.append(S('line', { x1: 44, x2: W, y1: Y(.8), y2: Y(.8), stroke: '#6e6153', 'stroke-dasharray': '3 5', opacity: .6 }), S('text', { x: 0, y: Y(.8) + 4 }, '80%'));
   const runs = []; for (const q of quiz) { if (runs.at(-1)?.[0].step !== q.step) runs.push([]); runs.at(-1).push(q); }
   let free = 0; for (const r of runs) {
-    const x = X(r[0].steps), name = (r[0].name ?? 'step ' + r[0].step).replace(/^knife step /, ''); if (r !== runs[0]) g.append(S('line', { x1: x, x2: x, y1: 18, y2: 160, stroke: '#dccfba' }));
+    const x = X(r[0].steps), name = (r[0].name ?? 'step ' + r[0].step).replace(/^\w+ step /, ''); if (r !== runs[0]) g.append(S('line', { x1: x, x2: x, y1: 18, y2: 160, stroke: '#dccfba' }));
     const at = Math.min(x, W - name.length * 7.4); if (at >= free) { g.append(S('text', { x: at, y: 12 }, name)); free = at + name.length * 7.4 + 14; }
     g.append(S('path', { d: r.map((q, i) => (i ? 'L' : 'M') + X(q.steps).toFixed(1) + ' ' + Y(q.rate).toFixed(1)).join(''), fill: 'none', stroke: '#d8472b', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
     for (const q of r) { const c = S('circle', { cx: X(q.steps), cy: Y(q.rate), r: quiz.length > 80 ? 2 : 4, fill: '#d8472b' }); c.append(S('title', {}, `${q.name}, ${pct(q.rate)}, ${num(q.attempts)} tries`)); g.append(c); }
