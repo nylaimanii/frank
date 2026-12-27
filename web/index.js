@@ -281,7 +281,7 @@ function script(l) {              // one lesson. the words are redrawn when they
   const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), stuck = pts.filter(p => /stuck/.test(p.kind)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
   part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
-  const idea = c => /^(no\b|not by itself)/.test(c.worked ?? '') || c.kind === 'finding out why';      // tried and not kept, or only counting
+  const idea = c => /^(no\b|not (by itself|clear)|a (little|bit)\b|only a small)/.test(c.worked ?? '') || c.kind === 'finding out why';      // tried and not kept, or only counting
   const every = [...(l.id === 1 ? (log.before_mac ?? []).map(c => ({ ...c, frog: 'an earlier test frank, not this one' })) : []), ...(l.changes ?? [])], tell = c => {
     const d = el('div', 'fix'), s = c.short ?? c, rest = []; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version. without it, long parts fold away under more
     for (const [a, b] of [['wrong', s.wrong], ['fix', s.did], ['before', s.before], ['after', s.after], ['did it work', s.worked]]) {
@@ -291,7 +291,7 @@ function script(l) {              // one lesson. the words are redrawn when they
     }
     if (rest.length) d.append(fold('s' + c.id, 'more', ...rest)); return d;
   };
-  const fixes = every.filter(c => !idea(c)).map(tell), extra = every.filter(idea).map(tell); if (extra.length) fixes.push(fold('ideas' + l.id, `${extra.length} more, counting or things that didn't help`, ...extra));
+  const fixes = every.filter(c => !idea(c)).map(tell), extra = every.filter(idea).map(tell); if (extra.length) fixes.push(fold('ideas' + l.id, `${extra.length} more, counting or things that didn't help much`, ...extra));
   part('what we changed', ...(!fixes.length && l.no_changes ? [P('Nothing. He got it by practicing.')] : fixes));      // blank until A says
   part('3 facts', ...(l.facts ?? []).slice(0, 3).map(x => P(x, 'fact')));
   k.words.replaceChildren(...W); return k.el;
