@@ -34,6 +34,7 @@ def practice_stats():
     for k in ("grow", "forget"): m[k] = {a: ", ".join(pct(x) for x in v) for a, v in m[k].items()} | {"raw": m[k]}
     m["forget3"], m["forget3b"] = pct(m["forget"]["raw"]["after"][2]), pct(m["forget"]["raw"]["before"][2])
     m["true4"] = pct(m["passed4"][3])
+    m["true5"] = f"{m['true5'][0]:.1%}"
     m["grab_a"] = {k: pct(v) if k in ("near", "stuck") else v for k, v in m["grab_a"].items()}
     m["open_a"] = {k: pct(v) if k in ("door", "lid") else v for k, v in m["open_a"].items()}
     for o in [o for o in m if o.startswith("open_") and o != "open_a"]: m[o] = {k: pct(v) if k != "steps" else v for k, v in m[o].items()}
@@ -108,7 +109,7 @@ def doing(x, a, b, first):
     n, one = len(r), len(r) == 1
     back = sum(m["end"] == "stuck" for m in r); out = sum(m["end"] == "out" for m in r)
     got = sum(any(e["type"] == "reached" for e in m["events"]) for m in r)
-    word = {4: "grabbed food", 5: "opened something"}.get(x["L"]["id"], "reached a target")
+    word = {4: "grabbed food", 5: "opened something", 6: "turned on the stove"}.get(x["L"]["id"], "reached a target")
     bits = [f"{word} in {got}" if got else f"never {word}"]
     if back: bits.append(f"ended stuck on his back in {back}")
     if out: bits.append(f"left the floor in {out}")

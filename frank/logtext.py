@@ -55,6 +55,11 @@ CHANGES = [
          tell="We measured his pose. His mouth was 0.31 from the lid and his tongue reaches 0.34, but it was aimed down.",
          did="Pointing his tongue at the thing he wants to open now pays a little.", kind="rewards",
          before="opened the jar in {open_c[scratch]} of tries from scratch", after="{open_d[scratch]}, and {open_d[door]} for the fridge. Best quiz with both in one try: {L05_c[best]}", worked="yes. this was the real problem"),
+    dict(id="L06-stove", lesson=6, title="the stove, and he already knew how", at="dec 26, about 8:05 pm", frog="a copy of the real frank",
+         wrong="New lesson. He had never touched the stove.", tell="We were ready for 0%, like the jar. We checked a high first score by looking at what really touched the lever.",
+         did="Added a real knob with a lever. Any way of pushing it down counts. The rewards are the same ones that worked for the fridge and the jar.", kind="new lesson",
+         before="0 minutes of practice", after="best quiz {L06_a[best]} in under 3 frank hours. In {stove[on]} good tries out of {stove[tries]}, {stove[tongue]} were his tongue, the rest his feet and a hand",
+         worked="yes, first time. opening the fridge taught him most of it"),
 ]
 
 TECH = {
@@ -71,6 +76,8 @@ TECH = {
         "Learning a new thing can overwrite an old one, since it's all stored in the same numbers (catastrophic forgetting). Mixing in old lessons fixes it (rehearsal)."],
     5: ["The fridge door is a real hinge with friction and the jar lid is a loose object. He has to pull hard enough with his tongue to move them (contact physics).",
         "The jar lid is high up, so he has to stretch or hop to reach it. That's a frog problem and we're leaving it."],
+    6: ["The knob is a hinge with a lever on it, and the flame comes on past about 46 degrees (0.8 radians).",
+        "He uses the tongue pull he learned on the fridge for something he had never seen (transfer learning)."],
 }
 
 FACTS = {
@@ -85,4 +92,7 @@ FACTS = {
     4: ["He passed nothing for the first {zero_hours} frank hours of this lesson. Then it clicked.",
         "A practice copy learned to grab and forgot where the kitchen is: {forget3b} down to {forget3}.",
         "He passed on a lucky quiz. The score was {pass4}, but over 400 tries he really gets {true4}."],
+    5: ["It took him {tries} tries to open a fridge and a jar. That was {hours} hours for him and {minutes} minutes for us.",
+        "His fastest saved practice try opens both in {five[fast]} seconds.",
+        "This pass was real. We gave him 400 more tries afterwards and he got {true5}."],
 }

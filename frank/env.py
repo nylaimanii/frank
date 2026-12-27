@@ -5,17 +5,23 @@ import mujoco
 from mujoco import rollout
 from .body import build_model, BOUNDS, STATIONS, JOINTS, FOOD, GAME, MOUTH, TIP, TONGUE_OUT
 from .cooking import HINGES, ITEMS
+from . import objects
+from .lessons import BY_ID
 
 FULL = mujoco.mjtState.mjSTATE_FULLPHYSICS
 SKIP = 8            # physics steps per decision (0.005 * 8 = 25 decisions a second)
 DT = 0.005 * SKIP
 LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
-OBS = 53 + 24 + 3       # the first 53 never move, so an old brain can be grown (see brain.grow)
+OBS = 53 + 24 + 4       # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
 # the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
 DOOR_OPEN, LID_OFF = 1.1, .10       # radians, metres
+KNOB_GRIP = ((.045, -.022, 0), (.045, .010, .011))      # the lever on the stove knob
+KNOB_ON = .82                       # radians. the flame comes on at .8, see cooking.Food
+THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"]}      # what he's after in each lesson
+JOBS = ["fridge_door", "jar_lid", "knob"]                           # he's told which kind of job it is. add new ones at the END
 
 
 def quat_axes(q):
@@ -40,12 +46,13 @@ class FrankEnv:
     """practice = share of tries that start with food right in front of him. Only the trainer uses it:
     tests and recordings always start from scratch."""
     def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0.):
-        self.game, self.opening = lesson == 4, lesson == 5
-        self.food = GAME if self.game else ["jar_lid"] if self.opening else []
-        self.hinges = ["fridge_door"] if self.opening else []
-        self.things = self.food if self.game else ["fridge_door", "jar_lid"] if self.opening else []   # what he's after
+        self.game, self.opening = lesson == 4, lesson in (5, 6)
+        self.things = THINGS.get(lesson, [])
+        self.food = [t for t in self.things if t not in HINGES]      # loose
+        self.hinges = [t for t in self.things if t in HINGES]        # swings
         self.practice = practice
-        self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
+        if lesson == 6: self.m = objects.build(["stove"], edge=film)
+        else: self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
         self.nq, self.nv = self.m.nq, self.m.nv
         self.n, self.lesson, self.film = n, lesson, film
         self.T = int(seconds / DT)
@@ -80,11 +87,12 @@ class FrankEnv:
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
         self.best_open = np.zeros(n)
-        shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1])}
+        shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1])}
         self.kind = np.array([["sphere", "cylinder", "box"].index(shape[f]["type"]) for f in self.things], int)
         self.size = np.array([(shape[f]["size"] + (0, 0))[:3] for f in self.things]).reshape(k, 3)
         self.tall = np.array([shape[f]["size"][-1] for f in self.things])
-        self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if self.opening and practice else None
+        self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if "jar_lid" in self.things and practice else None
+        self.jobs = np.array([JOBS.index(t) if t in JOBS else -1 for t in self.things], int)
         self.reset(np.arange(n))
 
     # state layout: time, qpos(nq), qvel(nv), act. Frank: qpos 0-20 (root 7, legs 12, tongue aim, tongue out), qvel 0-19
@@ -102,13 +110,18 @@ class FrankEnv:
         """where everything he can be after is, (n, things, x y z + quat)"""
         f = self.food_pos()
         if not self.opening: return f
+        if self.things == ["knob"]:
+            a, h, g = self.qpos[:, 21], HINGES["knob"]["at"], KNOB_GRIP[0]
+            return np.stack([h[0] + g[0] * np.cos(a), h[1] + g[1] + 0 * a, h[2] - g[0] * np.sin(a),
+                             np.cos(a / 2), 0 * a, np.sin(a / 2), 0 * a], 1)[:, None]
         a, h, g = self.qpos[:, 28], HINGES["fridge_door"]["at"], DOOR_GRIP[0]
         door = np.stack([h[0] + g[0] * np.cos(a) - g[1] * np.sin(a), h[1] + g[0] * np.sin(a) + g[1] * np.cos(a), h[2] + g[2] + 0 * a,
                          np.cos(a / 2), 0 * a, 0 * a, np.sin(a / 2)], 1)
         return np.concatenate([door[:, None], f], 1)
 
     def open_now(self):
-        """how open the thing he's after is. 0 shut, 1 open"""
+        """how open the thing he's after is. 0 shut or off, 1 open or on"""
+        if self.things == ["knob"]: return np.clip(self.qpos[:, 21] / KNOB_ON, 0, 1)
         lid = np.linalg.norm(self.food_pos()[:, 0, :2] - np.array(ITEMS["jar_lid"]["pos"][:2]), axis=1)
         return np.clip(np.where(self.item == 0, -self.qpos[:, 28] / DOOR_OPEN, lid / LID_OFF), 0, 1)
 
@@ -137,7 +150,7 @@ class FrankEnv:
     def new_target(self, i):
         k = len(i)
         if self.opening:
-            w = self.rng.random((k, 2)) - 5 * self.opened[i]
+            w = self.rng.random((k, len(self.things))) - 5 * self.opened[i]
             self.item[i] = w.argmax(1)
             self.target[i] = self.thing_pos()[i, self.item[i], :2]
             self.held[i] = 0
@@ -204,7 +217,7 @@ class FrankEnv:
             self.s[e, 2] = self.rng.uniform(.1, .35, len(e))
             self.s[e, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
             # and sometimes already stretched up at the jar. Poses his own body really got into, see starts_jar.npy
-            up = e[(self.item[e] == 1) & (self.rng.random(len(e)) < .6)]
+            up = e[(self.item[e] == 1) & (self.rng.random(len(e)) < .6)]      # only the jar is second in its list
             if len(up): self.s[up] = self.high[self.rng.integers(0, len(self.high), len(up))]
 
     def scatter(self, i, yaw):
@@ -255,10 +268,10 @@ class FrankEnv:
         ], 1).astype(np.float32)
 
     def see_job(self):
-        """how far along it is, and what kind of job: door, lid"""
-        o = np.zeros((self.n, 3))
+        """how far along it is, and what kind of job, see JOBS"""
+        o = np.zeros((self.n, 1 + len(JOBS)))
         if self.opening:
-            o[:, 0] = self.open_now(); o[:, 1] = self.item == 0; o[:, 2] = self.item == 1
+            o[:, 0] = self.open_now(); o[np.arange(self.n), 1 + self.jobs[self.item]] = 1
         return o
 
     def see_food(self):
@@ -267,7 +280,8 @@ class FrankEnv:
             f, mouth, tip, gap, _ = self.chase()
             q = self.qpos[:, 3:7]
             fv = self.qvel[:, 20:20 + 6 * len(self.food)].reshape(self.n, len(self.food), 6)[:, :, :3]
-            fv = fv[np.arange(self.n), self.item] if self.game else fv[:, 0] * (self.item == 1)[:, None]
+            fv = (fv[np.arange(self.n), self.item] if self.game else fv[:, 0] * (self.item == 1)[:, None] if self.food
+                  else np.zeros((self.n, 3)))
             o[:, 0:3] = np.clip(unturn(q, f[:, :3] - mouth), -1, 1) * 2
             o[:, 3:6] = np.clip(unturn(q, f[:, :3] - tip), -.5, .5) * 4
             o[:, 6] = np.clip(gap, -.1, .5) * 4
@@ -360,7 +374,7 @@ class FrankEnv:
         return -aim - 100 * np.abs(dist - .42) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - (120 if self.opening else 60) * np.minimum(gap, .5)
 
     def pull(self, act, prev, d0, d1, phi0, u):
-        """lesson 5: get near it, tongue on it, and open it. Any way of opening it counts, it's his kitchen."""
+        """lessons 5 and 6: get near it, tongue on it, and open it. Any way of opening it counts, it's his kitchen."""
         r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
         busy = self.open_now()
         # once it's moving, only opening it further pays. otherwise he'd lose points for the door swinging away
@@ -400,12 +414,12 @@ class FrankEnv:
 class Classroom:
     """Most frogs practise today's lesson, a few keep reviewing old ones. Without the review he forgets:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
-    REVIEW = {4: [3], 5: [3, 4], 6: [3, 4]}
+    REVIEW = {4: [3], 5: [3, 4], 6: [3, 4, 5]}
 
-    def __init__(self, n, lesson, seconds, share=.2, tape=None, **kw):
+    def __init__(self, n, lesson, seconds, share=.24, tape=None, **kw):
         old = self.REVIEW.get(lesson, [3, 4] if lesson > 6 else [])
         each = int(n * share / len(old)) if old else 0
-        self.envs = [FrankEnv(n - each * len(old), lesson, seconds, **kw)] + [FrankEnv(each, l, 10, **kw) for l in old]
+        self.envs = [FrankEnv(n - each * len(old), lesson, seconds, **kw)] + [FrankEnv(each, l, BY_ID[l].get("seconds", 10), **kw) for l in old]
         self.n, self.main = n, n - each * len(old)       # the first `main` frogs do today's lesson
         self.cut = np.cumsum([0] + [e.n for e in self.envs])
         for e in self.envs:                               # so they don't all run out of time together
