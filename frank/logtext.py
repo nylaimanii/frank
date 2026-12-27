@@ -60,6 +60,11 @@ CHANGES = [
          did="Added a real knob with a lever. Any way of pushing it down counts. The rewards are the same ones that worked for the fridge and the jar.", kind="new lesson",
          before="0 minutes of practice", after="best quiz {L06_a[best]} in under 3 frank hours. In {stove[on]} good tries out of {stove[tries]}, {stove[tongue]} were his tongue, the rest his feet and a hand",
          worked="yes, first time. opening the fridge taught him most of it"),
+    dict(id="L07-knife", lesson=7, title="the knife couldn't move sideways", at="dec 26, about 8:30 pm", frog="a copy of the real frank, plus a separate test with his body and random moves",
+         wrong="The knife only went up and down, so for a second cut he had to nudge the food 14 millimeters. That's too fine for a frog.",
+         tell="He passed {L07_a[best]} for the first few frank hours, and in a separate test with his real body he never made two cuts in a row, 0 of 4,160 random tries.",
+         did="The knife now slides sideways on a rod, 5 cm each way. He still has to pull it down himself, and every cut has to go through the food.", kind="the kitchen",
+         before="two cuts in a row: 0 of 4,160 tries", after="1 of 3 searches found two cuts in a row, first on try 678. The training result comes next", worked="it's possible now. too early to say if he learns it"),
 ]
 
 TECH = {
