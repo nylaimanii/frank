@@ -35,7 +35,7 @@ STEPS = {7: {
     4.7: dict(name="knife step 3c, slide it in place", does="the food is too far for the knife and already on his tongue, he slides it into place", level=5, foods=_all, asks=list(_all)),
     4.75: dict(name="knife step 3d, let go", does="the food is in place and still on his tongue, he lets go and it stays there", level=9, foods=_all, asks=list(_all)),
     4.78: dict(name="knife step 3e, fetch it", does="the food is too far for the knife, he gets it himself and puts it in place", level=7, foods=_all, asks=list(_all)),
-    4.8: dict(name="knife step 3f, let go and cut", does="the food is in place but still on his tongue, he lets go of it, gets the knife and cuts", level=6, foods=_all, asks=list(_all)),
+    # "let go and cut" (level 6) was a step here. its made-up starts were harder than the full step 3, so now it is only part of the practice of the steps after this one
     5: dict(name="knife step 3", does="he puts the food in place, then grabs the knife and cuts", level=3, foods=_all, asks=list(_all)),
     6: dict(name="knife step 4, the real thing", does="the full real cut from anywhere in the kitchen", level=4, foods=_all, asks=list(_all))},
     8: {k: dict(name=f"patty step {k}, {n}", does=d, level=k if k < 10 else None) for k, (n, d) in enumerate([

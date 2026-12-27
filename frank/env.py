@@ -111,7 +111,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
-        self.lost_for = np.zeros(n, int)
+        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3))
         if not self.long: self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
@@ -252,7 +252,9 @@ class FrankEnv:
             self.target[i] = self.spot()[i]
             self.held[i] = 0; new = self.t[i] == 0; self.placed[i[new]] = False; self.rest[i[new]] = 0
             self.stuck_once[i] = (self.item[i] == 1) & np.isin(self.level[i], (5, 6, 9)) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
-            self.best_open[i] = self.open_now()[i]
+            # each thing pays once per cut. losing the food and getting it back used to pay for touching and lifting the knife all over again
+            self.paid[i[new]] = 0; self.stuck_once[i] |= self.paid[i, 1 + self.item[i]] > 0
+            self.best_open[i] = np.maximum(self.open_now()[i], np.where(self.item[i] == 0, self.paid[i, 0], 0))
             return
         if self.opening:
             w = self.rng.random((k, len(self.things))) - 5 * self.opened[i]
@@ -594,6 +596,7 @@ class FrankEnv:
         self.stuck_once |= first
         r += 6 * first + 40 * np.maximum(busy - self.best_open, 0) * knife
         self.best_open = np.maximum(self.best_open, busy)
+        self.paid[knife, 0] = np.maximum(self.paid[knife, 0], self.best_open[knife]); self.paid[np.flatnonzero(first), 1 + self.item[first]] = 1; self.paid[made > 0] = 0
         # hanging off the handle: get in front of the cut, the knife comes along
         r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.2, .2), 0)
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
