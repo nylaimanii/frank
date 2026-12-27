@@ -42,7 +42,7 @@ STEP = None             # the smaller step he is on, from lessons.py. the traine
 
 
 def play(brain, lesson, seconds=12, seed=0, noise=0.0):
-    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, **(dict(food=STEP["asks"][seed % len(STEP["asks"])], small=STEP["level"]) if STEP and lesson == 7 else dict(food=CHOP[seed % 3]) if lesson == 7 else {}))
+    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, **(dict(food=STEP["asks"][seed % len(STEP["asks"])], small=STEP["level"], near=STEP.get("near")) if STEP and lesson == 7 else dict(food=CHOP[seed % 3]) if lesson == 7 else {}))
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
     foods = {f: env.m.body(f).id for f in env.food + env.hinges}

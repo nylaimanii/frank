@@ -75,7 +75,7 @@ def small_steps(where, lesson):
         if r["what"] == "passed the step": d["passed"] = True
         d |= dict(t1=r["t"], tries=r["attempts"])
     return dict(rows=[dict(name=d["name"], does=d["does"], first=pct(d["rates"][0]), best=pct(d["best"] or max(d["rates"])), last=pct(d["rates"][-1]), quizzes=len(d["rates"]), minutes=round(awake(d["t0"], d["t1"]) / 60), tries=f"{d['tries']:,}", passed=d["passed"])
-                      for d in out.values() if d["rates"]], back=back)
+                      for d in sorted(out.values(), key=lambda d: d["step"]) if d["rates"]], back=back)
 
 
 def split(quiz, runs):

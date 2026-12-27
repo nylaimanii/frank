@@ -139,6 +139,16 @@ CHANGES = [
          tell="His tongue was the biggest reason for failing in the 100-try counts.",
          did="Only touching the knife paid. Touching the food paid nothing by itself.", kind="rewards",
          before="72 to 78% for the real frank without it, last three quizzes", after="67 to 75% with it, five quizzes of 201 tries", worked="no, not used"),
+    dict(id="L07-air", lesson=7, title="food hanging from his tongue counted as in place", at="dec 27, 2:10 am", frog="the real frank",
+         wrong="When he pulled food sideways far enough, our code sent him to the knife, even when the food was hanging from his tongue in front of the board.",
+         tell="200 tries per food: food that started out of reach came 'in reach' about 60% of the time, but he passed only 1% of those. In 9 of 10 cases it was off its line at that moment, about 12 cm in the middle.",
+         did="In place now means lying on the board under the blade. We also tried practice tries that start with the food already on his tongue, and making it cost more to throw food off. Neither helped with out of reach food (1% before and after), so they are not in.", kind="fixing a mistake of ours",
+         before="1% of the out of reach tries (135 tries)", after="still 1% on a copy after about 1 million steps. It's a mistake fixed, not a win yet", worked="not by itself"),
+    dict(id="L07-split", lesson=7, title="step 3 split into three parts", at="dec 27, 2:10 am", frog="the real frank",
+         wrong="Step 3 was still too big a jump. He went from 37% to 43% at best and then stayed flat for most of an hour.",
+         tell="We split 600 tries by how far the knife has to slide to the cut: he passed about 72% under 1.5 cm, 38% up to 3 cm, 20% up to 4.5 cm, 7% up to 7 cm, and none beyond that.",
+         did="3a: the food is up to 3 cm off. 3b: up to 5 cm off. Then the whole step 3. The final test is still the full real cut.", kind="easier practice, same test",
+         before="41% on step 3, last quiz", after="see the table", worked="being tested now"),
 ]
 
 TECH = {

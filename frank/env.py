@@ -56,13 +56,14 @@ def unturn(q, p):
 class FrankEnv:
     """practice = share of tries that start with food right in front of him. Only the trainer uses it:
     tests and recordings always start from scratch."""
-    def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0., food=None, small=None):
+    def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0., food=None, small=None, near=None):
         self.seen = None
         self.game, self.opening = lesson == 4, lesson in (5, 6)
         self.things = THINGS.get(lesson, [])
         self.cutting = (food or CHOP[0]) if lesson == 7 else None
         self.food = [t for t in self.things if t not in HINGES]      # loose
         self.hinges = [t for t in self.things if t in HINGES]        # swings
+        self.near = near                                   # lesson 7: how far (m) the knife has to slide to the cut at most, None = anywhere. only for the smaller steps
         self.practice, self.small = practice, small        # small = a smaller step of a hard lesson, None = the whole thing
         if self.cutting:
             ps = cooking.CUTS[self.cutting]; self.food = [f"{self.cutting}_{k}" for k in range(len(ps))]
@@ -188,7 +189,10 @@ class FrankEnv:
             hi = np.where((hi < K - 1) & ~cut[i, np.minimum(hi, K - 2)], hi + 1, hi)
         a, b = p[i, lo], p[i, hi]
         long = np.linalg.norm(b[:, :3] - a[:, :3], axis=1) / 2 + (self.half[lo] + self.half[hi]) / 2
-        return dict(off=off[i, k], far=far[i, k], chunk=np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1), long=long)
+        chunk = np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1)
+        # in place means lying there, not hanging from his tongue in front of the board
+        astray = np.abs(chunk[:, 1] - cooking.LANE) + np.maximum(chunk[:, 2] - cooking.BOARD_Z - self.fat - .01, 0)
+        return dict(off=off[i, k], far=np.where(astray > .025, np.maximum(far[i, k], astray - .02), far[i, k]), chunk=chunk, long=long, astray=astray)
 
     def spot(self):
         """what to stand in front of. For the knife that's the next cut, not the handle: he pulls it toward himself, so then it lines up"""
@@ -328,6 +332,7 @@ class FrankEnv:
         if low.any():
             seam = self.rng.integers(0, len(self.half) - 1, k); at = -self.half.sum() + 2 * np.cumsum(self.half)[seam]
             dx = np.where(lv < 3, -at + self.rng.uniform(-.008, .008, k), dx)
+            if self.near: dx = np.where(lv == 3, -at + self.rng.uniform(-self.near, self.near, k), dx)
             j = i[(lv == 2) | (lv == 3)]; yaw = np.pi / 2 + self.rng.uniform(-.4, .4, len(j))
             self.s[j, 1] = -1.0 + self.rng.uniform(-.15, .15, len(j)); self.s[j, 2] = self.rng.uniform(.1, .35, len(j))
             self.s[j, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
@@ -581,13 +586,13 @@ class Classroom:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
     REVIEW = {4: [3], 5: [3, 4], 6: [3, 4, 5], 7: [3, 4, 5, 6]}
 
-    def __init__(self, n, lesson, seconds, share=.24, tape=None, extra=None, foods=None, small=None, **kw):
+    def __init__(self, n, lesson, seconds, share=.24, tape=None, extra=None, foods=None, small=None, near=None, **kw):
         """extra = {lesson: share of the frogs}, when some old lessons need more practice than others"""
         old = self.REVIEW.get(lesson, [3, 4] if lesson > 6 else [])
         old = {int(l): int(n * s) for l, s in extra.items() if int(l) < lesson} if extra else {l: int(n * share / len(old)) for l in old}
         today = n - sum(old.values()); foods = foods or (dict.fromkeys(CHOP, 1) if lesson == 7 else {None: 1})      # today's lesson, split over the foods if there are any. foods = {food: share}
         ends = np.round(np.cumsum([0, *foods.values()]) / sum(foods.values()) * today).astype(int); size = np.diff(ends)
-        self.envs = [FrankEnv(int(k), lesson, seconds, food=f, small=small, **kw) for k, f in zip(size, foods)] + [FrankEnv(k, l, BY_ID[l].get("seconds", 10), **kw) for l, k in old.items() if k]
+        self.envs = [FrankEnv(int(k), lesson, seconds, food=f, small=small, near=near, **kw) for k, f in zip(size, foods)] + [FrankEnv(k, l, BY_ID[l].get("seconds", 10), **kw) for l, k in old.items() if k]
         self.pool = ThreadPoolExecutor(len(self.envs))    # the rooms run side by side, physics doesn't need python
         self.n, self.main = n, today       # the first `main` frogs do today's lesson
         self.cut = np.cumsum([0] + [e.n for e in self.envs])

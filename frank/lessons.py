@@ -29,6 +29,11 @@ STEPS = {7: {
     2: dict(name="knife step 1, tomato", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(tomato=3, pickle=1), asks=["tomato"]),
     3: dict(name="knife step 1, lettuce", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(lettuce=3, tomato=1, pickle=1), asks=["lettuce"]),
     4: dict(name="knife step 2", does="food in place, he grabs the knife himself, cuts, lets the blade come up, cuts again", level=2, foods=_all, asks=list(_all)),
+    4.3: dict(name="knife step 3a, 3 cm off", does="the food starts up to 3 cm away from the blade, he grabs the knife, slides it there and cuts", level=3, near=.03, foods=_all, asks=list(_all)),
+    4.6: dict(name="knife step 3b, 5 cm off", does="the same, but up to 5 cm away", level=3, near=.05, foods=_all, asks=list(_all)),
     5: dict(name="knife step 3", does="he puts the food in place, then grabs the knife and cuts", level=3, foods=_all, asks=list(_all)),
     6: dict(name="knife step 4, the real thing", does="the full real cut from anywhere in the kitchen", level=4, foods=_all, asks=list(_all))}}
 PASS_STEP = .80
+
+
+def next_step(lesson, step): return min(s for s in STEPS[lesson] if s > step)
