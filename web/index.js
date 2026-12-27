@@ -254,7 +254,7 @@ function logPage() {
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
 function reading(c) {             // the clips of one lesson, oldest try first, the time lapse last
-  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || (a.tries ?? 0) - (b.tries ?? 0));
+  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || (a.tries ?? 0) - (b.tries ?? 0));
 }
 function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
   let k = sections.get(l.id);
