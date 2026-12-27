@@ -3,7 +3,7 @@
 import fs from 'node:fs'; import os from 'os'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 try { os.setPriority(10); } catch {}
-const [, , jobsF, out, cols = 6, rows = 2, width = 320] = process.argv, jobs = JSON.parse(fs.readFileSync(jobsF, 'utf8')), N = cols * rows, W = +width, H = W * 9 / 16, info = [];
+const [, , jobsF, out, cols = 6, rows = 2, width = 320] = process.argv, jobs = JSON.parse(fs.readFileSync(jobsF, 'utf8')), N = cols * rows, W = +width, H = Math.round(W * 9 / 16), info = [];
 fs.mkdirSync(out, { recursive: true });
 const lane = async (k, n) => {
   const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--force-color-profile=srgb'] }), p = await b.newPage({ viewport: { width: W, height: H } });

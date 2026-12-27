@@ -133,6 +133,7 @@ case 'wide': return this.aspect < 1 ? { pos: [p[0] * .9, -4.5, 1.75], at: [p[0] 
       case 'orbit': return { pos: add(q, this.front(65 * Math.sin(t * .28 - .9), 1.35, .32)), at: add(q, [0, 0, .06]), fov: 32 };
       case 'pov': { const h = norm(this.head[i]), e = add(q, [h[0] * .26, h[1] * .26, .16]); e[1] = Math.min(e[1], .54); return { pos: e, at: add(e, [h[0], h[1], -.12]), fov: 75, hide: true }; }
       case 'lock': return L();                                                                     // dead still. the default for a fail
+      case 'fixed': return { pos: this.ask.pos, at: this.ask.at, fov: this.ask.fov };              // one camera for a whole time lapse, set by timelapse.py
       case 'spot': return { pos: [.3, -2.7, .55], at: [.3, -.1, .19], fov: 30 };                     // same frame for every try, for the time lapse
       case 'push': { const k = ease((t - from) / Math.max(1, to - from)), m = this.ang[clamp(Math.round((from + to) / 2 * this.fps), 0, this.n - 1)][0] * .7; return { pos: add(p, this.front(m, mix(2.3, 1.15, k), mix(.3, .13, k))), at: add(q, [0, 0, .06]), fov: 30 }; }
       case 'whip': {                                                                               // looks at where he should have gone, then snaps to where he went

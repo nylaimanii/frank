@@ -1,0 +1,61 @@
+"""The saved tries as numbers, fast: where he is, how he's tilted, and what happens when. timelapse.py picks from these."""
+import json, zlib
+import numpy as np
+import fails
+from frank import tape
+from frank.env import quat_axes
+
+HZ = 50
+PAD = 20                                     # a practice try stops the instant he turns the stove on. hold that instant so the flame has time to come up
+pad = lambda L, m: L == 6 and m["end"] == "time" and any(h > .2 for h in m["hits"])
+
+
+def project(cam, p):
+    """Where a point lands on the screen. x and y go from -1 to 1 inside the picture."""
+    e, a = np.array(cam["pos"], float), np.array(cam["at"], float); f = a - e; f /= np.linalg.norm(f); r = np.cross(f, [0, 0, 1]); r /= np.linalg.norm(r); u = np.cross(r, f)
+    d = np.asarray(p, float) - e; z = np.maximum(d @ f, .05); k = 1 / np.tan(np.radians(cam["fov"] / 2)); return np.stack([d @ r / z * k * 9 / 16, d @ u / z * k], -1)
+
+
+def shape(pos, quat, cam):
+    ax = np.asarray(quat_axes(np.asarray(quat, float))); return pos, ax
+
+
+def one(m, raw):
+    k, nq = m["k"], m["nq"]; cut = 2 * k * nq * 2; q = np.cumsum(np.frombuffer(raw[:cut], np.int16).reshape(2 * k, nq), axis=0, dtype=np.int16) * tape.UNIT
+    a = np.frombuffer(raw[cut:], np.float16).reshape(k, 8).astype(float); return q[:, :3], q[:, 3:7] / np.maximum(np.linalg.norm(q[:, 3:7], axis=1, keepdims=True), 1e-6), a
+
+
+def practice(L, second):
+    """Every saved practice try of a lesson."""
+    out = []
+    with open(tape.folder(second) / f"L{L:02d}.bin", "rb") as f:
+        for m in tape.index(L, second):
+            if m["eased"] or m["seconds"] < .3: continue
+            f.seek(m["at"])
+            try: p, q, a = one(m, zlib.decompress(f.read(m["size"])))
+            except (zlib.error, ValueError): continue
+            if pad(L, m): p, q = np.concatenate([p, np.repeat(p[-1:], PAD, 0)]), np.concatenate([q, np.repeat(q[-1:], PAD, 0)])
+            out.append(dict(id=f"lapse/P{2 if second else 1}_L{L:02d}_{m['try']:07d}", lesson=L, attempt=m["try"], pos=p, quat=q, seconds=len(p) / HZ, end=m["end"], hits=[h for h in m["hits"] if h > .2], got=m["got"], good=m.get("good"), food=m.get("food"), tape=True))
+    return out
+
+
+def recorded(L, second):
+    out = []
+    for m in fails.index(lapse=second):
+        if m["lesson"] != L: continue
+        r = fails.load(m["id"]); ev = m["events"]; bad = next((e["type"] for e in ev if e["type"] in ("flipped", "out")), "time")
+        out.append(dict(id=m["id"], lesson=L, attempt=max(1, m["attempt"]), pos=np.array(r["pos"])[:, 0], quat=np.array(r["quat"])[:, 0], seconds=len(r["pos"]) / HZ, end=bad, hits=[e["t"] for e in ev if e["type"] == "reached"], got=sum(e["type"] == "reached" for e in ev), tape=False,
+                        bad=next((e["t"] for e in ev if e["type"] in ("flipped", "out")), None)))
+    return out
+
+
+CAMS = {1: dict(pos=[.3, -2.3, .6], at=[.3, 0, .12], fov=33), 2: dict(pos=[-.8, -2.9, .8], at=[-.6, -.4, .1], fov=31), 3: dict(pos=[.1, -2.8, .75], at=[.1, .1, .15], fov=27), 4: dict(pos=[0, -2.5, .8], at=[0, -.15, .1], fov=31),
+        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-.24, 1.26, 1.22], at=[-1.0, .35, .35], fov=44), "journey": dict(pos=[1.0, 1.25, 1.25], at=[-.3, .08, .15], fov=49, far=2.65)}
+
+
+def look(m, cam):
+    """Adds, for every instant of a try: where he is on the screen, which way he faces, how upright he is."""
+    if m.get("cam") is cam: return m
+    fwd, _, up = quat_axes(m["quat"]); s = project(cam, m["pos"]); to = np.array(cam["pos"]) - m["pos"]; to[:, 2] = 0; to /= np.maximum(np.linalg.norm(to, axis=1, keepdims=True), 1e-6)
+    dist = np.linalg.norm(np.array(cam["pos"]) - m["pos"], axis=1)
+    m.update(cam=cam, s=s, fwd=fwd, up=up[:, 2], face=(fwd * to).sum(1), seen=(np.abs(s[:, 0]) < .86) & (np.abs(s[:, 1]) < .8) & (dist > .9) & (dist < cam.get("far", 99))); return m

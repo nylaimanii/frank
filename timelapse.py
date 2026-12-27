@@ -1,198 +1,136 @@
-"""Nyla's time lapse: hundreds of different tries flying by in order, one locked wide camera, the real try number racing up.
-Flying (12x, a split second each) > slowing (6x, more of each try) > a real turning point at normal speed, held for a second > back up.
+"""The time lapses. Hundreds of different tries in order, one locked camera, the real try number in the corner.
+Every try picks up about where the last one left off, so he seems to keep moving while the number races. It slows down before a big moment,
+plays the moment at normal speed, holds a second and speeds up again. The moments are picked by hand (MOMENTS), the tries in between are not.
 
-  python timelapse.py --list 4      print the plan for one lesson (or journey) without filming
+  python timelapse.py 1             plan it and print what happens when
+  python timelapse.py 1 --draft     a small quick version to look at
+  python timelapse.py 1 --film      the real one, 1080p, into footage/timelapse/
+  python timelapse.py 1 --firsts    the first saved try where each thing happens
+  python timelapse.py 1 --score 8   after watching all of it. under 8 stays off the page
 
-Turning points come from frank_log.json and from the recordings. The two franks are never mixed.
+The two franks are never mixed in one video.
 """
-import argparse, json, math, time, zlib
+import argparse, json, subprocess, sys, time, zlib
 from pathlib import Path
-import fails
+import numpy as np
+import lapse
 from frank import tape
 from frank.lessons import BY_ID
 
 ROOT = Path(__file__).resolve().parent
-RUNS = ROOT / "runs"
-FPS, FLY, NEAR, LEAD, TAIL = 30, 12., 6., 6, 4       # tries it takes to slow down, and to take off again
-LIMIT = {"journey": 120}                               # seconds, longest
-FEW = 40                                               # with fewer tries than this it isn't a time lapse
-NAMES = dict(stuck="ends upside down", flipped="tips over", out="goes off the kitchen", none="stays up but doesn't reach anything", some="gets part of the way", passed="gets enough to pass")
+RUNS, OUT = ROOT / "runs", ROOT / "footage" / "timelapse"
+FPS = 30
+SECOND = {1, 2, 3, 4}                       # lessons where only the second frank has enough saved tries
+FLY = (4, 5.)                                # frames per try and speed when nothing changes
+BEFORE = [(5, 4.), (6, 3.2), (8, 2.4), (11, 1.6)]
+AFTER = [(9, 1.8), (6, 3.), (5, 4.)]
+SLOTS = 230                                  # tries that fly by, about
+MOMENTS = json.loads((ROOT / "moments.json").read_text()) if (ROOT / "moments.json").exists() else {}
 
 
-def passed_at(m, goal, spare=0):
-    if "good" in m:                                                         # knife skills and later: he passes when the food is done, however many cuts that took
-        h = [e["t"] for e in m["events"] if e["type"] == "reached"]; return h[-1] if m["good"] and h else None
-    return in_a_row(m, goal, spare)
+def load(L):
+    """Every try there is of one lesson, from one frank, in order."""
+    second = L in SECOND; T = lapse.practice(L, second) + (lapse.recorded(L, second) if L != 2 and L != 3 and L != 4 else []); seen = {}
+    for m in sorted(T, key=lambda m: (m["attempt"], m["tape"])): seen.setdefault(m["id"], lapse.look(m, lapse.CAMS[L]))
+    return list(seen.values())
 
 
-def in_a_row(m, goal, spare=0):
-    """When he got enough in a row to pass, before tipping over or leaving (the same rule as his quizzes). spare = seconds he has to stay up after."""
-    hit = [e["t"] for e in m["events"] if e["type"] == "reached"]; bad = next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "stuck")), 1e9)
-    return hit[goal - 1] if len(hit) >= goal and hit[goal - 1] + spare <= bad else None
+def journey():
+    """The real frank only, lessons 1 to 6. Few recordings at the start, then every saved try."""
+    T = []
+    for L in range(1, 7): T += [lapse.look(m, lapse.CAMS["journey"]) for m in lapse.recorded(L, False) + (lapse.practice(L, False) if L >= 5 else [])]
+    return sorted(T, key=lambda m: (m["attempt"], m["tape"]))
 
 
-def outcome(m, goal):
-    got = sum(e["type"] == "reached" for e in m["events"])
-    if got >= goal and passed_at(m, goal) is not None: return "passed"
-    return m["end"] if m["end"] in ("stuck", "out", "flipped") else "some" if got else "none"
+def did(m):
+    return bool(m.get("good")) if m["lesson"] == 7 and "good" in m and m["tape"] else len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1)
 
 
-def practice(L, second):
-    """Real practice tries, exactly as they happened (frank/tape.py). Leaves out the ones cut short when a lesson starts, and the ones that started close to the goal."""
-    ms, keep, goal = [], set(), BY_ID[L].get("goal", 1); helped = any(m["eased"] for m in tape.index(L, second))
-    begun = lambda m: L >= 7 and m["in_lesson"] > 300                       # from here on a try can end early for real, because the food is done or he threw it off the board
-    ok = lambda m: not m["eased"] and not (not begun(m) and m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
-    every = [m for m in tape.index(L, second) if not m["eased"] and not (m["end"] == "time" and m["seconds"] < 1 and not (m["hits"] and m["hits"][0] > .2))]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
-    # pick() is only a sample, so a "first" has to come from everything that was saved
-    for test in (lambda m: m["hits"] and m["hits"][0] > .2, lambda m: m["good"] if L >= 7 and "good" in m else m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
-        f = next((m for m in every if test(m)), None)
-        if f: rows.setdefault(f["try"], f); keep.add(f["try"])
-    for m in (rows[k] for k in sorted(rows)):
-        ms.append(dict(**({"good": m["good"], "food": m["food"]} if L >= 7 and "good" in m else {}), keep=m["try"] in keep, helped=helped, id=f"lapse/P{2 if second else 1}_L{L:02d}_{m['try']:07d}", lesson=L, attempt=m["try"], every=m["in_lesson"] <= tape.FIRST, steps=m["steps"], end=m["end"], seconds=m["seconds"], tag="practice", frank="second" if second else "first", source="practice",
-                       events=[dict(t=h, type="reached") for h in m["hits"]] + [dict(t=m["seconds"], type=m["end"])]))
-    return ms
+def ends(m):
+    t = m["seconds"] if m["tape"] else m.get("bad"); return m["end"] if m["end"] in ("flipped", "out") else "fine", t
 
 
-def finished(L, second):
-    f = tape.folder(second) / "turning_points.json" if second else ROOT / "video" / "turning_points.json"
-    try: return any(p["lesson"] == L and p.get("kind", p["id"].split("-")[1]) == "passed" for p in json.loads(f.read_text()))
-    except (OSError, ValueError, IndexError): return False
+def tally(T, a, b):
+    """What really happened in the saved tries from a to b. Not just the ones shown."""
+    S = [m for m in T if a <= m["attempt"] <= b]
+    if not S: return ""
+    n = len(S); fell = sum(ends(m)[0] == "flipped" for m in S); off = sum(ends(m)[0] == "out" for m in S); good = sum(len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1) if m["lesson"] != 7 else bool(m.get("good")) for m in S); pc = lambda x: f"{100 * x / n:.0f}%"
+    return f"out of {n:,} saved tries here, he falls in {pc(fell)}" + (f", goes off the edge in {pc(off)}" if off else "") + f", and does what he has to in {pc(good)}"
 
 
-def recorded(L, second):
-    seen = {}
-    for m in fails.index(lapse=second):
-        if m["lesson"] == L: seen.setdefault(max(1, m["attempt"]), dict(m, frank="second" if second else "first", source="recording", every=False, attempt=max(1, m["attempt"])))
-    return [seen[k] for k in sorted(seen)]
+def fly(T, a, b, plan, before, after, rng, ban):
+    """The tries between two moments: one per slot, picked so each starts where the last one ended. before and after are the states at both ends."""
+    pool = [m for m in T if a < m["attempt"] < b and m["id"] not in ban and m["seen"].mean() > .3]
+    if len(pool) < 3: return []
+    if len(plan) > len(pool): head, tail = len(AFTER), len(BEFORE); n = max(0, len(pool) - head - tail); plan = plan[:head][:len(pool)] + plan[head:head + n] + (plan[-tail:] if len(pool) > head + tail else [])
+    cuts = np.linspace(0, len(pool), len(plan) + 1).astype(int); layers = []
+    for (n, v), i, j in zip(plan, cuts[:-1], cuts[1:]):
+        win = pool[i:max(j, i + 1)]; one = win[rng.integers(len(win))]; kind = "did" if did(one) else ends(one)[0]; win = [win[x] for x in rng.permutation(len(win))[:40]]; S = []; span = n * v / FPS      # the kind of ending is drawn at random, so what you see fits what really happened
+        for m in win:
+            end, t = ends(m); last = m["seconds"] - .04
+            starts = ({max(0, round(last - span, 2))} if m["tape"] and did(m) and m["lesson"] >= 5 else set()) | {round(x, 2) for x in rng.uniform(0, max(.01, last - span), 6)} | {0.} | ({max(0, round(min(t, last) - span + (0 if m["tape"] else .25), 2))} if end != "fine" else set()) | {max(0, round(h - span * .6, 2)) for h in m["hits"][:3]}
+            for s in starts:
+                e = min(last, s + span); p, q = int(s * 50), int(e * 50)
+                if q - p < 4 or m["seen"][p:q + 1].mean() < .98: continue
+                hit = end != "fine" and s <= t <= e + .06; good = [h for h in m["hits"] if s <= h <= e]; fits = (kind == "did" and did(m) and good) or (kind == end and hit) or (kind == end == "fine" and not did(m))
+                S.append((m, s, e, p, q, .45 * (1 - m["face"][p:q + 1].mean()) - .9 * bool(fits) + .6 * (span - (e - s)) / span))
+        if S: layers.append(((n, v), S))
+    if not layers: return []
+    st = lambda S, k: tuple(np.array([m[key][x[k]] for x in S for m in [x[0]]]) for key in ("s", "fwd", "up"))
+    def step(A, B): return 3 * np.linalg.norm(A[0][:, None] - B[0][None], axis=2) + 1.1 * (1 - A[1] @ B[1].T) + .9 * np.abs(A[2][:, None] - B[2][None])
+    cost, back = None, []
+    for _, S in layers:
+        own = np.array([x[5] for x in S]); head = st(S, 3)
+        if cost is None: cost = own + (step(before, head)[0] if before is not None else 0); back.append(None)
+        else: c = cost[:, None] + step(st(prev, 4), head); k = c.argmin(0); cost = c.min(0) + own; back.append(k)
+        prev = S
+    if after is not None: cost = cost + step(st(prev, 4), after)[:, 0]
+    k = int(cost.argmin()); path = []
+    for (sp, S), b_ in zip(reversed(layers), reversed(back)): path.append((sp, S[k])); k = int(b_[k]) if b_ is not None else 0
+    return path[::-1]
 
 
-def tries(L):
-    """The tries to use, in order, all from one frank. The real one if there's enough of him."""
-    ls = sorted({m["lesson"] for m in fails.index()}); some = lambda ms, n: ms if len(ms) <= n else [ms[i] for i in sorted({round(j * (len(ms) - 1) / (n - 1)) for j in range(n)} | {i for i, m in enumerate(ms) if m.get("keep")})]
-    if L == "journey":
-        real = [m for l in ls if finished(l, False) for m in some(practice(l, False) or recorded(l, False), 250)]
-        saved = sum(len(practice(l, False)) >= FEW for l in ls if finished(l, False)); other = [m for l in ls if finished(l, True) for m in some(practice(l, True), 250)]; two = len({m["lesson"] for m in other}) > 1
-        # lessons 1 to 4 of the real frank only have a few recordings, so his journey has huge holes until there's more of him
-        return real if len(real) >= FEW and (saved >= 2 or not two) else other if two else []
-    for ms in (practice(L, False), recorded(L, False), practice(L, True) if finished(L, True) else [], recorded(L, True)):
-        if len(ms) >= FEW: return ms
-    return []
+def plan(key, ban=(), slots=SLOTS):
+    T = journey() if key == "journey" else load(key); M = MOMENTS[str(key)]; by = {m["id"]: m for m in T}; rng = np.random.default_rng(7); ids, frames, codes = [], [], []; idx = {}
+    def put(m, t): ids.append(m["id"]) if m["id"] not in idx else None; idx.setdefault(m["id"], len(ids) - 1); frames.append([idx[m["id"]], round(float(t), 3)])
+    state = lambda m, t: tuple(m[k][min(int(t * 50), len(m["up"]) - 1)][None] if k != "up" else np.array([m[k][min(int(t * 50), len(m["up"]) - 1)]]) for k in ("s", "fwd", "up"))
+    M = [dict(x, m=by[x["id"]]) for x in M]; M.sort(key=lambda x: x["m"]["attempt"]); gaps = [sum(a["m"]["attempt"] < m["attempt"] < b["m"]["attempt"] for m in T) for a, b in zip(M, M[1:])]; w = np.sqrt(np.maximum(gaps, 1)); w = w / w.sum()
+    for k, x in enumerate(M):
+        m = x["m"]; a, z = x["from"], min(x["to"], m["seconds"] - .03); start = len(frames)
+        for i in range(int(round((z - a) * FPS))): put(m, a + i / FPS)
+        for _ in range(int(round(x.get("hold", 0) * FPS))): put(m, z)
+        codes.append(dict(start=start, stop=len(frames), first_try=m["attempt"], last_try=m["attempt"], text=x["text"], moment=True))
+        if k + 1 == len(M): break
+        nx = M[k + 1]; n = max(len(AFTER) + len(BEFORE) + 4, int(slots * w[k])); start = len(frames)
+        path = fly(T, m["attempt"], nx["m"]["attempt"], AFTER + [FLY] * (n - len(AFTER) - len(BEFORE)) + BEFORE, state(m, z), state(nx["m"], nx["from"]), rng, set(ban) | {y["id"] for y in M})
+        for (f, v), (q, s, e, *_) in path:
+            for i in range(f): put(q, s + (e - s) * i / max(1, f - 1) if f * v / FPS > e - s else s + i * v / FPS)
+        if path: codes.append(dict(start=start, stop=len(frames), first_try=path[0][1][0]["attempt"], last_try=path[-1][1][0]["attempt"], text=tally(T, m["attempt"] + 1, nx["m"]["attempt"] - 1), moment=False))
+    sec = lambda f: round(f / FPS, 1); second = key in SECOND
+    return dict(key=key, ids=ids, frames=frames, codes=[dict({"from": sec(c.pop("start")), "to": sec(c.pop("stop"))}, **c) for c in codes], frank="second" if second else "first", source="practice", first=M[0]["m"]["attempt"], last=M[-1]["m"]["attempt"], had=len(T), moments=len(M), cam=lapse.CAMS[key])
 
 
-def back_up(m):
-    """Tips over and gets back on his feet: (tips, up again) in seconds."""
-    if m["source"] == "practice" or not any(e["type"] == "flipped" for e in m["events"]): return None
-    s = fails.signals(fails.load(m["id"])); down = None
-    for i, u in enumerate(s["up"][:s["stop"]]):
-        if down is None and u < -.2: down = i
-        elif down is not None and u > .8: return down / s["F"], i / s["F"]
+def wild(p):
+    """Tries where something flies faster than he could ever throw it. Those never go in."""
+    bad = set(); used = {}
+    for k, t in p["frames"]: used.setdefault(p["ids"][k], []).append(t)
+    for i, ts in used.items():
+        r = json.loads((RUNS / f"{i}.json").read_text()); a, b = int(min(ts) * 50), int(max(ts) * 50) + 2
+        for q in (r.get("props") or {}).values():
+            x = np.array(q["pos"])[max(0, a - 1):b]
+            if len(x) > 1 and np.linalg.norm(np.diff(x, axis=0), axis=1).max() * 50 > 9 or len(x) and x[:, 2].max() > 1.6: bad.add(i)
+    return bad
 
 
-def turning(ms, L):
-    """4 to 8 moments: {i, a, z, text}. a to z is the part played at normal speed, with a second after it."""
-    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: {4: "grabs something", 5: "opens something", 6: "turns the stove on", 7: "cuts something"}.get(m["lesson"], "gets to a target"); passes = lambda m: {5: "opens both, the fridge and the pickle jar", 6: "turns the stove on", 7: "finishes cutting the " + m.get("food", "food")}.get(m["lesson"])
-    first = lambda i: ("first time" if ms[i]["every"] else "first saved try") + (" this lesson" if ms[i]["every"] and ms[i]["lesson"] > 1 and L != "journey" else " this lesson where" if ms[i]["lesson"] > 1 and L != "journey" else "" if ms[i]["every"] else " where") + (", starting from the normal spot," if ms[i].get("helped") else ""); hit = lambda m: [e["t"] for e in m["events"] if e["type"] == "reached"]; bad = lambda m: next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "stuck")), None)
-    out = []; cut = lambda m, a, z: (max(0., a), min(z + 1, m["seconds"] - .05))
-    def add(rank, i, a, z, text): a, z = cut(ms[i], a, z); z = min(max(z, a + 3.5), a + 9, ms[i]["seconds"] - .05); a = max(0, min(a, z - 3.5)); out.append(dict(rank=rank, i=i, a=a, z=z, text=text))
-    lessons = sorted({m["lesson"] for m in ms}); of = {l: [i for i, m in enumerate(ms) if m["lesson"] == l] for l in lessons}
-    for l in lessons:
-        name = f" in {BY_ID[l]['title']}" if L == "journey" else ""
-        p = next((i for i in of[l] if passed_at(ms[i], goal(ms[i])) is not None), None)
-        if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if passed_at(ms[p], goal(ms[p])) - h[0] < 6.5 else passed_at(ms[p], goal(ms[p])) - 6, passed_at(ms[p], goal(ms[p])), f"{first(p)} he {passes(ms[p]) or f'passes{name}, {goal(ms[p])} in a row'}" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - passed_at(ms[p], goal(ms[p])):.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - passed_at(ms[p], goal(ms[p])) < 2 else ""))
-        if L == "journey": continue
-        g = next((i for i in of[l] if hit(ms[i]) and hit(ms[i])[0] > .2), None)      # before that the target was already under him when he started
-        if g is not None and g != p and l not in (2, 3): add(1, g, hit(ms[g])[0] - 2, hit(ms[g])[0], f"{first(g)} he {thing(ms[g])}")
-        up = next(((i, b) for i in of[l] for b in [back_up(ms[i])] if b and b[1] - b[0] < 5), None)
-        if up: add(2, up[0], up[1][0] - 1, up[1][1], f"{first(up[0])} he tips over and gets back up")
-        kinds = [outcome(ms[i], goal(ms[i])) for i in of[l]]; best = (0, 0, ""); n = 0                # weird phase: the longest run of the same thing
-        for j, k in enumerate(kinds):
-            n = n + 1 if j and kinds[j - 1] == k else 1
-            if k != "passed" and n > best[0]: best = (n, j, k)
-        if best[0] >= 5 and best[2] != max(set(kinds), key=kinds.count):
-            i = of[l][best[1] - best[0] // 2]; t = bad(ms[i]) or min(4, ms[i]["seconds"]); add(4, i, t - 1.8, t + .5, f"in the middle of {best[0]} in a row where he {NAMES[best[2]]}")
-        # after he can do it: the first streak, the worst slide, and the first time he goes off the edge
-        if p is not None:
-            j0 = of[l].index(p); run = slide = 0; streak = None; worst = (0, 0)
-            for j in range(j0, len(kinds)):
-                run = run + 1 if kinds[j] == "passed" else 0; slide = 0 if kinds[j] == "passed" else slide + 1
-                if run >= 5 and streak is None and passed_at(ms[of[l][j]], goal(ms[p]), 1.5) is not None: streak = j
-                if slide > worst[0]: worst = (slide, j)
-            if streak is not None and ms[0]["source"] != "practice": h = hit(ms[of[l][streak]]); add(3, of[l][streak], h[0] - 1.5, passed_at(ms[p], goal(ms[p])), "passes 5 tries in a row for the first time")
-            if worst[0] >= 3 and ms[0]["source"] != "practice": i = of[l][worst[1] - worst[0] // 2]; t = bad(ms[i]) or min(4, ms[i]["seconds"]); add(3, i, t - 2.5, t + .5, f"gets worse again, {worst[0]} in a row without passing")
-        long = next((i for i in of[l] if ms[i]["seconds"] >= 6 and bad(ms[i]) is None or (bad(ms[i]) or 0) >= 6), None)
-        if ms[0]["source"] == "practice" and long is not None and l == 1: add(2, long, 3, 6, f"{first(long)} he stays on his feet for 6 seconds")
-        off = next((i for i in of[l] if ms[i]["end"] == "out"), None)
-        if off is not None: t = next(e["t"] for e in ms[off]["events"] if e["type"] == "out"); add(5, off, t - 2.5, t + .3, f"{first(off)} he goes off the edge" + (". practice stops right there, so you don't see him drop" if ms[off]["source"] == "practice" else ""))
-    # the log knows the pass rate. those points belong to the first frank only
-    # and the second one has his own log
-    try: log = {l.get("lesson", l.get("id")): l["points"] for l in json.loads((ROOT / "video" / ("frank_log.json" if ms[0]["frank"] == "first" else "second_frank_log.json")).read_text())["lessons"]} if ms[0]["source"] == "practice" or ms[0]["frank"] == "first" else {}
-    except (OSError, ValueError, KeyError): log = {}
-    for l in lessons:
-        for q in log.get(l, []):
-            if q["kind"] not in ("got worse", "clicked", "first progress") or (L == "journey" and q["kind"] != "clicked") or "may just be luck" in q["text"]: continue
-            worse = q["kind"] == "got worse"; near = [i for i in of[l] if abs(ms[i]["steps"] - q["steps"]) < 700_000 and (outcome(ms[i], goal(ms[i])) == "passed") != worse]
-            if not near: continue
-            i = min(near, key=lambda i: (ms[i]["seconds"] < 2, abs(ms[i]["steps"] - q["steps"]))); m = ms[i]; h = hit(m); t = bad(m) if worse else passed_at(m, goal(m))
-            if t is None: continue
-            add(3 if q["kind"] == "clicked" else 5, i, t - (2 if worse else 4), t + (.5 if worse else 0), "a try from around this quiz: " * (ms[i]["source"] == "practice") + q["text"].rstrip("."))
-    end = next((i for i in range(len(ms) - 1, -1, -1) if outcome(ms[i], goal(ms[i])) == "passed" and ms[i]["end"] == "time" and ms[i]["seconds"] > (4 if ms[i]["lesson"] < 6 else 2)), None)
-    if end is not None: a = max(0, hit(ms[end])[0] - 2); last = dict(rank=-1, i=end, a=a, z=min(ms[end]["seconds"] - .05, a + 10), text=("a good try, start to finish" if a == 0 else "a good try") + f". he {passes(ms[end]) or {4: 'grabs', 5: 'opens'}.get(ms[end]['lesson'], 'gets to') + ' ' + str(len(hit(ms[end])))} in {ms[end]['seconds']:.0f} seconds")
-    keep = [last] if end is not None else []
-    for m in sorted(out, key=lambda m: m["rank"]):
-        if len(keep) < 8 and all(abs(m["i"] - k["i"]) >= (3 if L == "journey" else 4) for k in keep) and (end is None or m["i"] < end): keep.append(m)
-    return sorted(keep, key=lambda m: m["i"]), (end if end is not None else len(ms) - 1)
-
-
-def brief(marks, n, ms):
-    """The short version for the rough cut: the biggest n moments and the last good try, a few seconds of each."""
-    pick = sorted([m for m in marks if m["rank"] >= 0], key=lambda m: m["rank"]); pick = pick[:n] if n < 4 or len(pick) <= n else [pick[0], *[m for m in pick if m["rank"] == pick[0]["rank"]][1:][-(n - 1):]]; out = []
-    for m in marks:
-        if m["rank"] < 0: z = ms[m["i"]]["seconds"] - .05; out.append(dict(m, a=max(0, z - 5), z=z, text="the last 5 seconds of " * (z > 5) + m["text"].replace(", start to finish", "")))
-        elif any(m is x for x in pick): out.append(dict(m, a=max(m["a"], m["z"] - 5)))
-    return out
-
-
-def timeline(ms, L, short=False):
-    """Every frame of the video as [which try, second in that try], plus the timecodes."""
-    marks, end = turning(ms, L); LEAD, TAIL = (4, 2) if short else (globals()["LEAD"], globals()["TAIL"])
-    if short: marks = brief(marks, 4 if L == "journey" else 2, ms)
-    ms = ms[:end + 1]; at = {m["i"]: m for m in marks}; order = sorted(at); hold = sum(m["z"] - m["a"] for m in marks)
-    def closeness(i):                                                       # 0 = flying, 1 = right next to a moment
-        ahead = min((j - i for j in order if j > i), default=99); behind = min((i - j for j in order if j < i), default=99); k = max(0, 1 - (ahead - 1) / LEAD, 1 - (behind - 1) / TAIL); return k * k * (3 - 2 * k)
-    near = {i: closeness(i) for i in range(len(ms)) if i not in at}; slow = [i for i, k in near.items() if k > 0]; fly = [i for i, k in near.items() if k == 0]
-    longest = (45 if L == "journey" else 31) if short else LIMIT.get(L, 112); quick = .1                                  # a split second: 3 frames, up to 8 when there aren't many tries to show
-    shown = lambda k: quick + (.55 - quick) * k; left = lambda: longest - hold - 1.2 * len(marks) - sum(shown(near[i]) for i in slow)
-    while not short and quick < .27 and hold + 1.2 * len(marks) + sum(shown(k) for k in near.values()) < 75: quick += 1 / FPS
-    budget = left(); room = max(12, int(budget / shown(0)))
-    if len(fly) > room: fly = [fly[round(j * (len(fly) - 1) / (room - 1))] for j in range(room)]
-    use = sorted([*fly, *slow, *order]); frames, codes, ids = [], [], []; speed = lambda k: math.exp(math.log(FLY) + (math.log(NEAR) - math.log(FLY)) * k); v = speed(near.get(use[0], 1)); group = None
-    def flush():
-        nonlocal group
-        if group:
-            a, js = group; got = [outcome(ms[j], BY_ID[ms[j]["lesson"]].get("goal", 1)) for j in js]; k = max(set(got), key=lambda x: (got.count(x), x)); n = got.count(k)
-            top = sorted(set(got), key=lambda x: -got.count(x))[:2]; text = f"{NAMES[k]} every time" if n == len(got) and n > 1 else NAMES[k] if len(got) == 1 else f"{len(js)} tries shown, " + ", ".join(f"{NAMES[x]} in {got.count(x)}" for x in top); text = text.replace("doesn't reach anything", {4: "doesn't grab anything", 5: "doesn't open anything", 6: "doesn't turn it on", 7: "doesn't cut anything"}.get(ms[js[0]]["lesson"], "doesn't reach anything")) if len({ms[j]["lesson"] for j in js}) == 1 else text; codes.append(dict(start=a, stop=len(frames), first_try=ms[js[0]]["attempt"], last_try=ms[js[-1]]["attempt"], text=text, moment=False)); group = None
-    for i in use:
-        m = ms[i]; ids.append(m["id"]); k = len(ids) - 1; dur = m["seconds"] - .05
-        if i in at:
-            flush(); q = at[i]; start = len(frames); ramp = 21; ramps = lambda r: [math.exp(math.log(v) * (1 - (lambda x: x * x * (3 - 2 * x))((j + 1) / r))) for j in range(r)]
-            while ramp and sum(ramps(ramp)) / FPS > q["a"] + .15: ramp -= 1                          # never rush through the part that matters. the try before has already slowed to 2x
-            vs = ramps(ramp); t = max(0, q["a"] - sum(vs) / FPS)      # ease down to 1x, arriving right at the part that matters
-            for w in vs: t += w / FPS; frames.append([k, round(min(t, dur), 3)])
-            while t < q["z"]: t += 1 / FPS; frames.append([k, round(min(t, dur), 3)])
-            b = next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out")), 1e9)
-            if m["source"] == "practice" and b < q["z"] + .2 or dur - q["z"] < .1: frames += [[k, round(dur, 3)]] * FPS            # practice stops the instant he falls, so the second after is the last frame, held
-            codes.append(dict(start=start, stop=len(frames), first_try=m["attempt"], last_try=m["attempt"], text=q["text"], moment=True)); v = 1.
-        else:
-            c = near[i]; n = max(3, round(shown(c) * FPS)); goal_v = 2. if i + 1 in at else speed(c); vs = [math.exp(math.log(v) + (math.log(goal_v) - math.log(v)) * ((j + 1) / n)) for j in range(n)]; span = sum(vs) / FPS
-            if span > dur: vs = [w * dur / span for w in vs]; span = dur            # shorter than a split second at this speed: show all of it
-            e = [e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "reached")]; stop = min(dur, max(span, (e[0] if e else span) + .5)); t = max(0, stop - span)     # the split second where something happens
-            group = group or (len(frames), []); group[1].append(i)
-            for w in vs: t += w / FPS; frames.append([k, round(min(t, dur), 3)])
-            v = goal_v
-    flush(); sec = lambda f: round(f / FPS, 1)
-    names = lambda k: ", ".join(BY_ID[l]["title"] for l in sorted({m["lesson"] for m in ms if m["source"] == k})); mixed = None
-    if names("recording") and names("practice"): mixed = f"for {names('recording')}: recordings made between practice, not every try. For {names('practice')}: real practice tries, which stop the instant he falls"
-    return dict(mixed=mixed, ids=ids, frames=frames, codes=[dict({"from": sec(c.pop("start")), "to": sec(c.pop("stop"))}, **c) for c in codes], frank=ms[0]["frank"], source=ms[0]["source"], first=ms[0]["attempt"], last=ms[-1]["attempt"], had=len(ms), moments=len(marks))
+def steady(key):
+    """Plan it, open the tries, throw out the glitchy ones, and plan again until it's clean."""
+    ban = set()
+    for _ in range(6):
+        p = plan(key, ban); unpack(p["ids"]); bad = wild(p); hand = bad & {x["id"] for x in MOMENTS[str(key)]}
+        if hand: print("a moment picked by hand has something flying around:", hand)
+        if not bad - hand: return p
+        ban |= bad; tidy([i for i in p["ids"]])
+    return p
 
 
 clock = lambda s: f"{int(s // 60)}:{int(s % 60):02d}"
@@ -205,18 +143,7 @@ def lines(codes):
 
 def write_codes(f, title, p):
     who = "the real frank" if p["frank"] == "first" else "a second frank, trained from zero the same way. never mixed with the real one"
-    what = "real practice tries, as they happened" if p["source"] == "practice" else "recordings made between practice, not every try"
-    if p.get("mixed"): what = p["mixed"]
-    elif p["source"] == "practice": what += ". Every one of the first 500, then an even sample. Practice stops the instant he falls, so the pause after a fall is the last frame held for a second"
-    f.write_text("\n".join([f"# {title}", "", f"Who: {who}. What: {what}. {len(p['ids'])} different tries.", "", *(f"- {l}" for l in lines(p["codes"]))]) + "\n")
-
-
-def best(L, short=False):
-    for go in range(6):
-        try: s = tries(L); return timeline(s, L, short) if s else None
-        except (ValueError, EOFError):                                      # same thing, caught a file halfway
-            if go == 5: raise
-            time.sleep(3)
+    f.write_text("\n".join([f"# {title}", "", f"Who: {who}. {len(p['ids'])} different tries, all real, in order. The tries that fly by are picked so one flows into the next, and play about 5 times faster. The moments are at normal speed. When a try stops the instant he falls, the last frame is held.", "", *(f"- {l}" for l in lines(p["codes"]))]) + "\n")
 
 
 def _open(i):
@@ -228,6 +155,8 @@ def _open(i):
         except (OSError, ValueError, KeyError, zlib.error):
             if go == 5: raise
             time.sleep(3)
+    if lapse.pad(run["meta"]["lesson"], dict(end=run["meta"]["end"], hits=[e["t"] for e in run["meta"]["events"] if e["type"] == "reached"])):
+        n = len(run["pos"]); grow = lambda o: o + [o[-1]] * lapse.PAD if isinstance(o, list) and len(o) == n else {k: grow(v) for k, v in o.items()} if isinstance(o, dict) else o; run = {k: v if k == "meta" else grow(v) for k, v in run.items()}
     t.write_text(json.dumps(run, separators=(",", ":"))); t.replace(f)
 
 
@@ -241,7 +170,53 @@ def tidy(ids):
     for i in ids: i.startswith("lapse/") and (RUNS / f"{i}.json").unlink(missing_ok=True)
 
 
+def film(key, p, draft=False):
+    """Three pieces at once, then glued together."""
+    n = len(p["frames"]); at = [0, *[round(n * i / 3) for i in (1, 2)], n]; tmp = ROOT / "video" / ".clips"; tmp.mkdir(parents=True, exist_ok=True); parts = []; run = []
+    for i, (a, b) in enumerate(zip(at, at[1:])):
+        out = tmp / f"lapse_{key}_{'d' if draft else 'f'}{i}.mp4"; f = out.with_suffix(".json"); f.write_text(json.dumps([dict(ids=p["ids"], frames=p["frames"][a:b], cam=p["cam"], out=str(out), size=[640, 360] if draft else [1920, 1080])])); parts.append(out)
+        run.append(subprocess.Popen(["nice", "node", "film.mjs", "--jobs", str(f), *(["--samples", "1"] if draft else [])], cwd=ROOT))
+    if any([r.wait() for r in run]): raise SystemExit("filming failed")
+    lst = tmp / f"lapse_{key}.txt"; lst.write_text("".join(f"file '{x}'\n" for x in parts)); OUT.mkdir(parents=True, exist_ok=True); out = OUT / f"{NAME(key)}{'_draft' if draft else ''}.mp4"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", "-movflags", "+faststart", str(out)], check=True); return out
+
+
+NAME = lambda key: "lapse_journey" if key == "journey" else f"lapse_L{key:02d}"
+TITLE = lambda key: "from his first step to turning on the stove" if key == "journey" else BY_ID[key]["title"] + (", unfinished" if key == 7 else "")
+
+
+def laps(entry=None, key=None, score=None):
+    """footage/timelapse/laps.json: what catalog.py puts on the page."""
+    f = OUT / "laps.json"
+    try: L = json.loads(f.read_text())
+    except (OSError, ValueError): L = []
+    if entry: L = [e for e in L if e["file"] != entry["file"]] + [entry]
+    if score is not None:
+        for e in L: e.update(score=score) if e["moment"] == NAME(key) else None
+    order = ["lapse_journey"] + [NAME(i) for i in range(1, 12)]; L.sort(key=lambda e: order.index(e["moment"])); f.write_text(json.dumps(L, indent=1)); return L
+
+
+def entry(key, p):
+    who = "The real frank." if p["frank"] == "first" else "This is a second frank, trained from zero the same way, because the real one wasn't saving every try yet."
+    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why="You can see him get better with the sound off." if key != 7 else "He hasn't passed this one yet, so it stops where he is now.",
+                watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], timecodes=p["codes"], lesson=6 if key == "journey" else key, tries=p["last"], angle="wide", angle_why="one locked camera, close enough to see what he's doing", slow=1, speed="5x, normal speed for the big moments", posed=False, fact=None, step=None, extra=False, run=None,
+                secs=round(len(p["frames"]) / FPS, 1), frank=p["frank"], unfinished=key == 7, before_tongue_fix=True if key != 7 else "partly", score=None)
+
+
+def firsts(key):
+    T = load(key) if key != "journey" else journey(); goal = lambda m: BY_ID[m["lesson"]].get("goal", 1)
+    tests = dict(reaches=lambda m: m["hits"], passes=lambda m: len(m["hits"]) >= goal(m) if m["lesson"] != 7 else m.get("good"), edge=lambda m: m["end"] == "out", stays_up=lambda m: m["seconds"] >= 6 and ends(m)[0] == "fine")
+    for k, f in tests.items():
+        g = [m for m in T if f(m)]; s = [m for m in g if m["seen"].mean() > .97]; show = lambda m: (m["attempt"], m["id"], round(m["seconds"], 1), [round(h, 1) for h in m["hits"][:8]], m["end"])
+        print(k, len(g), "of", len(T), "| first ever saved:", *[show(m) for m in g[:1]], "| in the frame all the way:", *[show(m) for m in s[:3]], "... last:", *[show(m) for m in s[-3:]])
+
+
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--list", required=True); ap.add_argument("--short", action="store_true"); a = ap.parse_args(); L = a.list if a.list == "journey" else int(a.list); p = best(L, a.short)
-    if not p: print("not enough tries yet")
-    else: print(f"{len(p['frames']) / FPS:.0f} s, {len(p['ids'])} tries, {p['frank']} frank, {p['source']}, {p['moments']} moments"); print("\n".join(lines(p["codes"])))
+    ap = argparse.ArgumentParser(); ap.add_argument("key"); ap.add_argument("--draft", action="store_true"); ap.add_argument("--film", action="store_true"); ap.add_argument("--firsts", action="store_true"); ap.add_argument("--score", type=int); a = ap.parse_args(); key = a.key if a.key == "journey" else int(a.key)
+    if a.firsts: firsts(key)
+    elif a.score is not None: laps(key=key, score=a.score)
+    else:
+        p = steady(key); print(f"{len(p['frames']) / FPS:.0f} s, {len(p['ids'])} tries, {p['frank']} frank, {p['moments']} moments"); print("\n".join(lines(p["codes"])))
+        if a.draft or a.film: print(film(key, p, a.draft))
+        if a.film: e = entry(key, p); laps(e); write_codes(OUT / f"{NAME(key)}.md", e["title"], p)
+        tidy(p["ids"])

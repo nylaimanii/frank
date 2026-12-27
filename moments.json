@@ -1,0 +1,333 @@
+{
+ "1": [
+  {
+   "id": "L01_timelapse_0000000000",
+   "from": 0,
+   "to": 3.6,
+   "text": "his first try. he tips over and can't get back up",
+   "hold": 0
+  },
+  {
+   "id": "lapse/P2_L01_0000694",
+   "from": 0,
+   "to": 1.8,
+   "text": "reaches a target, then falls over",
+   "hold": 1
+  },
+  {
+   "id": "L01_timelapse_0000307200",
+   "from": 0,
+   "to": 3.4,
+   "text": "falls on his face and sits there",
+   "hold": 0
+  },
+  {
+   "id": "L01_timelapse_0000571392",
+   "from": 4.2,
+   "to": 9.2,
+   "text": "stays on his feet and reaches two targets in a row",
+   "hold": 0
+  },
+  {
+   "id": "L01_timelapse_0001898496",
+   "from": 0,
+   "to": 3.4,
+   "text": "he can still get it wrong. he ends up on his head",
+   "hold": 0
+  },
+  {
+   "id": "L01_timelapse_0001966080",
+   "from": 0,
+   "to": 5.5,
+   "text": "goes from target to target without falling",
+   "hold": 0.8
+  }
+ ],
+ "2": [
+  {
+   "id": "lapse/P2_L02_0040317",
+   "from": 0.3,
+   "to": 1.8,
+   "text": "goes off the front edge",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L02_0040476",
+   "from": 0,
+   "to": 4.2,
+   "text": "gets four targets and stays in the kitchen",
+   "hold": 0.6
+  },
+  {
+   "id": "lapse/P2_L02_0044284",
+   "from": 0,
+   "to": 1.68,
+   "text": "flips over backward",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L02_0052102",
+   "from": 2.6,
+   "to": 5,
+   "text": "flies off to the side and tips over",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L02_0061479",
+   "from": 2.0,
+   "to": 8.9,
+   "text": "four targets in a row, and never near the edge",
+   "hold": 0.6
+  }
+ ],
+ "3": [
+  {
+   "id": "lapse/P2_L03_0061636",
+   "from": 0,
+   "to": 1.6,
+   "text": "overshoots the first place he's sent to",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L03_0061776",
+   "from": 0,
+   "to": 5.2,
+   "text": "gets to three places, then tips over",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L03_0061927",
+   "from": 0,
+   "to": 2.6,
+   "text": "jumps straight up",
+   "hold": 0
+  },
+  {
+   "id": "lapse/P2_L03_0062170",
+   "from": 4.0,
+   "to": 6.1,
+   "text": "flips over between two places",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L03_0063303",
+   "from": 2.5,
+   "to": 6.94,
+   "text": "gets to the places, but still falls",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L03_0064562",
+   "from": 1.6,
+   "to": 9.9,
+   "text": "goes to five places in a row",
+   "hold": 0.6
+  }
+ ],
+ "4": [
+  {
+   "id": "lapse/P2_L04_0066111",
+   "from": 2.4,
+   "to": 4.44,
+   "text": "stands right next to the tomato and flips over",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L04_0068871",
+   "from": 0,
+   "to": 1.3,
+   "text": "jumps at the patty and goes off the edge",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L04_0071183",
+   "from": 6.1,
+   "to": 7.8,
+   "text": "gets the cheese with his tongue",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L04_0073906",
+   "from": 0,
+   "to": 2.36,
+   "text": "gets to the patty and falls over it",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P2_L04_0073478",
+   "from": 12.2,
+   "to": 15.9,
+   "text": "two in a row without falling",
+   "hold": 0.6
+  },
+  {
+   "id": "lapse/P2_L04_0083609",
+   "from": 12.6,
+   "to": 18.2,
+   "text": "grabs one thing after another and stays on his feet",
+   "hold": 0.8
+  }
+ ],
+ "5": [
+  {
+   "id": "L05_0012490752",
+   "from": 4.6,
+   "to": 8.4,
+   "text": "goes for the jar and never gets to it",
+   "hold": 0
+  },
+  {
+   "id": "L05_0013344768",
+   "from": 2.5,
+   "to": 6.6,
+   "text": "the lid goes flying",
+   "hold": 0
+  },
+  {
+   "id": "L05_0014352384",
+   "from": 0.6,
+   "to": 5.0,
+   "text": "gets the lid off and flips over",
+   "hold": 0
+  },
+  {
+   "id": "lapse/P1_L05_0110211",
+   "from": 1.0,
+   "to": 4.2,
+   "text": "jumps for the jar",
+   "hold": 0
+  },
+  {
+   "id": "lapse/P1_L05_0116024",
+   "from": 2.6,
+   "to": 6.46,
+   "text": "opens the fridge, then the jar",
+   "hold": 0.8
+  }
+ ],
+ "6": [
+  {
+   "id": "L06_0016220160_day_one",
+   "from": 2.0,
+   "to": 5.4,
+   "text": "his first recorded try. he falls over at the knob",
+   "hold": 0
+  },
+  {
+   "id": "L06_0016226304",
+   "from": 1.0,
+   "to": 5.0,
+   "text": "the fire comes on",
+   "hold": 0
+  },
+  {
+   "id": "lapse/P1_L06_0116643",
+   "from": 6.0,
+   "to": 8.32,
+   "text": "jumps away from the stove and flips",
+   "hold": 1
+  },
+  {
+   "id": "lapse/P1_L06_0117171",
+   "from": 0,
+   "to": 2.12,
+   "text": "runs at the stove and falls",
+   "hold": 1
+  },
+  {
+   "id": "L06_0016465920_passed",
+   "from": 2.6,
+   "to": 7.15,
+   "text": "turns the stove on. this is the try where he passed",
+   "hold": 0.6
+  }
+ ],
+ "journey": [
+  {
+   "id": "L01_0000000000_first_ever",
+   "from": 0,
+   "to": 4.8,
+   "text": "his first try ever",
+   "hold": 0
+  },
+  {
+   "id": "L01_0000104448",
+   "from": 0,
+   "to": 3.8,
+   "text": "the backflip",
+   "hold": 0
+  },
+  {
+   "id": "L03_0005283840_day_one",
+   "from": 3,
+   "to": 7.4,
+   "text": "he can walk to where he's sent",
+   "hold": 0
+  },
+  {
+   "id": "L04_0006807552_b",
+   "from": 13.2,
+   "to": 17,
+   "text": "walks past the food and flips over",
+   "hold": 0
+  },
+  {
+   "id": "lapse/P1_L05_0116024",
+   "from": 2.6,
+   "to": 6.46,
+   "text": "opens the fridge, then the jar",
+   "hold": 0
+  },
+  {
+   "id": "L06_0016465920_passed",
+   "from": 2.6,
+   "to": 7.15,
+   "text": "turns the stove on",
+   "hold": 0.8
+  }
+ ],
+ "7": [
+  {
+   "id": "L07_0016478208",
+   "from": 1.2,
+   "to": 5.2,
+   "text": "pulls the tomato off the counter and falls",
+   "hold": 0
+  },
+  {
+   "id": "L07_0019169280",
+   "from": 0,
+   "to": 3.9,
+   "text": "pulls the knife down lying on his back",
+   "hold": 0
+  },
+  {
+   "id": "L07_0028600320",
+   "from": 0,
+   "to": 3.8,
+   "text": "the lettuce goes over his head",
+   "hold": 0
+  },
+  {
+   "id": "L07_0036980736",
+   "from": 20.6,
+   "to": 24.8,
+   "text": "slices the tomato. this was the old cutting, where food came apart too easily",
+   "hold": 0
+  },
+  {
+   "id": "L07_0040040448",
+   "from": 0.6,
+   "to": 4.0,
+   "text": "the new cutting. the blade has to go all the way through",
+   "hold": 0
+  },
+  {
+   "id": "L07_0044482560",
+   "from": 0,
+   "to": 2.75,
+   "text": "cuts the tomato for real, starting right next to the knife",
+   "hold": 0.8
+  }
+ ]
+}

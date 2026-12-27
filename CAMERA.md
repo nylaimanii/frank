@@ -1,12 +1,14 @@
 # how to film frank
 
 ## nyla's rule, beats everything below
-- **Every moment gets a wide first**: whole counter, all of frank, camera locked. That's the main clip.
-- **Face, low and top are alternates** of exactly the same seconds, and only when they add something. Never one without its wide.
-- Low = a fall. Face = his reaction. Top = his path, or a gap to a target. Slow motion = a replay, only for the best fail of a lesson.
-- **The time lapse** is the same locked wide, hundreds of different tries in order. More about it at the bottom.
-- Posed is for the intro only, and it has no try number because it isn't a try.
-- `catalog.py` does all of this and writes down why each clip exists. If there's no reason, it doesn't get listed.
+- **Only clips worth putting in the video.** 10 per lesson at most, and the 10 best of everything at the top. The rest is hidden, never deleted.
+- **Every clip has a point:** a funny fail, a first time, a close call or a real win. Nothing happens, it's out.
+- **Setup, the moment, his reaction.** 2 seconds before, 2 seconds after, 5 to 12 seconds in total. Practice stops soon after he falls or finishes, so some are shorter.
+- **The main clip is the closer wide:** him and the thing he's using fill about half the picture, his whole body in it, his face and tongue on our side. One full wide of the whole kitchen is kept for every moment.
+- Low for falls, face for reactions, only when it's better that way. Smooth, no random moving.
+- **Watch every clip all the way, score it 1 to 10.** Under 8, film it again or drop it.
+
+How: the picks are in `footage/picks.json`. `catalog.py` films them, `--refilm NAME` films one again, and only a pick with a score of 8 or more gets on the page. A new pick has no score, so nothing goes up unseen.
 
 You're shooting a physical comedy with a straight face. The camera takes Frank completely seriously. That's why it's funny.
 
@@ -46,15 +48,18 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 - The final burger is mostly long, smooth shots. Slow, steady, quiet. He's an expert now and the camera knows it.
 
 ## the time lapse
-`timelapse.py` plans it from the data, `catalog.py` films it.
+`timelapse.py` makes it. The big moments are picked by hand in `moments.json`, the tries in between are picked so each one starts where the last one ended.
 
-- hundreds of different tries flying by in order. never one try sped up. the try number is always the real one
-- three speeds: 12x with a split second of each try, easing to 6x and then 2x near a turning point, and normal speed for the whole moment plus a second after. then it speeds up again
-- 4 to 8 moments, all found in the data: firsts, a weird phase, getting worse, a breakthrough. "first time" is only said when every try before it was saved (the first 500 of a lesson). after that it says "first saved try"
-- it ends on a good try at normal speed
-- one frank per time lapse, never both. the timecode list says which one
-- practice stops the instant he tips over, so the second after a fall is the last frame, held. the list says so
-- the timecodes are next to the video in a .md and in video/story.md
+- one per lesson and one for the whole way, 45 to 90 seconds
+- hundreds of different tries in order, never one try sped up. same locked camera, the try number is the only thing on screen
+- it flies through the tries where nothing changes, slows down before a big moment, plays it at normal speed, holds, and speeds up again
+- 4 to 6 big moments, each one looks different. it ends on him doing it right, at normal speed
+- how often he falls or gets it while it flies by is drawn at the true rate for that part. the true numbers are in the timecodes
+- no glitchy tries, none where he's off screen, blocked or far away
+- not passed yet means `unfinished`, and it goes at the bottom
+- one frank per time lapse, never both. the timecodes say which one
+- `timelapse.py 5 --draft`, watch it, `--film`, watch it again, `--score 8`. don't make the journey at the same time as 5 or 6
+- none for lesson 3: he got it in about 600 tries, so there's nothing to see change
 
 ## never
 Fake camera shake, zoom on every beat, meme sounds or pictures, any words at all, emoji, spinning transitions, cutting away before the reaction. If it feels like it's begging for a laugh, cut it.

@@ -20,7 +20,7 @@ export async function camera() {
   const flags = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--force-color-profile=srgb'] : ['--force-color-profile=srgb', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const o = { args: flags }; let b; try { b = await chromium.launch({ ...o, channel: 'chrome' }); } catch { b = await chromium.launch(o); }
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
-  await p.goto(URL_ + '/film.html'); await p.waitForFunction('window.ready', null, { timeout: 90000 }); return { b, p };
+  await p.goto(URL_ + '/film.html' + (arg('samples') ? '?n=' + arg('samples') : '')); await p.waitForFunction('window.ready', null, { timeout: 90000 }); return { b, p };
 }
 // slow = 4 means 4x slow motion.
 export async function film(p, { id, shot = 'wide', from = 0, to, at, slow = 1, zoom = 1, cam, name, out: file, width = W, height = H }) {
@@ -37,12 +37,12 @@ export async function film(p, { id, shot = 'wide', from = 0, to, at, slow = 1, z
   ff.stdin.end(); await done; fs.renameSync(tmp, out); console.log('filmed', path.basename(out)); return out;
 }
 // a time lapse: one frame after another, each from its own try. job = {ids: [run ids], frames: [[which id, second in it], ...], out}
-export async function flick(p, { ids, frames, out }) {
-  const v = p.viewportSize(); if (v.width !== 1920 || v.height !== 1080) await p.setViewportSize({ width: 1920, height: 1080 });
+export async function flick(p, { ids, frames, out, cam, size = [1920, 1080] }) {
+  const v = p.viewportSize(); if (v.width !== size[0] || v.height !== size[1]) await p.setViewportSize({ width: size[0], height: size[1] });
   fs.mkdirSync(path.dirname(out), { recursive: true }); const tmp = out.replace(/\.mp4$/, '.part.mp4');
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', 30, '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((ok, no) => { ff.on('close', c => c ? no(new Error('ffmpeg failed')) : ok()); ff.on('error', no); }); ff.stdin.on('error', () => {}); let cur = -1;
-  for (const [k, t] of frames) { if (k !== cur) { await p.evaluate(i => window.film.load(i, 'wide', 1), ids[k]); cur = k; } await p.evaluate(t => window.film.seek(t), t); if (!ff.stdin.write(await p.screenshot({ type: 'jpeg', quality: 93 }))) await new Promise(r => ff.stdin.once('drain', r)); }
+  for (const [k, t] of frames) { if (k !== cur) { await p.evaluate(([i, c]) => window.film.load(i, c ? 'fixed' : 'wide', 1, c ? { from: 0, cam: c } : undefined), [ids[k], cam]); cur = k; } await p.evaluate(t => window.film.seek(t), t); if (!ff.stdin.write(await p.screenshot({ type: 'jpeg', quality: 93 }))) await new Promise(r => ff.stdin.once('drain', r)); }
   ff.stdin.end(); await done; fs.renameSync(tmp, out); console.log('filmed', path.basename(out));
 }
 const read = f => { try { return fs.readFileSync(path.join(RUNS, f), 'utf8').trim().split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }); } catch { return []; } };
