@@ -286,8 +286,13 @@ function script(l) {              // one lesson. the words are redrawn when they
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
   part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
   const fixes = [...(l.id === 1 ? (log.before_mac ?? []).map(c => ({ ...c, frog: 'an earlier test frank, not this one' })) : []), ...(l.changes ?? [])].map(c => {
-    const d = el('div', 'fix'), s = c.short ?? c; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version, when there is one
-    for (const [a, b] of [['wrong', s.wrong], ['fix', s.did], ['before', s.before], ['after', s.after], ['did it work', s.worked]]) if (b && !/^not (known|measured)/.test(b)) { const p = P(b); p.prepend(el('i', '', a)); d.append(p); } return d;
+    const d = el('div', 'fix'), s = c.short ?? c, rest = []; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version. without it, long parts fold away under more
+    for (const [a, b] of [['wrong', s.wrong], ['fix', s.did], ['before', s.before], ['after', s.after], ['did it work', s.worked]]) {
+      const all = String(b ?? '').split(/(?<=[.!?])\s+(?=[A-Z0-9])/).filter(x => !/\w\/\w/.test(x)), cut = all.length > 3 ? 2 : 3, line = xs => { const p = P(xs.join(' ')); p.prepend(el('i', '', a)); return p; };
+      if (!b || !all.length || /^not (known|measured|a change)/.test(b)) continue;
+      d.append(line(all.slice(0, cut))); if (all.length > cut) rest.push(line(all.slice(cut)));
+    }
+    if (rest.length) d.append(fold('s' + c.id, 'more', ...rest)); return d;
   });
   part('what we changed', ...(!fixes.length && l.no_changes ? [P('Nothing. He got it by practicing.')] : fixes));      // blank until A says
   part('3 facts', ...(l.facts ?? []).slice(0, 3).map(x => P(x, 'fact')));
