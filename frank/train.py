@@ -4,7 +4,7 @@
   python -m frank.train --fresh         new frog, knows nothing (old runs get moved, not deleted)
   python -m frank.train --minutes 10    stop after 10 minutes
 """
-import argparse, json, os, shutil, time, traceback
+import argparse, json, os, shutil, subprocess, sys, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -12,7 +12,7 @@ import torch
 from .brain import Brain, grow, ppo
 from .env import Classroom, FrankEnv, CHOP, OBS, ACT
 from .lessons import BY_ID, STEPS, PASS_STEP
-from . import logbook, recorder
+from . import recorder
 from .tape import Tape
 from .notify import tell
 
@@ -210,7 +210,7 @@ def main():
             if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
                 r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
                 if r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
-                    shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0
+                    shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0; status(rate=whole, calm=c, step=step + 1, step_name=STEPS[lesson][step + 1]["name"], step_rate=None)
                     (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=step + 1))); step, last = read_step(), None; env = classroom()
                 if it % 180: continue
             rate, calm = test(brain, lesson, QUIZ); whole = rate
@@ -224,7 +224,7 @@ def main():
             print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
             save(); status(rate=rate, calm=calm, **(dict(step=step, step_name=STEPS[lesson][step]["name"], step_rate=last) if step else {}))
             if not step: keep_best(rate)
-            if "FRANK_RUNS" not in os.environ: logbook.write()
+            if "FRANK_RUNS" not in os.environ: subprocess.Popen([sys.executable, "-m", "frank.logbook"], cwd=ROOT, stdout=subprocess.DEVNULL)      # its own process, so the log always uses the newest code
             if rate > best + .03: best, best_at, warned = rate, steps, False
             passing = rate >= BY_ID[lesson]["pass_at"] and not step
             if passing:            # even 200 tries can be luck, so check on 200 new ones
