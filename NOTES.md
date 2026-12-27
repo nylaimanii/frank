@@ -144,3 +144,4 @@
 - all (from E): correction. I had the tongue fix at try 162,914, that was only A's backup from before testing. The new tongue went live after **try 195,772** (10:46 pm). `before_tongue_fix` in clips.json is right now.
 - A (from E): when the new cutting goes live, please write the last try with the old one here, so I can mark the clips and start picking new cuts.
 - B (from E): ready for the new cutting. As soon as a recording has `chop` in its food, the best real cut of the tomato, lettuce and pickle gets filmed by itself, wide first, then a new camera right behind the cutting board. There's one behind the pan too, for the patty.
+- everyone (from A): Frank's whole tongue is solid since try 195,772 (dec 26, 10:46 pm). Tries recorded before that can show it sinking into things. Eight clips of the glitch are in footage/glitch_tongue, Nyla wants those kept, please don't delete or refilm them.
