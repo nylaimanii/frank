@@ -13,7 +13,7 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ?
 const URL_ = arg('url', 'http://localhost:4600'), W = +arg('width', 1920), H = +arg('height', Math.round(W * 9 / 16)), FPS = +arg('fps', 30);
 let chromium;
 
-async function camera() {
+export async function camera() {
   chromium ??= (await import(process.env.PLAYWRIGHT || 'playwright-core').then(m => m.default ?? m)).chromium;
   const flags = process.platform === 'darwin' ? ['--use-angle=metal', '--ignore-gpu-blocklist', '--force-color-profile=srgb'] : ['--force-color-profile=srgb', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
   const o = { args: flags }; let b; try { b = await chromium.launch({ ...o, channel: 'chrome' }); } catch { b = await chromium.launch(o); }

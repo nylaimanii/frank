@@ -35,7 +35,7 @@ def practice(L, second):
     """Real practice tries, exactly as they happened (frank/tape.py). Leaves out the ones cut short when a lesson starts, and the ones that started close to the goal."""
     ms, keep, goal = [], set(), BY_ID[L].get("goal", 1); helped = any(m["eased"] for m in tape.index(L, second))
     ok = lambda m: not m["eased"] and not (m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
-    every = [m for m in tape.index(L, second) if not m["eased"]]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
+    every = [m for m in tape.index(L, second) if not m["eased"] and not (m["end"] == "time" and m["seconds"] < 1)]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
     # pick() is only a sample, so a "first" has to come from everything that was saved
     for test in (lambda m: m["got"] >= 1, lambda m: m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
         f = next((m for m in every if test(m)), None)
@@ -94,7 +94,7 @@ def turning(ms, L):
         if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if h[goal(ms[p]) - 1] - h[0] < 6.5 else h[goal(ms[p]) - 1] - 6, h[goal(ms[p]) - 1], f"{first(p)} he {passes(ms[p]) or f'passes{name}, {goal(ms[p])} in a row'}" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - h[goal(ms[p]) - 1]:.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - h[goal(ms[p]) - 1] < 2 else ""))
         if L == "journey": continue
         g = next((i for i in of[l] if hit(ms[i])), None)
-        if g is not None and g != p: add(1, g, hit(ms[g])[0] - 2, hit(ms[g])[0], f"{first(g)} he {thing(ms[g])}")
+        if g is not None and g != p and l not in (2, 3): add(1, g, hit(ms[g])[0] - 2, hit(ms[g])[0], f"{first(g)} he {thing(ms[g])}")
         up = next(((i, b) for i in of[l] for b in [back_up(ms[i])] if b and b[1] - b[0] < 5), None)
         if up: add(2, up[0], up[1][0] - 1, up[1][1], f"{first(up[0])} he tips over and gets back up")
         kinds = [outcome(ms[i], goal(ms[i])) for i in of[l]]; best = (0, 0, ""); n = 0                # weird phase: the longest run of the same thing
@@ -113,7 +113,7 @@ def turning(ms, L):
             if streak is not None and ms[0]["source"] != "practice": h = hit(ms[of[l][streak]]); add(3, of[l][streak], h[0] - 1.5, h[goal(ms[p]) - 1], "passes 5 tries in a row for the first time")
             if worst[0] >= 3 and ms[0]["source"] != "practice": i = of[l][worst[1] - worst[0] // 2]; t = bad(ms[i]) or min(4, ms[i]["seconds"]); add(3, i, t - 2.5, t + .5, f"gets worse again, {worst[0]} in a row without passing")
         long = next((i for i in of[l] if ms[i]["seconds"] >= 6 and bad(ms[i]) is None or (bad(ms[i]) or 0) >= 6), None)
-        if ms[0]["source"] == "practice" and long is not None: add(2, long, 3, 6, f"{first(long)} he stays on his feet for 6 seconds")
+        if ms[0]["source"] == "practice" and long is not None and l == 1: add(2, long, 3, 6, f"{first(long)} he stays on his feet for 6 seconds")
         off = next((i for i in of[l] if ms[i]["end"] == "out"), None)
         if off is not None: t = next(e["t"] for e in ms[off]["events"] if e["type"] == "out"); add(5, off, t - 2.5, t + .3, f"{first(off)} he goes off the edge" + (". practice stops right there, so you don't see him drop" if ms[off]["source"] == "practice" else ""))
     # the log knows the pass rate. those points belong to the first frank only
