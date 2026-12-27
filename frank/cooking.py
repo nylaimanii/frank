@@ -160,7 +160,7 @@ def under_blade(food, p, q, on, slit, angle, slide):
     cut_here = (k >= 0) & (np.abs(off) < .004); top = np.where(cut_here, np.minimum(top, full[i, k] - slit[i, k] * (full[i, k] - BOARD_Z)), top)
     rch = np.maximum(reach[i, piece], .05); edge = hz + rch * np.tan(angle) - .012 / np.cos(angle)
     return dict(x=x, k=k, off=off, cover=cover.any(1), piece=piece, top=top, edge=edge, meet=np.arctan((top - hz + .012) / rch), seams=seams, full=full,
-                gap=np.abs((b - a)[..., 0]), tall=np.where(here, tops, 0).max(1))
+                gap=np.abs((b - a)[..., 0]), tall=np.where(here, tops, 0).max(1), wide=wide, tops=np.where(here, tops, -9), rch=rch)
 
 
 class Food:

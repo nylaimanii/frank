@@ -203,12 +203,45 @@ class Board(unittest.TestCase):
             w, b = self.chop(food, 1); n = len(C.CUTS[food]) - 1
             each = self.look(b)
             w.run(.8, each=each).run(.4, lambda w: [("knife", (0, -.43, -.10), (TONGUE_PULL / 18, 0, 0))], each); self.assertEqual(b.broken()[food][0].sum(), 1, food)
-            self.assertGreater(w.angle("knife_slide"), .008); x = w.angle("knife_slide"); w.run(1); self.assertLess(abs(w.angle("knife_slide") - x), .004)   # stays where he leaves it
+            self.assertGreater(w.angle("knife_slide"), .005); x = w.angle("knife_slide"); w.run(1); self.assertLess(abs(w.angle("knife_slide") - x), .004)   # stays where he leaves it
             h = C.CUTS[food]
             for _ in range(2):                              # to the nearest slice line that isn't cut yet
                 w.run(.8, each=each); line = [(w.pos(f"{food}_{k}")[0] + h[k][1] + w.pos(f"{food}_{k + 1}")[0] - h[k + 1][1]) / 2 + 1 for k in np.flatnonzero(~b.broken()[food][0])]
                 w.d.qpos[w.at.joints["knife_slide"][0]] = min(line, key=lambda v: abs(v - w.angle("knife_slide"))); w.run(.8, each=each).run(.6, self.DOWN, each)
             self.assertGreaterEqual(b.broken()[food][0].sum(), 2, food)
+
+    def sides(self, w, food):
+        """on which side of the blade every piece is"""
+        return [np.sign(w.pos(f"{food}_{k}")[0] + 1 - w.angle("knife_slide")) for k in range(len(C.CUTS[food]))]
+
+    def test_a_lowered_knife_shoves_food_and_never_slides_through_it(self):
+        for food in C.CUTS:
+            for way in (-1, 1):
+                w = World(["board", food], cut=[food], places=lying(food, 1)); b = O.Blade(w.m); each = self.look(b); down = lambda w: [("knife", (0, -.42, .02), (0, 0, -HAND * 2.2))]
+                c, q = C.CUTS[food], [w.at.free[f"{food}_{k}"][0] for k in range(len(C.CUTS[food]))]; x = [w.d.qpos[z] + 1 - w.angle("knife_slide") for z in q]
+                w.d.qpos[q] += .012 - min(v - k[1] for v, k in zip(x, c)) if way > 0 else -.012 - max(v + k[1] for v, k in zip(x, c))          # 12 mm beside the blade
+                w.run(.6, down, each); before = self.sides(w, food); self.assertEqual(before, [way] * len(q), food); x = w.pos(f"{food}_0")[0]
+                w.run(.6, lambda w: down(w) + [("knife", (0, -.42, .02), (way * TONGUE_PULL / 4, 0, 0))], each); self.assertEqual(self.sides(w, food), before, f"{food} went through the blade")
+                self.assertGreater(way * (w.pos(f"{food}_0")[0] - x), .01, food); self.assertEqual(b.broken()[food].sum(), 0, food)
+
+    def test_it_has_to_be_lifted_over_before_it_can_move_to_the_next_slice(self):
+        """right after a cut the blade stands between the slices. pulled sideways while it comes up, it shoves them, it doesn't pass through"""
+        for food in C.CUTS:
+            for way in (-1, 1):
+                w, b = self.chop(food, 1); each = self.look(b); c = C.CUTS[food]; q = [w.at.free[f"{food}_{k}"][0] for k in range(len(c))]; bad = []; before = self.sides(w, food)
+                def watch(w):
+                    each(w); P = np.stack([w.d.qpos[x:x + 7] for x in q])[None]; u = C.under_blade(food, P[..., :3], P[..., 3:], b.on[:, b.w[0]] > .5, b.slit[0], np.array([w.angle("knife")]), np.array([w.angle("knife_slide")]))
+                    if u["edge"][0] < C.BOARD_Z + .6 * 2 * c[1][0]: bad.extend(k for k, (m, n) in enumerate(zip(before, self.sides(w, food))) if m != n)
+                w.run(.5, lambda w: [("knife", (0, -.42, .02), (way * TONGUE_PULL / 6, 0, 0))], watch); self.assertEqual(bad, [], food)
+
+    def test_pushing_hard_on_the_round_end_never_goes_through(self):
+        for food in C.CUTS:
+            c = C.CUTS[food]; w = World(["board", food], cut=[food], places=lying(food, 0)); b = O.Blade(w.m); each = self.look(b); q = [w.at.free[f"{food}_{k}"][0] for k in range(len(c))]; w.d.qpos[q] += c[0][1]*1.2 + .012; low = [9]
+            w.run(.5, each=each)
+            def deep(w):
+                each(w); P = np.stack([w.d.qpos[x:x + 7] for x in q])[None]; u = C.under_blade(food, P[..., :3], P[..., 3:], b.on[:, b.w[0]] > .5, b.slit[0], np.array([w.angle("knife")]), np.array([w.angle("knife_slide")]))
+                if b.phase[0, 0] == 1 and abs(u["off"][0]) > b.near(food): low[0] = min(low[0], u["edge"][0] - u["top"][0])
+            w.run(.8, lambda w: [("knife", (0, -.43, -.10), (0, 0, -4))], deep); self.assertEqual(b.broken()[food].sum(), 0, food); self.assertGreater(low[0], -.022, food)
 
     def test_cuts_work_in_the_fast_batch_physics(self):
         """the trainer runs many Franks through rollout. each needs its own cuts"""

@@ -196,6 +196,7 @@ class Blade:
     SUB = 2                             # physics steps between looks, 10 ms. a chop is quick
     BREAK = C.SKIN                      # metres the skin gives before it breaks. about 2 newtons on the handle
     NUDGE = .05                         # m/s. .25 knocked the lettuce off the board
+    FIRM = 8                            # how many more springs help when he pushes harder than the skin gives
     EDGE = .012                         # the edge is this far under the hinge
 
     def __init__(self, m, n=1):
@@ -207,7 +208,12 @@ class Blade:
         self.on = np.ones((n, m.neq)); z = lambda *a, t=float: np.zeros((n, len(self.foods), *a), t)
         self.over = z(t=bool)           # the blade is up above the food, ready
         self.phase = z(t=int)           # 0 not touching, 1 pressing on the skin, 2 inside, 3 on the board
-        self.seam = z(t=int); self.dent = z()
+        self.seam = z(t=int); self.dent = z(); self.was = np.full((n, len(self.foods)), -9.)      # was: height of the edge at the last look
+        mass = lambda b: m.body_subtreemass[m.body(b).id]
+        self.kg = [np.array([mass(f"{f}_{k}") for k in range(len(CUTS[f]))]) for f in self.foods]; self.knife_kg = mass("knife")
+        t = np.arange(16) * np.pi / 8; ring = np.stack([np.cos(t), np.sin(t), 0 * t], 1)            # points round both ends of every piece
+        self.rim = [np.array([np.concatenate([ring * [c[0], c[0], 0] + [0, 0, z * c[1]] for z in (-1, 1)]) for c in CUTS[f]]) for f in self.foods]
+        self.side = [np.zeros((n, len(CUTS[f]))) for f in self.foods]       # which side of the blade each piece was on when they last didn't touch
         self.slit = [np.zeros((n, len(w))) for w in self.w]      # how deep each cut is, 0..1
         self.made, self.rolled = np.zeros(n, int), False
         self.reset(np.arange(n))
@@ -219,8 +225,8 @@ class Blade:
 
     def reset(self, i):
         self.on[i] = 1; self.on[np.ix_(np.atleast_1d(i), [*self.hold, self.drag])] = 0
-        self.over[i] = False; self.phase[i] = 0; self.dent[i] = 0; self.made[i] = 0
-        for s in self.slit: s[i] = 0
+        self.over[i] = False; self.phase[i] = 0; self.was[i] = -9; self.dent[i] = 0; self.made[i] = 0
+        for s in self.slit + self.side: s[i] = 0
 
     def broken(self):
         """for cooking.Food.step(cuts=...)"""
@@ -238,6 +244,31 @@ class Blade:
         if not self.rolled: self.made += self.touch(qpos, qvel)
         made, self.made, self.rolled = self.made, np.zeros(self.n, int), False
         return made
+
+    def past(self, f, P, x, a):
+        """how far each piece sticks out left and right of the blade, counting only what's higher than the edge. P (pieces, 7). Both above 0: the blade is inside it"""
+        K = len(P); w = C._turn(np.repeat(P[:, 3:], 32, 0), self.rim[f].reshape(-1, 3)).reshape(K, 32, 3) + P[:, None, :3]
+        hy, hz = C.HINGES["knife"]["at"][1:]; reach = hy - w[..., 1]; on = (reach > .02) & (reach < .35) & (w[..., 2] > hz + reach * np.tan(a) - self.EDGE / np.cos(a) + .002)
+        d = w[..., 0] - x; return np.where(on, -d, -9).max(1), np.where(on, d, -9).max(1)
+
+    def _keep_out(self, f, e, P, x, a, slide, ad, qvel, skip):
+        """the blade is solid, for whatever is beside it. They push each other: the food stops against the blade, or the blade takes it along, heavy against light"""
+        left, right = self.past(f, P[e], x, a); inside = (left > -.0025) & (right > -.0025); inside[list(skip)] = False; mem = self.side[f][e]; done = set()
+        mem[~inside] = np.sign(P[e, ~inside, 0] - x)
+        for q in np.flatnonzero(inside):
+            if q in done: continue
+            ps = list(self._chunk(f, e, q)); done.update(ps); s = mem[ps]
+            if set(ps) & set(skip) or not s.all(): continue            # not seen apart yet: a start with the blade already in it
+            side = s[0] if s[0] and (s == s[0]).all() else (1 if left[ps].max() < right[ps].max() else -1)
+            deep = (left if side > 0 else right)[ps].max() + .0025; kg = self.kg[f][ps].sum(); v = np.mean([qvel[e, ad[z][1]] for z in ps]); vk = qvel[e, slide]
+            both = (kg * v + self.knife_kg * vk) / (kg + self.knife_kg) if side * (v - vk) < 0 else None
+            if both is not None: v = vk = both
+            apart = max(0, min(.5, deep / .02) - side * (v - vk)); share = self.knife_kg / (kg + self.knife_kg); qvel[e, slide] = vk - side * apart * (1 - share)
+            for z in ps: qvel[e, ad[z][1]] = v + side * apart * share
+
+    def _together(self, f, e, ps, ad, qvel):
+        """the blade sits in the food: sideways they move as one, and the weight of both counts"""
+        s = self.at.joints["knife_slide"][1]; kg = self.kg[f][ps]; v = (self.knife_kg * qvel[e, s] + (kg * [qvel[e, ad[z][1]] for z in ps]).sum()) / (self.knife_kg + kg.sum()); qvel[e, s] = v; return v
 
     def _aside(self, side, vx=0):
         """how fast food slips away from the blade when it isn't being cut. Slowly, or when the blade is beside it, as fast as the knife comes"""
@@ -260,42 +291,40 @@ class Blade:
             u = C.under_blade(food, P[..., :3], P[..., 3:], on, self.slit[f], a, sx)
             ph, near = self.phase[:, f], self.near(food); self.dent[:, f] = 0
             busy = np.flatnonzero((u["cover"] & (u["edge"] < u["top"] + .004)) | (ph > 0))
+            free = np.ones(self.n, bool); free[busy] = False; self.side[f][free] = np.sign(P[free, :, 0] - u["x"][free, None])
             self.over[:, f] |= u["edge"] > u["tall"]
             for e in busy:
-                k, off, top, edge = int(u["k"][e]), u["off"][e], u["top"][e], u["edge"][e]; good = k >= 0 and abs(off) < near
+                k, off, top, edge = int(u["k"][e]), u["off"][e], u["top"][e], u["edge"][e]; good = k >= 0 and abs(off) < near; mine = []; fresh = False
                 def push(ps, v, stop=False):
                     for q in ps:
                         d = ad[q][1]; qvel[e, d] = v
                         if stop: qvel[e, d + 1] = 0; qvel[e, d + 3:d + 6] = 0
                 if ph[e] == 0:
-                    if not (u["cover"][e] and edge < top): continue
-                    if self.over[e, f]: ph[e] = 1; self.over[e, f] = False
-                    else: push(self._chunk(f, e, u["piece"][e]), self._aside(P[e, u["piece"][e], 0] - u["x"][e], vx[e])); continue       # food pushed against the side of the blade
+                    if u["cover"][e] and edge < top and self.was[e, f] > top - .003: ph[e] = 1; self.over[e, f] = False      # it came from above
                 if ph[e] == 1:
                     if not u["cover"][e] or edge > top + .003: ph[e] = 0; self.over[e, f] = True; continue
-                    self.dent[e, f] = max(0, top - edge); ps = self._chunk(f, e, u["piece"][e])
+                    self.dent[e, f] = max(0, top - edge); ps = mine = list(self._chunk(f, e, u["piece"][e]))
                     if good:
-                        push(ps, vx[e] - np.clip(off / .03, -.25, .25), True)
+                        push(ps, self._together(f, e, ps, ad, qvel) - np.clip(off / .03, -.25, .25), True)
                         if top - edge > self.BREAK and abs(off) < .003: ph[e] = 2; self.seam[e, f] = k
-                    else: push(ps, self._aside(P[e, ps, 0].mean() - u["x"][e]))
-                    if ph[e] == 1: self.on[e, self.hold[int(np.clip(u["meet"][e] / .0125, 0, len(HOLDS) - 1))]] = 1
+                    else: push(ps, self._aside(P[e, ps, 0].mean() - u["x"][e]) * (1 + 2 * np.clip((top - edge) / self.BREAK - .5, 0, 1)))        # the harder he presses, the faster it slips out. .15 at most
+                    if ph[e] == 1:                                   # the skin. Past what it gives and still no slice line there: it doesn't let the blade in, however hard he pushes
+                        j = int(np.clip(u["meet"][e] / .0125, 0, len(HOLDS) - 1)); hard = int(np.clip((top - edge - self.BREAK - .008 * good) / .001, 0, self.FIRM)); self.on[e, self.hold[j:j + 1 + hard]] = 1
                 if ph[e] == 2:
                     k = self.seam[e, f]; off = u["seams"][e, k] - u["x"][e]; r2 = u["full"][e, k] - C.BOARD_Z
                     if edge > u["full"][e, k] + .003: ph[e] = 0; self.over[e, f] = True; continue
-                    push(self._chunk(f, e, k), vx[e] - np.clip(off / .03, -.2, .2), True)
+                    mine = list(self._chunk(f, e, k)); push(mine, self._together(f, e, mine, ad, qvel) - np.clip(off / .03, -.2, .2), True)
                     self.slit[f][e, k] = max(self.slit[f][e, k], min(1, (u["full"][e, k] - edge) / r2)); self.on[e, self.drag] = 1
                     if a[e] < .014:
-                        self.on[e, self.w[f][k]] = 0; self.on[e, self.drag] = 0; self.slit[f][e, k] = 1; made[e] += 1; ph[e] = 3
+                        self.on[e, self.w[f][k]] = 0; self.on[e, self.drag] = 0; self.slit[f][e, k] = 1; made[e] += 1; ph[e] = 3; fresh = True
                         for side, ps in ((-1, self._chunk(f, e, k)), (1, self._chunk(f, e, k + 1))):
                             push(ps, .12 * side)
                             if len(ps) == 1: self._topple(food, e, ps[0], side, qpos, qvel, ad)
                 elif ph[e] == 3:
                     k = self.seam[e, f]
                     if a[e] > .10: ph[e] = 0
-                    elif u["gap"][e, k] < .006:                       # the blade is 5 mm thick, there's no room for the slices where it is
-                        for side, q in ((-1, k), (1, k + 1)):
-                            ps = self._chunk(f, e, q)
-                            for z in ps: qvel[e, ad[z][1]] = side * max(.10, side * qvel[e, ad[z][1]])
+                if not fresh: self._keep_out(f, e, P, u["x"][e], a[e], self.at.joints["knife_slide"][1], ad, qvel, mine)
+            self.was[:, f] = u["edge"]
             self.over[:, f] &= (a > .03) | (u["edge"] > u["tall"])         # all the way down, he has to lift it again first
         return made
 
