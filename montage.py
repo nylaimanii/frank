@@ -59,7 +59,7 @@ def lesson_cut(clips, L):
     for e in main:
         if e["type"] in ("fail", "almost"): out += both(mine, e, n); n += 1
         elif e["type"] == "progress" and "before_after" not in e["file"] or "_gets_it_" in e["file"]: out.append(used(e))
-    return out + [used(e) for e in main if e["type"] == "time lapse"] + [used(e) for e in main if e["type"] == "win" and "_gets_it_" not in e["file"]]
+    return out + [used(e) for e in main if e["type"] == "time lapse"] + [c for e in main if e["type"] == "win" and "_gets_it_" not in e["file"] for c in (both(mine, e, 0) if "_step_" in e["file"] else [used(e)])]
 
 
 def fail_reel(clips, moments):

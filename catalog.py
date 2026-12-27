@@ -19,7 +19,7 @@ montage.WORKERS = 2
 ANGLE = dict(
     wide="whole counter and all of frank, so you can see what he's trying to do", follow="moves with him, so the target and the edge stay in the picture", lock="the camera doesn't move, so all the movement is his",
     low="floor level, because that's where he falls", face="close, for his reaction", top="from above, so you can see the path he takes", orbit="slow arc, to see him from more sides",
-    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are")
+    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are", shoulder="from behind him, so you see what he's working on")
 ONE = dict(first_ever="the first try ever", day_one="first try at a new lesson", passed="the run where he passed")
 STEPS = [(1, "get the food out of the fridge", 5), (2, "chop the lettuce, slice the tomato", 7), (3, "open the jar, get a whole pickle out, slice it", 7), (4, "turn on the stove", 6), (5, "salt and pepper on both sides of the patty", 8),
          (6, "cook the patty, flip it, melt the cheese", 8), (7, "toast both buns, cut side down", 9), (8, "ketchup on one bun, mustard on the other", 9), (9, "stack it", 10), (10, "put the burger on the plate", 10)]
@@ -66,13 +66,29 @@ def moment(r, key, type_, title, what, why, a=0, z=None, at=None, alts=(), watch
     for shot, slow, adds in [("wide", 1, ""), *alts]:
         job = dict(id=r["id"], shot=shot, to=z, slow=slow, **{"from": a}); at is not None and job.update(at=at); wide = shot == "wide"
         out.append(dict(file=f"L{r['lesson']:02d}/{mid}_{'slow' if slow > 1 else shot}.mp4", moment=mid, wide=None if wide else f"L{r['lesson']:02d}/{mid}_wide.mp4", group=BY_ID[r["lesson"]]["title"], type=type_,
-                        title=title if wide else f"{title}, {'slow motion' if slow > 1 else 'his face' if shot == 'face' else 'from the floor' if shot == 'low' else 'from above'}", what=what if wide else what + " Same seconds as the wide.",
+                        title=title if wide else f"{title}, {'slow motion' if slow > 1 else 'his face' if shot == 'face' else 'from the floor' if shot == 'low' else 'over his shoulder' if shot == 'shoulder' else 'from above'}", what=what if wide else what + " Same seconds as the wide.",
                         why=why if wide else adds, watch=[dict(w, t=round(w["t"] * slow, 1)) for w in see], lesson=r["lesson"], tries=tries(r), angle=shot, angle_why="slowed down 4 times, only as a replay after the wide" if slow > 1 else ANGLE[shot],
                         slow=slow, speed=None, posed=False, fact=None, step=None, extra=extra, secs=round((z - a) * slow, 1), run=r["id"], job=job))
     return out
 
 
 FACE, LOW, TOP = ("face", 1, "His reaction."), ("low", 1, "The fall looks big from down here."), ("top", 1, "Shows the path he takes.")
+
+
+# things he does with one prop. what -> (key, title, what happens, which burger step it belongs to, alternates)
+DOES = dict(jar_lid=("jar", "opening the pickle jar", "He sticks his tongue to the lid and pulls it off the jar.", "The start of burger step 3. He can open the jar, but he can't get the pickle out yet.", [("low", 1, "You can see his tongue stick to the lid."), ("shoulder", 1, "What he sees while he does it.")]),
+            fridge_door=("fridge", "opening the fridge", "He pulls the fridge door open.", "The start of burger step 1. He can open the fridge, but he can't take the food out yet.", [("shoulder", 1, "You can see the food inside when the door swings open."), ("face", 1, "His face right at the handle.")]))
+
+
+def does(r):
+    """A close up of each thing he opens, wide first, from the try where he passes."""
+    out = []
+    for e in r["events"]:
+        if e["type"] == "reached" and e.get("what") in DOES:
+            key, title, what, why, alts = DOES[e["what"]]; out += moment(r, f"step_{key}", "win", title, what, why, e["t"] - 2.5, e["t"] + 1.5, None, alts, [dict(t=round(min(e["t"], 2.5), 1), see=f"{OPEN[e['what']]} is open")])
+    for e in out:
+        if e["wide"]: e["angle_why"] = e["why"][:1].lower() + e["why"][1:].rstrip(".")
+    return out
 
 
 def fail(r, m, rank=None):
@@ -111,7 +127,7 @@ def lesson_set(L, runs, moments):
             out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'opens the fridge and the pickle jar' if L == 5 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'} without falling, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else f"target number {goal}")]); break
     else: missing.append("the first time he gets it")
     if done:
-        p = done[-1]; out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
+        p = done[-1]; out += does(p); out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
         e = base(p, f"L{L:02d}/L{L:02d}_before_after", "progress", "before and after", f"Try {tries(first):,}, then try {tries(p):,}, from the same spot.", "The whole lesson in a few seconds."); x = min(5, first["seconds"])
         e.update(parts=[(first, x, 1), (p, 5, 1)], secs=round(x + 5, 1), watch=[dict(t=0, see=f"try {tries(first):,}"), dict(t=round(x, 1), see=f"try {tries(p):,}")]); out.append(e)
     else: missing += ["him doing it well", "before and after"]
