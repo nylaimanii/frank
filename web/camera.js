@@ -106,9 +106,10 @@ export class Cameras {
         let sum = 0, W = 0, bad = false;
         for (const [k, i] of S.entries()) {
           const e = add(ctr(i), mul(dir, gap[k])); if (e[2] < .04) e[2] = .04; if ([COUNTER, FRIDGE].some((B, k) => e[0] > B.x[0] - .1 && e[0] < B.x[1] + .1 && e[1] > B.y[0] - .1 && e[1] < B.y[1] + .1 && e[2] < B.z[1] + (k ? .1 : .42))) { bad = true; break; }
-          const j = Math.min(i, this.fall), h = headAt(j), to = norm(sub(e, h.head)), see = clamp((dot(h.f, to) + .25) / .95, 0, 1), w = Math.abs(i / F - this.at) < 1 ? 3 : 1, T = R.tongue?.out?.[j] > .04 ? R.tongue.tip[j] : h.head;
+          const j = Math.min(i, this.fall), h = headAt(j), drop = low || face ? [] : this.fallen(j), look = drop.length ? norm(add(mul(h.f, .5), norm(sub(drop[0][0], h.head)))) : h.f, to = norm(sub(e, h.head)), see = clamp((dot(look, to) + .25) / .95, 0, 1), w = Math.abs(i / F - this.at) < 1 ? 3 : 1, T = R.tongue?.out?.[j] > .04 ? R.tongue.tip[j] : h.head;
           const part = n => R.pos[j][R.bodies.indexOf(n)], block = .4 * hit(e, h.head) + .15 * hit(e, T) + .1 * hit(e, part('l_hand')) + .1 * hit(e, part('r_hand')) + .125 * hit(e, part('l_foot')) + .125 * hit(e, part('r_foot'));
-          sum += w * (see - 3 * block); W += w;
+          const hid = drop.length ? drop.filter(([q]) => [[R.pos[j][0], .19], [h.head, .15]].some(([c, r]) => { const d = sub(e, q), k = clamp(dot(sub(c, q), d) / dot(d, d), 0, 1); return len(sub(add(q, mul(d, k)), c)) < r; })).length / drop.length : 0;      // he looks at food that fell, so the side he turns to counts, and he shouldn't be in front of it
+          sum += w * (see - 3 * block - 1.2 * hid); W += w;
         }
         if (bad) continue; let front = 0; for (const k of [0, S.length >> 1, S.length - 1]) { const o = ctr(S[k]), e = add(o, mul(dir, gap[k])), h = gap[k] * th; for (const u of [-.9, -.6, -.3, 0, .3, .6, .9]) for (const v of [-.7, 0, .7]) front += hit(e, add(o, add(mul(rt, u * h * this.aspect), mul(up, v * h))), .25); }
         const score = sum / W - 1.5 * front / 63 + (bolt ? .1 : 0) - .12 * Math.max(0, dist - 1.4) - .0015 * Math.max(0, Math.abs(az) - 60) - (el > 30 ? .08 : 0);
