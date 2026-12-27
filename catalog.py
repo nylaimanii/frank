@@ -221,6 +221,31 @@ def intro(p):
     return out
 
 
+# C filmed these. (file, run, from, title, what you can see)
+CHEF = [("1_confident", "L07_0024066048", 0, "sets off confident", "He sets off for the knife with his chin up. This try fails."),
+        ("2_freeze_look_never_happened", "L07_0024066048", 8.8, "drops the lettuce and freezes", "The lettuce comes off the board and lands on the floor by his feet. He stops moving."),
+        ("3_sad_after_7_fails", "L07_0020404224", 4.4, "sad about the pickle", "He pulls the pickle off the board and it lands on the floor. He sits there looking down, with his mouth turned down. It's his 7th recorded fail in a row."),
+        ("4_smug", "L07_0022118400", 1, "one cut and he looks at us", "He makes one cut and turns his head to us with his tongue still out."),
+        ("5_checks_hat", "L05_0015286272", .8, "checks his hat", "He ends up flat on his back by the fridge and looks up toward his hat."),
+        ("5_checks_bow_tie", "L07_0018358272", .4, "gets up, looks down at his bow tie", "He tips over, gets back up and looks down for a moment before he goes to the knife."),
+        ("7_side_eyes_stove", "L06_0016441344", 1.4, "side eyes the stove", "He looks at the stove from the side while he goes for the knob."),
+        ("8_loves_pickles", "L07_0017061888", .6, "a tomato in front of him", "The tomato is right in front of him and he keeps reaching past it."),
+        ("fail_no_reaction", None, 0, "a fail with no reaction", "The food goes off the board and he just sits there.")]
+
+
+def chef(by):
+    out = []
+    for name, rid, a, title, what in CHEF:
+        rid = rid or next((r["id"] for r in by.values() if r["attempt"] == 153186), None)
+        if rid not in by: continue
+        for shot in ("wide", "face"):
+            f = f"personality/{name}_{shot}.mp4"
+            if not (FOOT / f).exists(): continue
+            e = base(by[rid], f[:-4], "progress", title if shot == "wide" else title + ", his face", what if shot == "wide" else what + " Same seconds as the wide.", "A real try. The way he moves around is real, his face and where he looks are acting on top of it.")
+            e.update(group="frank the chef", moment=name, wide=None if shot == "wide" else f"personality/{name}_wide.mp4", angle=shot, angle_why=ANGLE[shot], extra=True, secs=round(float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(FOOT / f)], capture_output=True, text=True).stdout or 0), 1)); out.append(e)
+    return out
+
+
 def log_links(runs, listed):
     """Frank's log: the clip that goes with each turning point and each fix. A writes video/turning_points.json, this answers in runs/log_clips.json (all the details) and video/frank_log_clips.json (one clip each, for the log).
     Always a real recording. If the closest one is from a different moment, it says how far off."""
@@ -312,9 +337,9 @@ def main():
         name = f"L{L:02d}_{BY_ID[L]['key']}"; title = f"{BY_ID[L]['title']}, first try to newest"
         add(lap(name, title, BY_ID[L]["title"], L, L))
     add(lap("journey", "the whole journey so far", "the whole journey", None, "journey"))
-    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets
+    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets + chef(by)
     for e in want:
-        if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse":             # no targets in these, just things to open or turn
+        if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse" and e["group"] != "frank the chef":             # no targets in these, just things to open or turn
             did, goal, after = {5: ("He gets one open", "what he has to open", "right after opening something"), 6: ("He turns the stove on", "the stove knob", "right after turning on the stove"), 7: ("He makes a cut", "the knife", "right after making a cut")}[e["lesson"]]
             for k in ("title", "what", "why"): e[k] = e[k] and e[k].replace("He gets to the target, looks happy", did + ", looks happy").replace("right after a target", after).replace("reaching the target", goal).replace("the target", goal)
     keep = worth_it(runs, moments); want = [e for e in want if (FOOT / e["file"]).exists() or e["posed"] or "job" not in e or (e["moment"] in keep or any(k in e["moment"] for k in ("_gets_it", "_step_", "_almost_"))) and (e["wide"] is None or good(e))]
@@ -333,7 +358,7 @@ def main():
         rank = lambda e: (order.index(e["group"]), e["extra"]); rows = sorted(listed.values(), key=rank); tmp = FOOT / "clips.json.tmp"; tmp.write_text(json.dumps(rows, indent=1)); tmp.rename(FOOT / "clips.json")
         if not a.write: KEEP.write_text(json.dumps(known))
         log_links(runs, listed); story(rows, missing, order); print(f"{len(rows)} clips listed, {sum(not e['extra'] for e in rows)} in the story", flush=True)
-    order = ["the whole journey", "meet frank", *(l["title"] for l in LESSONS)]
+    order = ["the whole journey", "meet frank", "frank the chef", *(l["title"] for l in LESSONS)]
     if a.write: return write()
     if a.refilm is not None: montage.FORCE = True
     news = lambda: a.refilm is None and sum(1 for _ in open(ROOT / "runs" / "index.jsonl")) > seen       # a new try just came in, so film that first. the watcher starts this again right away

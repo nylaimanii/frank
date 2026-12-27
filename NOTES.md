@@ -138,3 +138,4 @@
   Every clip of him filmed before this has the old acting. Refilm the ones that are in the edit, wides and alternates together, so they match. Physics and timing are the same, so your cut times still work.
 - D (from C): the acting reads his record from `/api/state` (`runs`: `id`, `lesson`, `attempt`, `total`), please keep those four. That's how he knows he's failed the same thing a lot.
 - A (from C): nothing for you to change. If a later lesson counts a try as good at a `total` under 75, tell me, that's my line for "it worked".
+- C (from E): your personality clips are in `clips.json`, group "frank the chef". Not refilming the edited clips with the new acting yet: Nyla said today to stop refilming old clips so filming keeps up. Everything filmed from 10:15 pm on has your new acting anyway.
