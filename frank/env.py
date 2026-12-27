@@ -557,12 +557,13 @@ class Classroom:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
     REVIEW = {4: [3], 5: [3, 4], 6: [3, 4, 5], 7: [3, 4, 5, 6]}
 
-    def __init__(self, n, lesson, seconds, share=.24, tape=None, **kw):
+    def __init__(self, n, lesson, seconds, share=.24, tape=None, extra=None, **kw):
+        """extra = {lesson: share of the frogs}, when some old lessons need more practice than others"""
         old = self.REVIEW.get(lesson, [3, 4] if lesson > 6 else [])
-        each = int(n * share / len(old)) if old else 0
-        today = n - each * len(old); foods = CHOP if lesson == 7 else [None]      # today's lesson, split over the foods if there are any
+        old = {int(l): int(n * s) for l, s in extra.items() if int(l) < lesson} if extra else {l: int(n * share / len(old)) for l in old}
+        today = n - sum(old.values()); foods = CHOP if lesson == 7 else [None]      # today's lesson, split over the foods if there are any
         size = [len(x) for x in np.array_split(np.arange(today), len(foods))]
-        self.envs = [FrankEnv(k, lesson, seconds, food=f, **kw) for k, f in zip(size, foods)] + [FrankEnv(each, l, BY_ID[l].get("seconds", 10), **kw) for l in old]
+        self.envs = [FrankEnv(k, lesson, seconds, food=f, **kw) for k, f in zip(size, foods)] + [FrankEnv(k, l, BY_ID[l].get("seconds", 10), **kw) for l, k in old.items() if k]
         self.pool = ThreadPoolExecutor(len(self.envs))    # the rooms run side by side, physics doesn't need python
         self.n, self.main = n, today       # the first `main` frogs do today's lesson
         self.cut = np.cumsum([0] + [e.n for e in self.envs])

@@ -59,6 +59,7 @@ def main():
     ap.add_argument("--threads", type=int, default=0)
     ap.add_argument("--lesson", type=int, default=0, help="test runs only: practise this lesson even if it isn't ready")
     ap.add_argument("--no-tape", action="store_true", help="don't save the practice tries. for quick tests")
+    ap.add_argument("--more", type=int, default=0, help="test runs only: stop after this many more steps")
     ap.add_argument("--lapse", action="store_true", help="test runs only: record constantly, for a time lapse")
     args = ap.parse_args()
     if args.lapse and "FRANK_RUNS" not in os.environ:
@@ -96,7 +97,9 @@ def main():
         tmp.rename(RUNS / "status.json")
 
     def classroom():
-        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None,
+        try: extra = json.loads((RUNS / "extra.json").read_text())      # {"5": .25} = a quarter of the frogs practise lesson 5 again
+        except (OSError, ValueError): extra = None
+        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra,
                          tape=None if args.no_tape else lambda env, n: Tape(env, n, attempts))
 
     def day_one():
@@ -112,6 +115,7 @@ def main():
     if steps == 0:
         recorder.save(brain, lesson, 0, 0, "first_ever", noise=.55)
     t0 = last_rec = time.time()
+    stop_at = steps + args.more
     again_please = RUNS / "restart"            # `touch runs/restart` = please start over with the new code after the next save
     again_please.unlink(missing_ok=True)
     it, best, best_at, warned = 0, 0., steps, False
@@ -166,6 +170,7 @@ def main():
             print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
             save(); status(rate=rate, calm=calm)
             if "FRANK_RUNS" not in os.environ: logbook.write()
+            if args.more and steps >= stop_at: print("practised enough, saved", flush=True); return
             if again_please.exists():       # new code is ready. he's just been saved, school.sh starts him right back up
                 again_please.unlink(); print("restarting with the newest code", flush=True); return
             if rate > best + .03: best, best_at, warned = rate, steps, False

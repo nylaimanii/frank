@@ -24,6 +24,11 @@ STATIONS = {
 TONGUE_PULL = 1.4 * 1.4 * 9.81
 TONGUE_OUT = .34                 # how far it shoots out of his mouth
 TIP = .02                        # radius of the sticky tip
+# The tip was very light and pulled very hard, so with soft contact settings it sank 1 to 3 cm into whatever it stuck to.
+# Now the surface is firm and the tongue has a bit more weight behind it, so it stays on the outside.
+# The spit stretches 2 mm before it lets go. Without that, every little bump popped him off the fridge door (8 slips a try instead of 1).
+FIRM = 'solref=".01 1" solimp=".95 .99 .002" priority="1" margin=".002" gap=".002"'
+LONG = .26        # the rest of his tongue is solid too, not just the tip. it isn't sticky. pulled in, it sits inside him
 MOUTH = (.205, 0, .035)          # on his face, in body coordinates
 
 # Food he can pick up. size is (radius,) for balls, (radius, half height) for discs, 3 half sizes for boxes.
@@ -117,11 +122,12 @@ def build_xml(edge=False, food=(), hinges=(), fixed=()):
       <geom name="head" type="ellipsoid" pos=".11 0 .055" size=".115 .115 .075" mass=".15"/>
       {_leg("l")}{_leg("r")}
       <body name="tongue" pos="{MOUTH[0]} 0 {MOUTH[2]}">
-        <joint name="tongue_aim" axis="0 1 0" range="-.5 1.3" limited="true" damping=".09" armature=".001"/>
+        <joint name="tongue_aim" axis="0 1 0" range="-.5 1.3" limited="true" damping=".09" armature=".008"/>
         <geom type="sphere" size=".012" mass=".005" contype="0" conaffinity="0"/>
         <body name="tongue_tip">
-          <joint name="tongue_out" type="slide" axis="1 0 0" range="0 {TONGUE_OUT}" limited="true" damping="4" armature=".01"/>
-          <geom name="tongue_tip" type="sphere" size="{TIP}" mass=".01" condim="6" friction="2 .02 .004" solref=".02 1"/>
+          <joint name="tongue_out" type="slide" axis="1 0 0" range="0 {TONGUE_OUT}" limited="true" damping="4" armature=".05"/>
+          <geom name="tongue_tip" type="sphere" size="{TIP}" mass=".01" condim="6" friction="2 .02 .015" {FIRM}/>
+          <body name="tongue_long"><geom name="tongue_long" type="capsule" fromto="-.02 0 0 -{LONG} 0 0" size=".009" mass=".001" condim="3" friction=".3 .01 .001" solref=".01 1" solimp=".95 .99 .002"/></body>
         </body>
       </body>
     </body>
@@ -133,6 +139,7 @@ def build_xml(edge=False, food=(), hinges=(), fixed=()):
     <exclude body1="frank" body2="l_foot"/><exclude body1="frank" body2="r_foot"/>
     <exclude body1="frank" body2="l_hand"/><exclude body1="frank" body2="r_hand"/>
     <exclude body1="frank" body2="tongue_tip"/>
+    {"".join(f'<exclude body1="{b}" body2="tongue_long"/>' for b in ["frank", "tongue"] + [a + c for a in ("l_", "r_") for c in ("thigh", "shin", "foot", "arm", "hand")])}
     <exclude body1="l_hand" body2="tongue_tip"/><exclude body1="r_hand" body2="tongue_tip"/>
     <exclude body1="l_arm" body2="tongue_tip"/><exclude body1="r_arm" body2="tongue_tip"/>
     <exclude body1="l_foot" body2="tongue_tip"/><exclude body1="r_foot" body2="tongue_tip"/>
