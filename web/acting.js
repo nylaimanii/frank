@@ -9,7 +9,9 @@ const REST = { upL: 46, upR: 46, lo: -52, tilt: -5, brL: 0, brR: 0, brT: -.12, p
   // whole body, so it reads from across the kitchen: head height, chest tilt (+ is proud), puffed up, eyes popped, trembling, bouncing
   up: 0, lean: 0, puff: 0, eye: 0, jit: 0, bob: 0,
   // holding perfectly still, hat crooked, tie crooked
-  fr: 0, hk: 0, tk: 0 };
+  fr: 0, hk: 0, tk: 0,
+  // only his eyes go to the camera, the head stays where it is
+  ec: 0 };
 const MOOD = {
   focus: {},
   // still trying, but it's a lot
@@ -40,11 +42,13 @@ const MOOD = {
   dizzy: { upL: 58, upR: 30, lo: -55, tilt: 4, brL: .008, brR: .001, brT: .2, pup: .8, mw: 24, mm: -.021, me: -.021, mv: .0045, diz: 1, eye: .04, up: .004 },
   // the look at the camera. nothing moves. that's the joke
   stare: { upL: 27, upR: 27, lo: -48, tilt: 0, brL: 0, brR: 0, brT: 0, pup: .95, mw: 15, mm: -.0215, me: -.0225, cam: 1, up: .01, eye: .05 },
+  // hanging off something by his tongue, for a while now. yes, he knows
+  stuck: { upL: 26, upR: 26, lo: -50, tilt: 0, pup: .95, mw: 15, mm: -.0215, me: -.0225, ec: 1, fr: .9 },
   // nothing happened. nobody saw that
   away: { upL: 40, upR: 40, lo: -50, tilt: 0, brL: .005, brR: .005, brT: .05, mw: 12, mm: -.0205, me: -.0205, cam: -1, hp: -4, up: .014, lean: 5 },
 };
 // seconds each part takes to get there
-const LAG = { upL: .035, upR: .035, lo: .04, tilt: .05, brL: .05, brR: .05, brT: .05, pup: .07, mw: .05, mm: .05, me: .05, ms: .07, mv: .06, mo: .04, cam: .05, gy: .018, gp: .018, hy: .1, hp: .1, hr: .1, sq: .12, diz: .1, up: .08, lean: .1, puff: .09, eye: .045, jit: .05, bob: .06, fr: .03, hk: .035, tk: .035 };
+const LAG = { upL: .035, upR: .035, lo: .04, tilt: .05, brL: .05, brR: .05, brT: .05, pup: .07, mw: .05, mm: .05, me: .05, ms: .07, mv: .06, mo: .04, cam: .05, gy: .018, gp: .018, hy: .1, hp: .1, hr: .1, sq: .12, diz: .1, up: .08, lean: .1, puff: .09, eye: .045, jit: .05, bob: .06, fr: .03, hk: .035, tk: .035, ec: .06 };
 
 const unrot = ([w, x, y, z], [a, b, c]) => {      // world direction into Frank's own frame
   x = -x; y = -y; z = -z; const p = 2 * (y * c - z * b), q = 2 * (z * a - x * c), r = 2 * (x * b - y * a);
@@ -92,6 +96,8 @@ export function act(run, past = {}) {
   }
   // several scares in a row are one scare. the first one gets the face, the next ones only a bit of it, and a flicker gets nothing
   for (let i = 0, was = -1e9; i < n;) { if (mood[i] !== 'panic') { i++; continue; } let j = i; while (j < n && mood[j] === 'panic') j++; const soon = (i - was) * dt < 4; for (let k = i; k < j; k++) { if ((j - i) * dt < .16) mood[k] = 'focus'; else if (soon) much[k] = .3; } if (soon && (i - was) * dt < .5) for (let k = was; k < i; k++) { mood[k] = 'panic'; much[k] = .3; } was = j; i = j; }
+  // nobody can be shocked for five seconds. it wears off
+  for (let i = 0; i < n;) { if (mood[i] !== 'panic') { i++; continue; } let j = i; while (j < n && mood[j] === 'panic') j++; for (let k = i; k < j; k++) much[k] = Math.min(much[k], 1 - .75 * step(.8, 1.8, (k - i) * dt)); i = j; }
   // from the front of the kitchen, is he showing us his back?
   const behind = t => { const [w, x, y, z] = run.quat[at(t)][0], p = run.pos[at(t)][0], a = Math.atan2(-4.5 - p[1], -p[0]) - Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z)); return Math.cos(a) < -.35; };
   const looks = new Float32Array(n);      // how far he turns to the camera on top of a mood. 1 is all the way, half shows us his profile
@@ -132,6 +138,11 @@ export function act(run, past = {}) {
       if (how === 'hat' || how === 'tie') outfit(t, a, next, how); else fail(a, Math.min(next, a + 2.6), how);
     }
   });
+  // he's been hanging there by his tongue, not moving, for seconds. his eyes come over to us, and go back. his head can't, it's attached
+  if (run.tongue && !posed) for (let i = 0, from = 0, next = 0; i < at(last); i++) {
+    const p = run.pos[i][0], q = run.pos[from][0]; if (run.tongue.out[i] < .04 || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > .05) { from = i; next = 4; continue; }
+    if ((i - from) * dt >= next) { const t = i * dt; if (t + 2.4 < last) { put(t, t + 2, 'stuck'); beats.push(t + 1.2); } next += 9 + (turn % 3) * 2; }
+  }
   if (end && !won) {
     const lying = flips.length && mood[at(end.t - .1)] !== 'focus' && end.type === 'stuck';
     if (end.type === 'out') { put(end.t, end.t + .3, 'panic'); put(end.t + .3, stop, deal(0, 'stare', 'away', 'stare', 'panic')); beats.push(end.t + 1.05); }   // cartoon rules: look at the camera, then drop
@@ -249,7 +260,7 @@ export function act(run, past = {}) {
   const blink = (t, len) => { for (let i = Math.max(0, Math.floor(t * fps)); i < Math.min(n, (t + len) * fps + 1); i++) { const u = (i * dt - t) / len; if (u > 0 && u < 1) bk[i] = Math.max(bk[i], u < .35 ? step(0, .3, u) : 1 - step(.5, 1, u)); } };
   for (let t = .6 + rnd() * 1.5; t < stop;) {
     const i = at(t), m = mood[i], e = easy[i];
-    if (m !== 'panic' && m !== 'dizzy' && m !== 'stare' && m !== 'freeze' && (m !== 'watch' || rnd() < .3)) blink(t, .17 + .4 * Math.max(posed ? 1 : e, m === 'smug' || m === 'sad' ? .6 : 0));
+    if (m !== 'panic' && m !== 'dizzy' && m !== 'stare' && m !== 'stuck' && m !== 'freeze' && (m !== 'watch' || rnd() < .3)) blink(t, .17 + .4 * Math.max(posed ? 1 : e, m === 'smug' || m === 'sad' ? .6 : 0));
     t += rnd() < .15 && !e && !posed ? .3 : 2.2 + rnd() * 2.4 + e;
   }
   for (const t of beats) blink(t, .46);
@@ -260,7 +271,7 @@ export function act(run, past = {}) {
   }
 
   // frogs shut their eyes when the tongue goes out
-  if (run.tongue) for (let i = 1; i < n; i++) if (run.tongue.out[i] > .02 && run.tongue.out[i - 1] <= .02 && !['notice', 'love', 'wary', 'hat', 'tie', 'watch', 'stare'].includes(mood[i])) blink(i * dt - .03, .26);
+  if (run.tongue) for (let i = 1; i < n; i++) if (run.tongue.out[i] > .02 && run.tongue.out[i - 1] <= .02 && !['notice', 'love', 'wary', 'hat', 'tie', 'watch', 'stare', 'stuck'].includes(mood[i])) blink(i * dt - .03, .26);
 
   // ---- breathing: quicker when he's losing it. one big sigh after a fail
   const br = T.br = new Float32Array(n), th = T.th = new Float32Array(n); let a = 0, b = 0;

@@ -232,6 +232,7 @@ export function makeFrank() {
       const L = o.y > 0, d = w.copy(c).sub(o.e.position), cy = clamp(Math.atan2(d.y, d.x) - TURN * o.y, .8), cp = clamp(Math.atan2(d.z, Math.hypot(d.x, d.y)), .55);
       const spin = 5.2 * a.t + (L ? 0 : 1.1), gy = (a.gy - hy * (1 - on)) * (1 - off) + off * shy * .6;
       let yaw = clamp(gy - TURN * o.y * .6, .62) * (1 - on) + cy * on, pit = clamp(a.gp + hp * .5, .45) * (1 - on) + cp * on;
+      if (a.ec) { const k = a.ec * step(1.35, .95, Math.abs(Math.atan2(d.y, d.x))); yaw += (clamp(cy, .75) - yaw) * k; pit += (cp - pit) * k; }
       yaw += a.diz * (.32 * Math.sin(spin) - yaw); pit += a.diz * (.32 * Math.cos(spin) - pit);
       o.ball.rotation.set(0, -pit, yaw, 'ZYX'); o.u.uS.value = a.pup; o.u.uA.value.set(1, .24 - .35 * yaw, .32 - .35 * pit).normalize(); o.u.uB.value.set(1, -.24 - .35 * yaw, -.24 - .35 * pit).normalize();
       o.e.scale.setScalar(1 + a.eye * big);
