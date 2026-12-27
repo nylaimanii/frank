@@ -25,6 +25,7 @@ THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "foo
 # what he's told about the job. add new ones at the END
 JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
 RAM = float(os.environ.get("FRANK_RAM", 0))      # what slamming the blade sideways into food costs
+IDLE = float(os.environ.get("FRANK_IDLE", 8)); IDLE_COST = float(os.environ.get("FRANK_IDLE_COST", 30))
 LIFT = float(os.environ.get("FRANK_LIFT", 0)); LOST, BACK = float(os.environ.get("FRANK_LOST", 30)), 10.; PUT = 10.; FETCH = .4
 CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
 KNIFE_GRIP = ((0, -.43, -.07), (.012, .012, .06))       # the pull that hangs from the handle
@@ -112,7 +113,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
-        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3)); self.near_ref = np.zeros(n); self.off_ref = np.zeros(n)
+        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3)); self.waited = np.zeros(n); self.near_ref = np.zeros(n); self.off_ref = np.zeros(n)
         if not self.long: self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
@@ -258,7 +259,7 @@ class FrankEnv:
             self.held[i] = 0; new = self.t[i] == 0; self.placed[i[new]] = False; self.rest[i[new]] = 0
             self.stuck_once[i] = (self.item[i] == 1) & np.isin(self.level[i], (5, 6, 9)) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
             # each thing pays once per cut. losing the food and getting it back used to pay for touching and lifting the knife all over again
-            self.start_over(i[new]); self.paid[i[new]] = 0; self.stuck_once[i] |= self.paid[i, 1 + self.item[i]] > 0
+            self.start_over(i[new]); self.waited[i[new]] = 0; self.paid[i[new]] = 0; self.stuck_once[i] |= self.paid[i, 1 + self.item[i]] > 0
             self.best_open[i] = np.maximum(self.open_now()[i], np.where(self.item[i] == 0, self.paid[i, 0], 0))
             return
         if self.opening:
@@ -548,6 +549,8 @@ class FrankEnv:
             gone = (see["chunk"][:, 2] < cooking.TOP - .05) | (np.abs(see["chunk"][:, 0] + 1.1) > .5)      # he threw it off the board
             if self.practice:       # practice only: on the small steps where the food starts in place, a try is over a second after he lost it. He used to spend 80% of his practice dragging it around
                 self.lost_for = np.where((self.item == 1) & (np.isin(self.level, (2, 6, 8)) | (self.level == 3) & bool(self.near)), self.lost_for + 1, 0); gone |= self.lost_for > 25; self.lost_for[gone] = 0
+            if self.practice and self.small in (None, 3) and not self.near:      # practice only: 8 seconds without a new cut and the try is over. good ones take 3 to 5 in all, but he often just sat there
+                self.waited = np.where(made > 0, 0, self.waited + 1); slow_ = (self.waited > IDLE / DT) & ~self.good(); r -= IDLE_COST * slow_; gone |= slow_; self.waited[gone] = 0
             r -= 5 * gone; finished = self.good() | gone; r += 20 * self.good()
         if self.long: finished = self.after(hit, r)
         if self.game:

@@ -275,6 +275,16 @@ CHANGES = [
          tell="Grabbing and flipping fell from 86 to 27%.",
          did="The old jobs he practises are mostly the whole ones now, grabbing it himself included.", kind="how he practises",
          before="86%, then 27%", after="not measured yet", worked="not checked yet"),
+    dict(id="L07-sitting", short=dict(wrong="He often just sat still next to the food.", did="In practice, a try ends after 8 seconds without a new cut.", before="67% on average", after="69% on average on a copy", worked="a little"), lesson=7, title="he just sat there", at="dec 27, 2:43 pm", frog="a copy first, then the real frank",
+         wrong="Good tries of the full real cut take 3 to 5 seconds. But in the ones he fails he often sits perfectly still next to the food, or holds the knife and doesn't go on, for 20 seconds or more. That cost him almost nothing, and it used up about two thirds of his practice time.",
+         tell="We looked at the last half of every try that ran out of time.",
+         did="In practice a try ends after 8 seconds without a new cut, and that costs points. He gets 59% more tries out of the same practice time. The real test still gives him the full 30 seconds.", kind="how he practises",
+         before="the real frank averaged 67% in the same 17 minutes", after="the copy averaged 69% (7 quizzes, one run)", worked="a little better, maybe luck. The real frank has it now"),
+    dict(id="L07-learnrate", short=dict(wrong="He was stuck around 68%.", did="One copy practised with more variety.", before="68% on the real frank", after="60% on the copy", worked="no"), lesson=7, title="practising with more variety", at="dec 27, 2:43 pm", frog="a copy, one run",
+         wrong="His moves hardly vary anymore, so he learns in very small steps.",
+         tell="His learning rate was almost at the lowest we allow.",
+         did="The copy had to keep at least 15% variety in every move, instead of 8%.", kind="tests on copies",
+         before="the real frank averaged 68% in the same time", after="60% on average of 6 quizzes", worked="no"),
 ]
 
 TECH = {
