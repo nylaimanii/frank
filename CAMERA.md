@@ -85,3 +85,6 @@ From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
 - The rough cut uses the 30 second time lapses (`_short`), the lesson videos use the full ones (`_tries`).
 - **`board` for anything he cuts, `pan` for anything he cooks.** They sit still behind the counter: the food is in front and his face is behind it. He's allowed to duck out of the picture, the food is what matters.
 - **`tip` for his tongue.** Right beside the tip, side on, at half speed. Best one for seeing what he sticks to.
+
+## The solid blade
+The trainer restarted at 5:20 am on Dec 27 with the blade fix (`e628d6a`). The first saved try after that is 704,198. Before it, the knife could slide sideways through food. When he makes good cuts again, use wins from after 704,198 and let them replace 278,998 and 437,807.
