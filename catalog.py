@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 FOOT = ROOT / "footage"
 KEEP = FOOT / ".catalog.json"       # what we wrote about each clip when we filmed it
 montage.WORKERS = 2
-TONGUE_FIX = 24821760               # last training step before A fixed his tongue (runs/brain_before_tongue_fix.pt), try 162,914
+TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt). brain_before_tongue_fix.pt is only a backup from before the testing
 ANGLE = dict(
     wide="whole counter and all of frank, so you can see what he's trying to do", follow="moves with him, so the target and the edge stay in the picture", lock="the camera doesn't move, so all the movement is his",
     low="floor level, because that's where he falls", face="close, for his reaction", top="from above, so you can see the path he takes", orbit="slow arc, to see him from more sides",
@@ -354,7 +354,7 @@ def main():
         for e in [dict(e, extra=True) for e in known.values() if e["type"] != "time lapse"] + list(asked(by)): e["file"] in have and listed.setdefault(e["file"], strip(e))
         listed = {f: e for f, e in listed.items() if not e.get("wide") or e["wide"] in listed}          # never an alternate without its wide
         for e in listed.values():                                           # fine to keep, nyla just wants them marked
-            r = by.get(e["run"]); lap_ = e.get("timecodes"); e["before_tongue_fix"] = r["steps"] <= TONGUE_FIX if r and not e["posed"] else None if not lap_ else True if e["tries"] <= 162914 else "partly" if lap_[0]["first_try"] <= 162914 else False
+            r = by.get(e["run"]); lap_ = e.get("timecodes"); e["before_tongue_fix"] = r["steps"] <= TONGUE_FIX if r and not e["posed"] else None if not lap_ else True if e["tries"] <= TONGUE_TRY else "partly" if lap_[0]["first_try"] <= TONGUE_TRY else False
         rank = lambda e: (order.index(e["group"]), e["extra"]); rows = sorted(listed.values(), key=rank); tmp = FOOT / "clips.json.tmp"; tmp.write_text(json.dumps(rows, indent=1)); tmp.rename(FOOT / "clips.json")
         if not a.write: KEEP.write_text(json.dumps(known))
         log_links(runs, listed); story(rows, missing, order); print(f"{len(rows)} clips listed, {sum(not e['extra'] for e in rows)} in the story", flush=True)
