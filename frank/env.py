@@ -588,7 +588,7 @@ class FrankEnv:
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
         r += np.where(made > 0, 0, 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
         # getting food in place: sideways along its line, not into his mouth. off the line costs, back on it pays the same
-        far = self.look()["astray"]; r += np.where(((self.level == 5) | (self.level == 7)) & (made == 0), 300 * np.clip(self.line0 - far, -.03, .03), 0)
+        far = self.look()["astray"]; r += np.where((self.level > 4) & (made == 0), 300 * np.clip(self.line0 - far, -.03, .03), 0)
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         return made > 0, r
 
