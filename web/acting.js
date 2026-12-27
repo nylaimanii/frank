@@ -139,7 +139,7 @@ export function act(run, past = {}) {
     }
   });
   // he's been hanging there by his tongue, not moving, for seconds. his eyes come over to us, and go back. his head can't, it's attached
-  if (run.tongue && !posed) for (let i = 0, from = 0, next = 0; i < at(last); i++) {
+  if (run.tongue && !posed) for (let i = 0, from = 0, next = 4; i < at(last); i++) {
     const p = run.pos[i][0], q = run.pos[from][0]; if (run.tongue.out[i] < .04 || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > .05) { from = i; next = 4; continue; }
     if ((i - from) * dt >= next) { const t = i * dt; if (t + 2.4 < last) { put(t, t + 2, 'stuck'); beats.push(t + 1.2); } next += 9 + (turn % 3) * 2; }
   }
@@ -177,8 +177,8 @@ export function act(run, past = {}) {
     let side = 0;
     for (let i = 1; i < Math.min(n, food.length); i++) {
       const a = food[i - 1], b = food[i], t = i * dt, q = props.patty?.quat[i], p = props.patty?.pos[i], over = (k, v) => big(a[k]) < v && big(b[k]) >= v;
-      if (over('patty_sides', 1.5) || over('toast_each', 1.5)) once('burnt', t, [.35, 'panic', .35], [1.5, 'stare']);
-      if (over('season', 1.6)) once('salty', t, [1.2, 'stare']);
+      if (over('patty_sides', 1.4) || over('toast_each', 1.4)) once('burnt', t, [.35, 'panic', .35], [1.5, 'stare']);
+      if (over('season', 1.4)) once('salty', t, [1.2, 'stare']);
       if (b.drip?.some(d => !d[1])) once('missed', t + .3, [1.3, 'away']);                                   // that sauce was already there
       if (sum(b.cut) > sum(a.cut) + .001) chops.push(t);
       if (q && b.hot > .05) {      // a real flip: other side up, and it landed back in the pan
@@ -210,6 +210,20 @@ export function act(run, past = {}) {
     // meat in the pan: he doesn't look away, he hardly blinks
     if (props.patty && food.length) { const p = spot(props.patty); for (let i = 0; i < Math.min(at(last), food.length); i++) { const g = p(i), [d, y] = see(i, g); if (mood[i] === 'focus' && food[i].hot > .05 && food[i].stove && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1 && d < 1.1 && Math.abs(y) < 1.9 && (!busy[i] || Math.hypot(...run.tongue.tip[i].map((v, k) => v - g[k])) < .16)) { mood[i] = 'watch'; aims[i] = p; } }
       for (let i = 0; i < n;) { if (mood[i] !== 'watch') { i++; continue; } let j = i; while (j < n && mood[j] === 'watch') j++; if ((j - i) * dt < .5) for (let k = i; k < j; k++) { mood[k] = 'focus'; aims[k] = undefined; } i = j; } }
+    // a try stops the moment the food is lost or ruined, so he only finds out after that. he watches it go, and then he slowly finds the camera
+    if (end && end.type !== 'out') {
+      const z = (d, i) => spot(d)(i)[2], up = i => { const [, x, y] = run.quat[i][0]; return 1 - 2 * (x * x + y * y); }, t = Math.min(letGo(end.t, stop), end.t + .6), j = at(t + .5), k0 = at(end.t);
+      const sees = g => { const [d, y] = see(j, g(j)); return d < 1.3 && Math.abs(y) < 2.3; }, f = food[Math.min(k0 + 2, food.length - 1)], most = v => Math.max(0, ...(v ?? []).flat());
+      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).sort(([a]) => a === 'patty' ? -1 : 0)[0];
+      const ruined = !lost && !won && props.patty && f && (most(f.patty_sides) >= 1.38 || most(f.season) >= 1.38), g = lost ? spot(lost[1]) : ruined ? spot(props.patty) : null;
+      const clear = () => { for (const l of [beats, nods]) for (let i = l.length; i--;) if (l[i] >= end.t) l.splice(i, 1); for (let i = slowly.length; i--;) if (Math.max(...slowly[i]) >= end.t) slowly.splice(i, 1); looks.fill(0, k0); aims.fill(undefined, k0); };
+      if (up(j) > .3 && up(n - 1) > .3) {
+        if (g && stop - t > 1.2 && mood[at(t + .6)] !== 'sad' && sees(g) && (won || ruined || lost[0] === 'patty' || mood[at(t + .6)] !== 'focus' && deal(0, 1, 0, 1, 0, 0, 1))) {
+          const m = t + (ruined ? .95 : 1.15), long = stop - m < .55 || deal(1, 0, 1, 0);      // sometimes he can't take his eyes off it at all
+          clear(); put(end.t, t + .4, 'freeze'); put(t + .4, long ? stop : m, ruined ? 'watch' : 'loss'); aims.fill(g, at(t), long ? n : at(m)); if (!long) { put(m, stop, 'stare'); slowly.push([m, m + .4]); }
+        } else if (won && lost) { clear(); put(end.t, stop, 'focus'); }                // it counted, but now it's on the floor. nothing to be smug about
+      } else if (won) { clear(); let i = k0; while (i < n && up(i) > .3) i++; put(end.t, i * dt, 'panic', .6); put(i * dt, stop, 'dizzy'); }      // it worked, and then he fell over
+    }
   }
   // the thing he's after is often up on the counter, so look at it and not at the floor under it
   const loose = Object.entries(props).filter(([k]) => !['fridge_door', 'knob', 'knife', 'knife_slide'].includes(k)).map(([, v]) => v.pos);
