@@ -6,7 +6,7 @@
 
 Every sentence comes from the run data. If a clip has no reason, it isn't listed.
 """
-import argparse, fcntl, hashlib, json, shutil, subprocess
+import argparse, fcntl, hashlib, json, shutil, subprocess, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import fails, montage, timelapse
@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent
 FOOT = ROOT / "footage"
 KEEP = FOOT / ".catalog.json"       # what we wrote about each clip when we filmed it
 montage.WORKERS = 2
+REDO = 1798347900                   # nyla asked for every time lapse again on dec 27, just after midnight. older ones get rebuilt once
 TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt). brain_before_tongue_fix.pt is only a backup from before the testing
 ANGLE = dict(
     wide="whole counter and all of frank, so you can see what he's trying to do", follow="moves with him, so the target and the edge stay in the picture", lock="the camera doesn't move, so all the movement is his",
@@ -322,14 +323,18 @@ def tries_lapse(name, title, group, L, key, short=False):
     e["plan"] = p; return e
 
 
-def film_tries(e):
-    """Filmed in pieces at the same time, then joined. A piece always starts on a new try."""
-    p, fr = e["plan"], e["plan"]["frames"]; n = montage.WORKERS * 2; cuts = [0]
+def film_tries(e, news=lambda: False):
+    """Filmed in pieces, two at a time, then joined. A piece always starts on a new try. Stops between pieces if a new recording came in, and picks up there next time."""
+    p, fr = e["plan"], e["plan"]["frames"]; n = montage.WORKERS * 4; cuts = [0]
     for k in range(1, n):
         i = next((i for i in range(len(fr) * k // n, len(fr)) if fr[i][0] != fr[i - 1][0]), len(fr))
         if i > cuts[-1] and i < len(fr): cuts.append(i)
     key = hashlib.sha1((json.dumps([p["ids"], fr]) + montage.LOOK).encode()).hexdigest()[:12]; parts = [dict(job=dict(id="tries", shot="wide", ids=p["ids"], frames=fr[a:b], out=str(montage.CLIPS / f"t{key}_{a}.mp4")), secs=(b - a) / 30) for a, b in zip(cuts, [*cuts[1:], len(fr)])]
-    timelapse.unpack(p["ids"]); montage.shoot(parts); timelapse.tidy(p["ids"]); n = "tmp_" + Path(e["file"]).stem; montage.build(n, parts); f = FOOT / e["file"]; f.parent.mkdir(exist_ok=True); shutil.move(montage.OUT / f"{n}.mp4", f); timelapse.write_codes(f.with_suffix(".md"), e["title"], p)
+    left = [x for x in parts if not Path(x["job"]["out"]).exists()]; timelapse.unpack(p["ids"])
+    while left:
+        montage.shoot(left[:montage.WORKERS]); left = left[montage.WORKERS:]
+        if left and news(): timelapse.tidy(p["ids"]); return False
+    timelapse.tidy(p["ids"]); n = "tmp_" + Path(e["file"]).stem; montage.build(n, parts); f = FOOT / e["file"]; f.parent.mkdir(exist_ok=True); shutil.move(montage.OUT / f"{n}.mp4", f); timelapse.write_codes(f.with_suffix(".md"), e["title"], p); return True
 
 
 def assemble(e, lapse_ids):
@@ -356,22 +361,24 @@ def main():
     missing, sets, laps = {}, [], []; second = fails.index(lapse=True); lapse_ids = {r["id"] for r in second}
     firsts = lambda x: [(c["first_try"], c["text"]) for c in x.get("timecodes", []) if c["moment"] and c["text"].startswith("first")]
     def same(e, was):                                                       # one per lesson, again when he passes, then never again. the journey grows with each passed lesson
-        return was and (FOOT / e["file"]).exists() and (firsts(was) == firsts(e) if e["lesson"] is None else was["passed"] or not e["passed"]) and not (a.refilm is not None and a.refilm in e["file"])
+        return was and (FOOT / e["file"]).exists() and was.get("filmed", 0) >= REDO and (firsts(was) == firsts(e) if e["lesson"] is None else was["passed"] or not e["passed"]) and not (a.refilm is not None and a.refilm in e["file"])
     def lap(name, title, group, L, key):
         """(what's on disk, how to plan a newer one). Planning takes a while, so it waits until everything else is filmed."""
         files = [f"timelapse/{name}_{k}.mp4" for k in ("tries", "short")]; old = [dict(known[f]) for f in files if f in known and (FOOT / f).exists()]
         done = sum(r["tag"] == "passed" for r in runs) if L is None else any(r["tag"] == "passed" and r["lesson"] == L for r in runs)
-        settled = len(old) == 2 and all(e["passed"] or e.get("done", 6 if L is None else False) == done for e in old) and not (a.refilm is not None and any(a.refilm in f for f in files))
-        return old, None if settled or a.write else lambda: [e for e in (tries_lapse(name, title, group, L, key, s) for s in (False, True)) if e and not same(e, known.get(e["file"])) and not e.update(done=done)]
+        settled = len(old) == 2 and all(e.get("filmed", 0) >= REDO for e in old) and all(e["passed"] or e.get("done", 6 if L is None else False) == done for e in old) and not (a.refilm is not None and any(a.refilm in f for f in files))
+        return old, None if settled or a.write else lambda: [e for e in (tries_lapse(name, title, group, L, key, s) for s in (False, True)) if e and not same(e, known.get(e["file"])) and not e.update(done=done, filmed=time.time())]
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
     later = []
-    def add(got): laps.extend(got[0]); got[1] and later.append(got[1])
+    def add(got): laps.extend(got[0]); got[1] and later.append(got[1])      # passed lessons in order, the journey, then the lesson he is still on
     for L in sorted({r["lesson"] for r in runs}):
         rs = [r for r in runs if r["lesson"] == L]; s, missing[L] = lesson_set(L, rs, [m for r in rs for m in moments[r["id"]]]); sets += s
         name = f"L{L:02d}_{BY_ID[L]['key']}"; title = f"{BY_ID[L]['title']}, first try to newest"
-        add(lap(name, title, BY_ID[L]["title"], L, L))
+        now_on = lap(name, title, BY_ID[L]["title"], L, L)
+        if any(r["tag"] == "passed" for r in rs): add(now_on)
     add(lap("journey", "the whole journey so far", "the whole journey", None, "journey"))
+    if L not in {r["lesson"] for r in runs if r["tag"] == "passed"}: add(now_on)
     want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets + chef(by) + glitch(by)
     for e in want:
         if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse" and e["group"] not in ("frank the chef", "the tongue glitch"):             # no targets in these, just things to open or turn
@@ -408,7 +415,8 @@ def main():
     for plan in later:                                                      # time lapses last. they're the slowest thing to film
         for e in plan():
             if news(): return
-            film_tries(e); want[:] = [x for x in want if x["file"] != e["file"]] + [e]; fresh.add(e["file"]); write()
+            if not film_tries(e, news if e["passed"] or e["lesson"] is None else lambda: False): return      # the lesson he is on has new tries every minute, so that one is filmed in one go
+            want[:] = [x for x in want if x["file"] != e["file"]] + [e]; fresh.add(e["file"]); write()
     write()
 
 
