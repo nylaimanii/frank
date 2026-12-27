@@ -155,6 +155,15 @@ CHANGES = [
          did="Asking for more than full strength now costs a little. It doesn't change what his body can do.", kind="how he learns",
          before="patty step 1: 1%. knife step 3a: 72 to 77%. old lessons: grabbing 62%, opening 51%, stove 84%",
          after="after about 1.5 million steps on copies: patty step 1: 7%. knife step 3a: 71 to 80%, so no clear difference. old lessons: grabbing 70%, opening 67%, stove 93%. Stuck leg moves with the knife went from 32% to 11%", worked="yes, on the copies. now on the real frank"),
+    dict(id="L07-fetch", lesson=7, title="getting the food in place, one small job at a time", at="dec 27, 4:25 am", frog="a copy first, then the real frank",
+         wrong="Food that starts too far away for the knife was the last wall. In the full step 3 he went from 56% down to about 45 to 50% in 40 minutes, and he passed about 1% of those far away tries.",
+         tell="We made sliding the food into place its own job. The copy stayed at 0 to 1% on that for 14 quizzes. Then we saw why: the moment the food touched the right spot he was told the knife is next, so he jumped at the knife with the food still on his tongue. He never kept it in place for more than 3 steps in a row, that's 0.12 seconds.",
+         did="In that job the food stays his target until it really lies there calmly for a moment. Losing the food costs more, and he starts from calm moments his own body held. Step 3 now has three more parts: 3c slide it in place, 3d let go and cut, 3e fetch it himself. The final test is still the full real cut.", kind="fixing a mistake of ours, easier practice, same test",
+         before="0 to 1% on sliding it in place (14 quizzes of 201 tries)", after="61% on the first quiz after the fix", worked="yes, on the copy. now on the real frank"),
+    dict(id="L07-splitdone", lesson=7, title="how the first split of step 3 went", at="dec 27, 3:35 am", frog="the real frank",
+         wrong="Step 3 was too big a jump.", tell="See the step table.",
+         did="3a and 3b, with the food up to 3 cm and then 5 cm off.", kind="easier practice, same test",
+         before="41% on the full step 3", after="3a passed with 87%, 3b with 81%, and 56% on the full step 3 right after", worked="yes, for food the knife can reach. not for food that's too far away"),
 ]
 
 TECH = {

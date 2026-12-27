@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from .brain import Brain, grow, ppo
-from .env import Classroom, FrankEnv, CHOP, OBS, ACT
+from .env import Classroom, Env, CHOP, OBS, ACT
 from .lessons import BY_ID, STEPS, PASS_STEP, next_step
 from . import recorder
 from .tape import Tape
@@ -37,11 +37,11 @@ def test(brain, lesson, n=48, seed=12345, step=None):
     if lesson == 7:                      # three rooms side by side, one per food. if the step is about one food, all three have that one
         p = STEPS[7][step] if step else dict(asks=CHOP, level=None); a = p["asks"]
         with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda k: quiz(brain, lesson, n // 3, seed + (31 * k if len(a) == 1 else 0), a[k % len(a)], p["level"], p.get("near")), range(3))), 0))
-    return quiz(brain, lesson, n, seed)
+    return quiz(brain, lesson, n, seed, small=STEPS[lesson][step]["level"] if step else None)
 
 
 def quiz(brain, lesson, n, seed, food=None, small=None, near=None):
-    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food, small=small, near=near)
+    env = Env(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food, small=small, near=near)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
     for _ in range(env.T):
         with torch.no_grad():
@@ -135,16 +135,19 @@ def main():
     def classroom():
         try: extra = json.loads((RUNS / "extra.json").read_text())      # {"5": .25} = a quarter of the frogs practise lesson 5 again
         except (OSError, ValueError): extra = None
+        if extra and lesson > 7: extra.setdefault(str(lesson - 1), .1)      # the lesson he just passed is the one he'd forget first
         plan = {}; recorder.STEP = None
         if lesson in STEPS and (RUNS / "step.json").exists():
-            p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p["foods"])
+            p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p.get("foods"))
         return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra, **plan,
                          tape=None if args.no_tape else lambda env, n: Tape(env, n, attempts))
 
     def day_one():
         """first time in this lesson: loosen up a bit so he tries things, and film how bad he is at it"""
-        nonlocal began, since
+        nonlocal began, since, step
         with torch.no_grad(): brain.logstd.clamp_(min=-1.0)
+        if lesson in STEPS and not args.lesson:       # a lesson in smaller steps starts at the first one
+            (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=min(STEPS[lesson])))); step = read_step()
         recorder.save(brain, lesson, steps, attempts, "day_one", noise=.1)
         began, since = lesson, attempts; save()
 

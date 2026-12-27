@@ -71,7 +71,7 @@ def grow(ck, brain):
     return grew
 
 
-def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=.012):
+def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=float(os.environ.get("FRANK_KL", .012))):
     N = o.shape[0]
     adv = (adv - adv.mean()) / (adv.std() + 1e-6)
     kls = []

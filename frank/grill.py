@@ -1,0 +1,197 @@
+"""Lesson 8, patty and cheese. A long job, so a small planner looks at the food and picks the next step. Frank's one brain does all of them.
+
+salt and pepper the top, stove on, wait, flip, salt and pepper the new top, cheese on, let it melt.
+The planner never moves anything. It only decides what he's after, and he can see that.
+Practice tries can start partway, from poses his own body got into (starts_grill.npz). Quizzes and recordings start from raw.
+"""
+import os
+import numpy as np
+from . import cooking as C, objects
+from .cooking import ITEMS, HINGES, PAN
+from .env import FrankEnv, DT, KNOB_GRIP, KNOB_ON, BOUNDS, LEGS, turn, quat_axes
+
+STEPS = ["knob", "salt", "pepper", "flip", "cheese", "wait"]
+SEES = STEPS + ["season", "cooked under", "cooked on top", "pan heat", "melt", "patty up", "carry x", "carry y", "tilt"]
+SEASONED, COOKED, MELTED = .7, .85, .7       # when the planner moves on. passing needs cooking.steps(), .6 to 1.4
+CHEESE_AT = (.60, .72, C.TOP + .027 + .007)
+DROP = 25                                    # losing the food or a shaker has to cost more than flinging it around can earn
+STALL = 18                                   # seconds without finishing a step before a practice try starts over
+
+
+class GrillEnv(FrankEnv):
+    LOOSE = ["salt", "pepper", "patty", "cheese"]
+
+    def make_model(self, film):
+        self.things = ["knob"] + self.LOOSE; self.food, self.hinges = list(self.LOOSE), ["knob"]
+        self.fd = C.Food(self.n0); self.job = np.zeros(self.n0, int); self.idle = np.zeros(self.n0, int); self.good_ = np.zeros(self.n0, bool); self.did = np.zeros(self.n0, bool); self.level = np.full(self.n0, 10)
+        self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
+        return objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))})
+
+    # ---- where things are
+    def loose(self, k): a = 22 + 7 * k; return self.qpos[:, a:a + 7]
+
+    def thing_pos(self):
+        a, h, g = self.qpos[:, 21], HINGES["knob"]["at"], KNOB_GRIP[0]
+        knob = np.stack([h[0] + g[0] * np.cos(a), h[1] + g[1] + 0 * a, h[2] - g[0] * np.sin(a), np.cos(a / 2), 0 * a, np.sin(a / 2), 0 * a], 1)
+        return np.stack([knob] + [self.loose(k) for k in range(4)], 1)
+
+    def pose(self): return {n: (self.loose(k)[:, :3], self.loose(k)[:, 3:]) for k, n in enumerate(self.LOOSE)}
+
+    def patty(self):
+        """(which face is up, middle, how much its own top points up). face 0 = its bottom, 1 = its top"""
+        p = self.loose(2); up = C._up(p[:, 3:]); return np.where(up > 0, 1, 0), p[:, :3], up
+
+    def in_pan(self):
+        """the patty lies in the pan, not in the air and not on the rim"""
+        p = self.loose(2); return (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) < .05) & (p[:, 2] < PAN[2] + .035)
+
+    def on_patty(self):
+        c, p = self.loose(3), self.loose(2); d = c[:, 2] - p[:, 2]
+        return (np.linalg.norm(c[:, :2] - p[:, :2], axis=1) < .045) & (d > .01) & (d < .035)
+
+    # ---- the planner
+    def plan(self):
+        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); under = 1 - top
+        s, low, high = f.season[i, top], f.patty[i, under], f.patty[i, top]; cheese = self.on_patty()
+        late = high >= .6                                      # the top is cooked, so he already flipped it
+        job = np.select([s[:, 0] < SEASONED, s[:, 1] < SEASONED, ~f.stove & ((low < COOKED) | (f.melt < MELTED)), late & (low >= .4) & ~cheese,
+                         low < COOKED, ~late, f.melt < MELTED], [1, 2, 0, 4, 5, 3, 5], 5)
+        ok = lambda v: ((v >= .6) & (v <= 1.4)).reshape(self.n, -1).all(1)
+        self.good_ = ok(f.patty) & ok(f.season) & (f.melt >= .6)
+        return job
+
+    ITEM = np.array([0, 1, 2, 3, 4, 3])
+
+    def new_target(self, i):
+        self.job[i] = self.plan()[i]; self.item[i] = self.ITEM[self.job[i]]
+        self.target[i] = self.thing_pos()[i, self.item[i], :2]
+        self.held[i] = 0; self.stuck_once[i] = self.chase()[3][i] < .012; self.idle[i] = 0       # no points for touching what he already holds
+        self.side[i] = np.sign(self.patty()[2][i]); self.best_open[i] = self.open_now()[i]
+
+    def tip(self, k):
+        """the hole in the top of a shaker"""
+        s = self.loose(k); return s[:, :3] + turn(s[:, 3:], np.tile([0, 0, ITEMS["salt"]["size"][1]], (self.n, 1)))
+
+    @property
+    def hole(self): return np.where((self.job == 2)[:, None], self.tip(1), self.tip(0))
+
+    def carry(self):
+        """how far what he's holding is from being over the patty (x, y)"""
+        p = self.loose(2)[:, :2]
+        at = np.select([(self.job == 1)[:, None], (self.job == 2)[:, None], (self.job == 4)[:, None]], [self.tip(0)[:, :2], self.tip(1)[:, :2], self.loose(3)[:, :2]], p)
+        return at - p
+
+    def open_now(self):
+        """how far along this step is, 0 to 1"""
+        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]
+        near = 1 - np.minimum(np.linalg.norm(self.carry(), axis=1) / .4, 1)
+        tip = lambda k: np.clip((1 - C._up(self.loose(k)[:, 3:])) / .75, 0, 1)        # nothing comes out until it's tipped over
+        return np.select([self.job == 0, self.job == 1, self.job == 2, self.job == 3, self.job == 4],
+                         [np.clip(self.qpos[:, 21] / KNOB_ON, 0, 1), .3 * near + .15 * near * tip(0) + .55 * np.minimum(s[:, 0] / SEASONED, 1), .3 * near + .15 * near * tip(1) + .55 * np.minimum(s[:, 1] / SEASONED, 1),
+                          (1 - up * self.side) / 2, near], np.clip(f.patty[i, 1 - top] / COOKED, 0, 1))
+
+    def good(self): return np.where(self.level <= self.ONE, self.did, self.good_)
+
+    def stand(self): return np.where(self.item == 0, .42, .36)
+
+    # ---- starting a try
+    # smaller steps, see STEPS in lessons.py. each one: which moments he starts from, all of them poses his own body got into
+    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], 4: ["flip_side", "flip_held"], 5: ["flip_near", "flip_held"], 6: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
+             8: ["salt_near", "flip_near", "cheese_near", "knob"], 9: ["salt_near", "flip_near", "cheese_near", "knob"]}
+    ONE = 8                                      # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
+
+    def put_food(self, i):
+        k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; f.pose = self.pose()
+        self.s[i, 1 + 21] = 0; lv = np.full(k, self.small or 10)
+        if self.practice and self.small and self.small > 1: lv = np.where(self.rng.random(k) < .3, self.rng.integers(1, min(self.small, 10), k), lv)       # some tries from the earlier steps, so he doesn't forget them
+        self.level[i] = lv
+        for e, l in zip(i, lv):
+            if l < 10: self.partway(e, self.KINDS[l][self.rng.integers(len(self.KINDS[l]))])
+            elif self.rng.random() < self.practice: self.partway(e)
+        f.stove[i] = self.qpos[i, 21] > .8; f.lit[i] |= f.stove[i]
+
+    def partway(self, e, kind=None):
+        """one try that starts in the middle. the food gets the values it would have had by then"""
+        r, f, z = self.rng, self.fd, self.poses; self.eased[e] = True
+        kind = kind or r.choice(["salt_near", "salt_held", "salt_over", "flip_near", "flip_held", "cheese_near", "cheese_held", "knob"], p=[.17, .12, .14, .14, .15, .1, .1, .08])
+        src = z[{"knob": "flip_near"}.get(kind, kind)]; self.s[e] = src[r.integers(len(src))]
+        q = self.s[e, 1:1 + self.nq]; v = self.s[e, 1 + self.nq:1 + self.nq + self.nv]
+        some = lambda lo=.75, hi=1.05: r.uniform(lo, hi)
+        def on(): q[21] = 1.0; v[20] = 0; f.pan[e] = 1; f.lit[e] = True
+        def turn_over(): w, x, y, zz = q[39:43].copy(); q[39:43] = -x, w, zz, -y                           # half a turn around its own x
+        if kind.startswith("salt"):
+            pepper = r.random() < .5
+            if pepper:                                         # same shape and weight, so the same pose works for the pepper
+                q[22:29], q[29:36] = q[29:36].copy(), q[22:29].copy(); v[21:27], v[27:33] = v[27:33].copy(), v[21:27].copy()
+            top = 1 if C._up(q[None, 39:43])[0] > 0 else 0
+            if top == 0:                                       # already flipped once
+                on(); f.season[e, 1] = some(), some(); f.patty[e, 0] = some(.85, 1.1); f.patty[e, 1] = r.uniform(0, .3); f.hot[e] = 1
+            if pepper: f.season[e, top, 0] = some()
+            if self.practice and self.level[e] < 10 and r.random() < .6: f.season[e, top, int(pepper)] = r.uniform(0, .65)      # practice only: partly seasoned already, so he finds out what finishing it feels like
+        elif kind.startswith("flip"):
+            on(); f.season[e, 1] = some(), some(); f.patty[e, 0] = some(.85, 1.0); f.hot[e] = 1
+        elif kind.startswith("cheese"):
+            on(); turn_over(); f.season[e] = r.uniform(.75, 1.05, (2, 2)); f.patty[e, 0] = some(.85, 1.1); f.patty[e, 1] = r.uniform(.4, .7); f.hot[e] = 1
+        else:
+            q[21] = 0; f.season[e, 1] = some(), some(); q[1] = r.uniform(.1, .3); q[0] += r.uniform(-.1, .1)
+
+    KEEP = ("pan", "patty", "hot", "toast", "melt", "season", "lit")
+    def food_now(self, x):
+        """so a saved practice try that started partway can be played back right"""
+        return {k: np.round(np.asarray(getattr(self.fd, k)[x], float), 3).tolist() for k in self.KEEP}
+
+    # ---- what he sees
+    def see_more(self):
+        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); o = np.zeros((self.n, len(SEES)))
+        o[i, self.job] = 1; k = np.where(self.job == 2, 1, 0); c = self.carry()
+        o[:, 6] = f.season[i, top, k]; o[:, 7] = f.patty[i, 1 - top]; o[:, 8] = f.patty[i, top]; o[:, 9] = f.pan; o[:, 10] = f.melt; o[:, 11] = up
+        fr, l, _ = quat_axes(self.qpos[:, 3:7]); o[:, 12] = np.clip((c * fr[:, :2]).sum(1), -.6, .6) * 3; o[:, 13] = np.clip((c * l[:, :2]).sum(1), -.6, .6) * 3
+        o[:, 14] = np.where(k == 1, C._up(self.loose(1)[:, 3:]), C._up(self.loose(0)[:, 3:]))
+        return o
+
+    # ---- what pays
+    def cook(self):
+        self.was = self.fd.season.copy(); h = self.hole; self.moved = np.linalg.norm(h - self.hole0, axis=1) / DT; self.hole0 = h; self.fd.step(DT, self.pose(), knob=self.qpos[:, 21])
+
+    def work(self, act, prev, d0, d1, phi0, c):
+        i, wait, f = np.arange(self.n), self.job == 5, self.fd; hold = self.held > 0
+        r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
+        busy = self.open_now(); carrying = np.isin(self.job, (1, 2, 4))
+        _, _, _, gap, _ = self.chase()
+        r += np.where(wait | hold | (busy > .5) & (self.job == 3), 0, np.clip(self.closeness() - phi0, -15, 15))
+        far = np.linalg.norm(self.carry(), axis=1)       # keeping hold of it pays near the patty, parking with it somewhere else doesn't
+        r += np.where(wait, -.15, np.where(carrying & hold, .3 * np.exp(-(far / .06) ** 2), .15)) * self.sticky * (gap < .02)
+        self.held = np.where((gap < .008) & (self.sticky > .4) & ~wait, self.held + 1, 0)
+        first = (self.held >= 2) & ~self.stuck_once; self.stuck_once |= first; r += 6 * first
+        near = np.linalg.norm(self.carry(), axis=1); r += np.where(carrying, 250 * np.clip(self.carry0 - near, -.03, .03), 0); self.carry0 = near
+        r += np.where((self.job == 1) | (self.job == 2), 60, 40) * np.maximum(busy - self.best_open, 0) * ~wait; self.best_open = np.maximum(self.best_open, busy)
+        # shaking over the patty pays right away. it can't be milked: the same shaking fills it up, and then the step is over
+        p = self.loose(2)[:, :3]; hole = self.hole; ups = np.where(self.job == 2, C._up(self.loose(1)[:, 3:]), C._up(self.loose(0)[:, 3:]))
+        over = np.isin(self.job, (1, 2)) & hold & (np.linalg.norm((hole - p)[:, :2], axis=1) < .062) & (hole[:, 2] > p[:, 2])
+        grew = np.maximum(f.season - self.was, 0).sum((1, 2)); shake = np.clip(self.moved / .3, 0, 1) * (self.t > 1)
+        r += over * np.clip((.6 - ups) / .3, 0, 1) * .5 * shake + 40 * np.minimum(grew, .05) * over       # holding it there without shaking pays next to nothing
+        r -= 30 * np.maximum(f.season - np.maximum(self.was, 1.15), 0).sum((1, 2))            # way too much salt
+        r += np.where(wait, .5 * c - .3 * np.maximum(d1 - .6, 0), 0)                             # nothing to do but stay close and keep calm
+        r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
+        old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old)
+        r += 30 * hit                                             # finishing has to be worth more than hanging around
+        return hit, r
+
+    def finished(self, job):
+        """was that step really done? the planner also changes its mind when he knocks something over, that isn't a win"""
+        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]
+        return np.select([job == 0, job == 1, job == 2, job == 3, job == 4, job == 5],
+                         [f.stove, s[:, 0] >= SEASONED, s[:, 1] >= SEASONED, (up * self.side < -.8) & self.in_pan(), self.on_patty(), f.patty[i, 1 - top] >= COOKED]).astype(bool)
+
+    def after(self, hit, r):
+        """follow the plan, and end the try when it's done or can't be saved"""
+        self.did |= hit & (self.level <= self.ONE)
+        change = np.flatnonzero((self.plan() != self.job) & ~hit)
+        if len(change): self.new_target(change)
+        self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
+        self.carry0 = np.linalg.norm(self.carry(), axis=1); self.idle += 1
+        p, ch = self.loose(2), self.loose(3)
+        lost = (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > .3) | (ch[:, 2] < C.TOP - .1) | (self.loose(0)[:, 2] < C.TOP - .1) | (self.loose(1)[:, 2] < C.TOP - .1)
+        ruined = (self.fd.patty > 1.4).any(1) | (self.fd.season > 1.4).any((1, 2))
+        r -= DROP * (lost | ruined); r += 40 * self.good_
+        return self.good_ | self.did | lost | ruined | ((self.idle > STALL / DT) & (self.practice > 0))

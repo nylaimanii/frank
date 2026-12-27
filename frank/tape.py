@@ -44,6 +44,7 @@ class Tape:
         n, self.steps, self.started = env.n, 0, 0
         self.q = np.zeros((n, env.T + 2, 2, env.nq), np.int16)
         self.a = np.zeros((n, env.T + 2, 8), np.float32)
+        self.food0 = {}
         self.k, self.on, self.ok = np.zeros(n, int), np.zeros(n, bool), True
         self.begin(np.arange(n))
 
@@ -54,6 +55,8 @@ class Tape:
 
     def begin(self, i):
         self.k[i] = 0
+        if self.env.long:
+            for x in i: self.food0[int(x)] = self.env.food_now(x)
         early = self.count - self.first < FIRST
         num = self.started + np.arange(len(i)); self.started += len(i)
         self.on[i] = self.ok & (early | (num % EVERY == 0))
@@ -65,7 +68,7 @@ class Tape:
         if len(i):
             k = self.k[i]
             self.q[i, k] = np.clip(np.nan_to_num(e.frames[i][:, PICK, 1:1 + e.nq]) / UNIT, -32767, 32767).round()
-            hot = e.broken() @ (2. ** np.arange(len(e.half) - 1)) if e.cutting else e.open_now() if getattr(e, "opening", False) else np.zeros(e.n)
+            hot = e.broken() @ (2. ** np.arange(len(e.half) - 1)) if e.cutting else e.job if e.long else e.open_now() if getattr(e, "opening", False) else np.zeros(e.n)
             self.a[i, k] = np.stack([tgt[:, 0], tgt[:, 1], e.calm, e.got, info["up"], item, e.held, hot], 1)[i]
             self.k[i] += 1
         done = np.flatnonzero(fail | timeout)
@@ -88,7 +91,7 @@ class Tape:
              "seconds": round(2 * k / FPS, 2), "hits": [round(2 * h / FPS, 2) for h in up.tolist()],
              "touch": round(2 * int(touch[0]) / FPS, 2) if len(touch) else None, "open": round(float(a[:, 7].max()), 2), "calm": round(float(a[:, 2].mean()), 2),
              "eased": bool(e.eased[x]), "steps": int(self.steps), "t": round(time.time(), 1), "lesson_start": int(self.first),
-             **({"food": e.cutting, "cuts": bin(int(a[-1, 7])).count("1"), "level": int(e.level[x]), "good": bool(e.slices()[x] >= e.need), "open": None} if e.cutting else {}), "at": at, "size": len(blob), "k": k, "nq": int(e.nq)}
+             **({"food": e.cutting, "cuts": bin(int(a[-1, 7])).count("1"), "level": int(e.level[x]), "good": bool(e.slices()[x] >= e.need), "open": None} if e.cutting else {"level": int(e.level[x]), "good": bool(e.good_[x]), "open": None, "food0": self.food0[int(x)], "end_food": e.food_now(x)} if e.long else {}), "at": at, "size": len(blob), "k": k, "nq": int(e.nq)}
         with open(self.idx, "a") as f: f.write(json.dumps(m) + "\n")
 
 
@@ -119,7 +122,7 @@ _models = {}
 def expand(lesson, number, second=False):
     """one practice try as a normal run file (same keys as runs/*.json)"""
     import mujoco
-    from .env import FrankEnv, quat_axes
+    from .env import Env, quat_axes
     from .recorder import BODIES, cook, feelings
     m = next((m for m in index(lesson, second) if m["try"] == number), None)
     if m is None: raise KeyError(f"try {number} of lesson {lesson} wasn't saved")
@@ -128,7 +131,7 @@ def expand(lesson, number, second=False):
     q = np.cumsum(np.frombuffer(raw[:cut], np.int16).reshape(2 * k, nq), axis=0, dtype=np.int16) * UNIT
     a = np.frombuffer(raw[cut:], np.float16).reshape(k, 8).astype(float)
     key = lesson, m.get("food")
-    if key not in _models: e = FrankEnv(1, lesson, threads=1, food=key[1]); _models[key] = e, mujoco.MjData(e.m)
+    if key not in _models: e = Env(1, lesson, threads=1, food=key[1]); _models[key] = e, mujoco.MjData(e.m)
     e, d = _models[key]; M = e.m
     assert M.nq == nq, "his body changed since this was saved"
     ids = [M.body(b).id for b in BODIES]; loose = {f: M.body(f).id for f in e.food + getattr(e, "hinges", [])}; tip = M.body("tongue_tip").id
@@ -143,7 +146,7 @@ def expand(lesson, number, second=False):
         R["calm"].append(round(100 * x[2])); R["got"].append(int(x[3]))
         for f, b in loose.items(): props[f]["pos"].append(d.xpos[b].round(4).tolist()); props[f]["quat"].append(d.xquat[b].round(4).tolist())
         T["tip"].append(d.xpos[tip].round(4).tolist()); T["out"].append(round(float(q[j, 20]), 3)); T["stuck"].append(int(x[6] > 0))
-    food = cook(props, {key[1]: (a[np.arange(2 * k) // 2, 7].astype(int)[:, None] >> np.arange(len(e.half) - 1)) & 1} if e.cutting else None)
+    food = cook(props, {key[1]: (a[np.arange(2 * k) // 2, 7].astype(int)[:, None] >> np.arange(len(e.half) - 1)) & 1} if e.cutting else None, m.get("food0"))
     name = f"P{'2' if second else '1'}_L{lesson:02d}_{number:07d}"
     meta = dict(id=name, lesson=lesson, attempt=number, tag="practice", who=m["who"], end=m["end"], seconds=m["seconds"], eased=m["eased"], steps=m["steps"],
                 events=[dict(t=h, type="reached") for h in m["hits"]] + ([dict(t=m["seconds"], type=m["end"])]))

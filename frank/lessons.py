@@ -12,7 +12,7 @@ LESSONS = [
     dict(id=5, key="open", title="opening stuff", ready=True, pass_at=0.80, goal=2, seconds=20),       # fridge door, pickle jar lid
     dict(id=6, key="stove", title="turning on the stove", ready=True, pass_at=0.80, goal=1, seconds=12),
     dict(id=7, key="cut", title="knife skills", ready=True, pass_at=0.80, goal=2, seconds=30),         # chop lettuce, slice tomato, slice a whole pickle
-    dict(id=8, key="grill", title="patty and cheese", ready=False),   # salt and pepper both sides (shake a shaker), cook, flip, melt
+    dict(id=8, key="grill", title="patty and cheese", ready=True, pass_at=0.80, goal=9, seconds=80),   # salt and pepper both sides (shake a shaker), cook, flip, melt
     dict(id=9, key="buns", title="toast and sauce", ready=False),     # toast both buns cut side down, ketchup on one, mustard on the other
     dict(id=10, key="stack", title="stack and plate", ready=False),
     dict(id=11, key="full", title="the whole burger", ready=False),         # only passes if every step is done and it ends up on the plate
@@ -31,8 +31,16 @@ STEPS = {7: {
     4: dict(name="knife step 2", does="food in place, he grabs the knife himself, cuts, lets the blade come up, cuts again", level=2, foods=_all, asks=list(_all)),
     4.3: dict(name="knife step 3a, 3 cm off", does="the food starts up to 3 cm away from the blade, he grabs the knife, slides it there and cuts", level=3, near=.03, foods=_all, asks=list(_all)),
     4.6: dict(name="knife step 3b, 5 cm off", does="the same, but up to 5 cm away", level=3, near=.05, foods=_all, asks=list(_all)),
+    4.7: dict(name="knife step 3c, slide it in place", does="the food is too far for the knife and already on his tongue, he slides it into place", level=5, foods=_all, asks=list(_all)),
+    4.8: dict(name="knife step 3d, let go and cut", does="the food is in place but still on his tongue, he lets go of it, gets the knife and cuts", level=6, foods=_all, asks=list(_all)),
+    4.9: dict(name="knife step 3e, fetch it", does="the food is too far for the knife, he gets it himself and puts it in place", level=7, foods=_all, asks=list(_all)),
     5: dict(name="knife step 3", does="he puts the food in place, then grabs the knife and cuts", level=3, foods=_all, asks=list(_all)),
-    6: dict(name="knife step 4, the real thing", does="the full real cut from anywhere in the kitchen", level=4, foods=_all, asks=list(_all))}}
+    6: dict(name="knife step 4, the real thing", does="the full real cut from anywhere in the kitchen", level=4, foods=_all, asks=list(_all))},
+    8: {k: dict(name=f"patty step {k}, {n}", does=d, level=k if k < 10 else None) for k, (n, d) in enumerate([
+        ("shake", "the shaker is already over the patty, he only seasons it"), ("carry and shake", "he holds the shaker, brings it over and seasons"),
+        ("pick up and shake", "he picks the shaker up himself"), ("tip the patty over", "he already holds the patty, he only turns it over"), ("flip", "he grabs the patty himself and flips it"),
+        ("drop the cheese on", "he holds the cheese over the patty"), ("get the cheese", "he picks the cheese up and puts it on"), ("any one job", "salt, pepper, stove, flip or cheese, whatever is next"),
+        ("finish it", "he starts in the middle and does everything that's left"), ("the real thing", "salt and pepper, stove on, cook, flip, salt and pepper, cheese, melt")], 1)}}
 PASS_STEP = .80
 
 

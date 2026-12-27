@@ -6,7 +6,7 @@ import numpy as np
 import mujoco
 import torch
 from .cooking import Food
-from .env import CHOP, FrankEnv, FULL, SKIP
+from .env import CHOP, Env, FULL, SKIP
 from .lessons import BY_ID
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,10 +25,11 @@ def feelings(now, last_hit, up, calm, got, over):
     return "focus"
 
 
-def cook(props, cuts=None):
+def cook(props, cuts=None, start=None):
     """what the stove and the food were doing in every picture, worked out from where things really were"""
     if "knob" not in props and not cuts: return []
     f, out = Food(1), []
+    for k, v in (start or {}).items(): getattr(f, k)[0] = v
     pose = {k: (np.array(p["pos"]), np.array(p["quat"])) for k, p in props.items() if k != "knob"}
     q = np.array(props["knob"]["quat"]) if "knob" in props else np.tile([1., 0, 0, 0], (len(next(iter(pose.values()))[0]), 1))
     for i, a in enumerate(2 * np.arctan2(q[:, 2], q[:, 0])):
@@ -42,7 +43,7 @@ STEP = None             # the smaller step he is on, from lessons.py. the traine
 
 
 def play(brain, lesson, seconds=12, seed=0, noise=0.0):
-    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, **(dict(food=STEP["asks"][seed % len(STEP["asks"])], small=STEP["level"], near=STEP.get("near")) if STEP and lesson == 7 else dict(food=CHOP[seed % 3]) if lesson == 7 else {}))
+    env = Env(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, **(dict(food=STEP["asks"][seed % len(STEP["asks"])], small=STEP["level"], near=STEP.get("near")) if STEP and lesson == 7 else dict(small=STEP["level"]) if STEP and lesson == 8 else dict(food=CHOP[seed % 3]) if lesson == 7 else {}))
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
     foods = {f: env.m.body(f).id for f in env.food + env.hinges}
@@ -50,7 +51,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
     tip, tongue = env.m.body("tongue_tip").id, dict(tip=[], out=[], stuck=[])
     every = max(1, round(1 / FPS / .005))
     g = torch.Generator().manual_seed(seed)
-    cuts = []
+    cuts, food = [], []
     pos, quat, feel, targets, calm, got, events = [], [], [], [], [], [], []
     over, over_at, down, last_hit, k = None, 0, 0, -9., 0
     tail = 45
@@ -80,6 +81,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         for j in range(every - 1, SKIP, every):
             mujoco.mj_setState(env.m, d, env.frames[0, j], FULL)
             mujoco.mj_kinematics(env.m, d)
+            if env.long: food.append(env.fd.frame())
             if env.cutting: cuts.append(env.broken()[0].tolist())
             pos.append(d.xpos[ids].round(4).tolist())
             quat.append(d.xquat[ids].round(4).tolist())
@@ -95,7 +97,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         if over and k > over_at + tail: break
     z = np.array([p[0][2] for p in pos])
     return dict(pos=pos, quat=quat, feel=feel, target=targets, calm=calm, got=got, events=events, props=props, tongue=tongue,
-                cuts={env.cutting: cuts} if cuts else None, good=bool(env.good()[0]), end=over, air=round(float(z.max()), 2))
+                cuts={env.cutting: cuts} if cuts else None, food=food, good=bool(env.good()[0]), end=over, air=round(float(z.max()), 2))
 
 
 def grade(run, lesson):
@@ -123,7 +125,7 @@ def silly(run):
 
 
 def _write(name, meta, run):
-    tmp, food = RUNS / f"{name}.tmp", cook(run["props"], run["cuts"])
+    tmp, food = RUNS / f"{name}.tmp", run["food"] or cook(run["props"], run["cuts"])
     tmp.write_text(json.dumps(dict(meta=meta, fps=FPS, bodies=BODIES, **{k: run[k] for k in
                    ("pos", "quat", "feel", "target", "calm", "got", "tongue")}, **({"props": run["props"]} if run["props"] else {}), **({"food": food} if food else {})), separators=(",", ":")))
     tmp.rename(RUNS / f"{name}.json")
@@ -131,7 +133,7 @@ def _write(name, meta, run):
 
 def _meta(run, lesson, steps, attempt, tag, rid):
     card, total = grade(run, lesson)
-    return dict(id=rid, lesson=lesson, title=BY_ID[lesson]["title"], **({"step": STEP["name"]} if STEP and lesson == 7 else {}), steps=steps, attempt=attempt, tag=tag,
+    return dict(id=rid, lesson=lesson, title=BY_ID[lesson]["title"], **({"step": STEP["name"]} if STEP and lesson in (7, 8) else {}), steps=steps, attempt=attempt, tag=tag,
                 card=card, total=total, silly=silly(run), end=run["end"], seconds=round(len(run["pos"]) / FPS, 1),
                 made=time.time(), events=run["events"])
 
