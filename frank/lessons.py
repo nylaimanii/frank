@@ -44,7 +44,7 @@ STEPS = {7: {
         (4.1, "4a", "let it lie", "the patty is turned over and nearly down, he lets go of it"), (4.2, "4b", "lay it down", "a bit earlier, it still has to come down"),
         (4.3, "4c", "lay it over", "the patty is mostly over"), (4.4, "4d", "over from hanging", "the patty hangs from his tongue, he lays it down on its other side"),
         (4.5, "4e", "lift and lay over", "the patty is still right side up"), (4.6, "4f", "the whole flip", "he just got hold of the patty"),
-        (5, "5", "grab and flip", "he grabs the patty himself and flips it"), (6, "6a", "let go of the cheese", "the cheese is already over the patty, he lays it on and lets go"), (6.5, "6b", "bring the cheese over", "he holds the cheese next to the pan"), (7, "7", "get the cheese", "he picks the cheese up and puts it on"),
+        (5, "5", "grab and flip", "he grabs the patty himself and flips it"), (6.1, "6a", "let go of the cheese", "the cheese lies on the patty, he lets go"), (6.2, "6b", "almost down", "a moment earlier"), (6.3, "6c", "lay it down", "a bit earlier again"), (6.4, "6d", "come down with it", "it still has to come down"), (6.5, "6e", "down from higher", "it is right above the patty"), (6.6, "6f", "over the patty", "he holds it over the patty"), (6.7, "6g", "lay it on", "any moment over the patty"), (6.8, "6h", "bring the cheese over", "he holds the cheese next to the pan"), (7, "7", "get the cheese", "he picks the cheese up and puts it on"),
         (8, "8", "any one job", "salt, pepper, stove, flip or cheese, whatever is next"), (9, "9", "finish it", "he starts in the middle and does everything that's left"),
         (10, "10", "the real thing", "salt and pepper, stove on, cook, flip, salt and pepper, cheese, melt")]}}
 PASS_STEP = .80

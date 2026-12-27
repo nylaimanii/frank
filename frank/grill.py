@@ -25,7 +25,7 @@ class GrillEnv(FrankEnv):
     def make_model(self, film):
         self.things = ["knob"] + self.LOOSE; self.food, self.hinges = list(self.LOOSE), ["knob"]
         self.fd = C.Food(self.n0); self.job = np.zeros(self.n0, int); self.idle = np.zeros(self.n0, int); self.good_ = np.zeros(self.n0, bool); self.did = np.zeros(self.n0, bool); self.level = np.full(self.n0, 10.)
-        self.lies = np.zeros(self.n0, int); self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
+        self.lies = np.zeros(self.n0, int); self.away0 = np.zeros(self.n0); self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
         return objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))})
 
     # ---- where things are
@@ -76,7 +76,7 @@ class GrillEnv(FrankEnv):
         self.job[i] = np.where(mid > 0, mid, self.plan()[i]); self.busy_with[i] = self.job[i]; self.item[i] = self.ITEM[self.job[i]]
         self.target[i] = self.thing_pos()[i, self.item[i], :2]
         self.held[i] = 0; self.stuck_once[i] = self.chase()[3][i] < .012; self.idle[i] = 0       # no points for touching what he already holds
-        self.side[i] = np.where(mid == 3, 1, np.sign(self.patty()[2][i])); self.best_open[i] = self.open_now()[i]
+        self.away0[i] = self.let_go()[i]; self.side[i] = np.where(mid == 3, 1, np.sign(self.patty()[2][i])); self.best_open[i] = self.open_now()[i]
 
     def tip(self, k):
         """the hole in the top of a shaker"""
@@ -100,6 +100,10 @@ class GrillEnv(FrankEnv):
                          [np.clip(self.qpos[:, 21] / KNOB_ON, 0, 1), .3 * near + .15 * near * tip(0) + .55 * np.minimum(s[:, 0] / SEASONED, 1), .3 * near + .15 * near * tip(1) + .55 * np.minimum(s[:, 1] / SEASONED, 1),
                           self.over(up), .7 * near + .3 * self.low()], np.clip(f.patty[i, 1 - top] / COOKED, 0, 1))
 
+    def let_go(self):
+        """the cheese lies on the patty and he let go of it: more the further his tongue is away"""
+        gap = self.chase()[3]; return ((self.job == 4) & self.on_patty() & (gap > .008)) * (10 + 80 * np.clip(gap, 0, .1))
+
     def low(self):
         """the cheese is over the patty: how close it is to lying on it"""
         c, p = self.loose(3), self.loose(2); return (np.linalg.norm(c[:, :2] - p[:, :2], axis=1) < .05) * np.clip(1 - (c[:, 2] - p[:, 2] - .025) / .08, 0, 1)
@@ -115,7 +119,7 @@ class GrillEnv(FrankEnv):
 
     # ---- starting a try
     # smaller steps, see STEPS in lessons.py. each one: which moments he starts from, all of them poses his own body got into
-    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], 6: ["cheese_over"], 6.5: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
+    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], **{round(6 + k / 10, 1): [f"cheese_{k}"] for k in range(1, 7)}, 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
              8: ["salt_near", "flip_near", "cheese_near", "knob"], 9: ["salt_near", "flip_near", "cheese_near", "knob"]}
     ONE = 8                                      # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
 
@@ -124,8 +128,10 @@ class GrillEnv(FrankEnv):
         self.s[i, 1 + 21] = 0; lv = np.full(k, float(self.small or 10))
         if self.practice and self.small and self.small > 1:
             # with 30% spread over all of them he forgot the salt while he learned the flip, 79 to 23%. half of it now, and as much of each job he knows
-            old = [s for s in self.KINDS if s < self.small]; jobs = [[s for s in j if s in old] for j in ([3, 3, 2, 1], [5, 5, 4.6, 4.4] if self.small > 5 else [s for s in old if 4 < s < 5], [7, 7, 6.5, 6])]; jobs = [j for j in jobs if j]
-            lv = np.where(self.rng.random(k) < (.5 if self.small > 4 else .3), [self.rng.choice(jobs[self.rng.integers(len(jobs))]) for _ in range(k)], lv)       # some tries from the earlier steps, so he doesn't forget them
+            # and mostly the whole jobs, grabbing it himself included: spread over all their small steps, the flip still fell from 86 to 27% while he learned the cheese
+            old = [s for s in self.KINDS if s < self.small]; jobs = [[s for s in j if s in old] for j in ([3, 3, 3, 3, 2, 1], [5, 5, 5, 5, 4.6, 4.4] if self.small > 5 else [s for s in old if 4 < s < 5], [7, 7, 6.8, 6.7, 6.6, 6.4] if self.small > 6.8 else [s for s in old if 6 < s < 7])]; jobs = [j for j in jobs if j]
+            part = np.array([2., 2., 1.])[:len(jobs)] if self.small < 7 else np.ones(len(jobs)); pick = self.rng.choice(len(jobs), k, p=part / part.sum())
+            lv = np.where(self.rng.random(k) < (.5 if self.small > 4 else .3), [self.rng.choice(jobs[j]) for j in pick], lv)       # some tries from the earlier steps, so he doesn't forget them
         self.level[i] = lv
         for e, l in zip(i, lv):
             if l < 10: self.partway(e, self.KINDS[l][self.rng.integers(len(self.KINDS[l]))])
@@ -136,7 +142,7 @@ class GrillEnv(FrankEnv):
         """one try that starts in the middle. the food gets the values it would have had by then"""
         r, f, z = self.rng, self.fd, self.poses; self.eased[e] = True
         kind = kind or r.choice(["salt_near", "salt_held", "salt_over", "flip_near", "flip_held", "cheese_near", "cheese_held", "knob"], p=[.17, .12, .14, .14, .15, .1, .1, .08])
-        self.mid[e] = 3 if kind[-1].isdigit() else 4 if kind.startswith("cheese") else 0
+        self.mid[e] = 4 if kind.startswith("cheese") else 3 if kind[-1].isdigit() else 0
         src = z[{"knob": "flip_near"}.get(kind, kind)]; self.s[e] = src[r.integers(len(src))]
         q = self.s[e, 1:1 + self.nq]; v = self.s[e, 1 + self.nq:1 + self.nq + self.nv]
         some = lambda lo=.75, hi=1.05: r.uniform(lo, hi)
@@ -182,9 +188,10 @@ class GrillEnv(FrankEnv):
         r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
         busy = self.open_now(); carrying = np.isin(self.job, (1, 2, 4)); turning = self.job == 3
         _, _, _, gap, _ = self.chase()
-        r += np.where(wait | hold | (busy > .5) & (self.job == 3), 0, np.clip(self.closeness() - phi0, -15, 15))
+        laid = (self.job == 4) & self.on_patty()          # the cheese is where it belongs: from here on, being close to it or sticking to it pays nothing
+        r += np.where(wait | hold | laid | (busy > .5) & (self.job == 3), 0, np.clip(self.closeness() - phi0, -15, 15))
         far = np.linalg.norm(self.carry(), axis=1)       # keeping hold of it pays near the patty, parking with it somewhere else doesn't
-        r += np.where(wait, -.15, np.where(carrying & hold & (self.job != 4), .3 * np.exp(-(far / .06) ** 2), np.where((turning | (self.job == 4)) & hold, 0, .15))) * self.sticky * (gap < .02)
+        r += np.where(wait, -.15, np.where(carrying & hold & (self.job != 4), .3 * np.exp(-(far / .06) ** 2), np.where((turning | (self.job == 4)) & hold | laid, 0, .15))) * self.sticky * (gap < .02)
         self.held = np.where((gap < .008) & (self.sticky > .4) & ~wait, self.held + 1, 0)
         first = (self.held >= 2) & ~self.stuck_once; self.stuck_once |= first; r += 6 * first
         near = np.linalg.norm(self.carry(), axis=1); r += np.where(carrying, 250, np.where(turning, 100, 0)) * np.clip(self.carry0 - near, -.3, .3); self.carry0 = near      # no small cap: going back has to cost what going there paid
@@ -198,6 +205,7 @@ class GrillEnv(FrankEnv):
         r += np.where(wait, .5 * c - .3 * np.maximum(d1 - .6, 0), 0)                             # nothing to do but stay close and keep calm
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         self.settle(); r += np.where(np.isin(self.job, (3, 4)) & self.there, .3 * (self.lies > 0) - (.5 * self.sticky) * (gap < .01), 0)      # it's where it belongs: let go of it
+        away = self.let_go(); r += np.where(self.job == 4, np.clip(away - self.away0, -20, 20), 0); self.away0 = away          # letting go of it there pays, and so does pulling his tongue back. grabbing it again costs the same
         old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old)
         r += np.where(old == 3, 60, 30) * hit                                             # finishing has to be worth more than hanging around
         return hit, r
