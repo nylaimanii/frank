@@ -203,6 +203,18 @@ class Loose(unittest.TestCase):
             w.run(.4, lambda w: [(f"{n}_{pad}", (x, 0, -.02), (0, 0, -2.))]); self.assertGreater(w.at.squeeze(w.d.qpos[None])[n][0], .9)
             w.run(.6); self.assertLess(w.at.squeeze(w.d.qpos[None])[n][0], .2)
 
+    def test_pushed_over_and_pressed_it_sauces_the_bun_behind_it(self):
+        """the way he does it: knock it over away from him, then press the soft side that's now on top"""
+        for s, bun in zip(C.SAUCES, C.SAUCE_ON):
+            q = (1, 0, 0, 0) if bun == "bottom" else (0, 1, 0, 0); w = World([s, bun], places={bun: ((*C.SAUCE_SPOT[bun], C.TOP + C.ITEMS[bun]["size"][1] + .001), q)}); f = C.Food(); k = [0]
+            def each(w):
+                k[0] += 1
+                if k[0] % 8 == 0: f.step(.04, w.at.pose(w.d.qpos[None]), squeeze=w.at.squeeze(w.d.qpos[None]))
+            w.run(.3, each=each).run(.25, lambda w: [(s, (0, 0, .05), (0, .6, 0))], each).run(1, each=each); self.assertLess(w.up(s), .5, s); self.assertEqual(f.sauce.max(), 0)
+            pad = max("ab", key=lambda p: w.d.geom_xpos[w.m.body(f"{s}_{p}").geomadr[0]][2]); x = {"a": .046, "b": -.046}[pad]
+            press = lambda w: w.d.xmat[w.m.body(s).id].reshape(3, 3) @ [-2. * np.sign(x), 0, 0]
+            w.run(.3, lambda w: [(f"{s}_{pad}", (x, 0, -.02), press(w))], each); self.assertGreater(f.sauce[0, C.SAUCES.index(s)], .05, s)
+
     def test_nothing_comes_out_unsqueezed(self):
         w = World(["ketchup"]); f = C.Food(); a = w.at.free["ketchup"][0]; q = w.d.qpos.copy(); q[a + 3:a + 7] = [0, 1, 0, 0]
         f.step(.04, w.at.pose(q[None]), squeeze=w.at.squeeze(q[None])); self.assertEqual(f.mess[0], 0)

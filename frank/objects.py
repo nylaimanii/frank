@@ -81,7 +81,7 @@ def bottle(name):
     b = ITEMS[name]
     pads = "".join(f'<body name="{name}_{s}"><joint name="{name}_{s}" type="slide" axis="{-x} 0 0" range="0 {PUSH}" limited="true" stiffness="110" damping="1.2" armature=".004"/>'
                    + _box((x * .039, 0, -.02), (.007, .020, .032), 'mass=".004" friction="1.4 .02 .001"') + "</body>" for s, x in (("a", 1), ("b", -1)))
-    return (f'<body name="{name}" pos="{_j(b["pos"])}"><freejoint name="{name}"/>'
+    return (f'<body name="{name}" pos="{_j(b["pos"])}" quat="{_j(b["quat"])}"><freejoint name="{name}"/>'
             f'<geom name="{name}" type="cylinder" pos="0 0 -.025" size=".036 .055" mass=".088" condim="6" friction="1 .01 .004"/>'
             f'<geom type="capsule" fromto="0 0 .03 0 0 .072" size=".008" mass=".004"/>{pads}</body>')
 

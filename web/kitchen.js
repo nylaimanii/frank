@@ -114,9 +114,9 @@ function makeBun(top) {
   return { group: g, toast: v => cut.color.copy(ramp(BREAD, v)) };
 }
 // a line of sauce, drawn blob by blob in the order it came out. at: [frame, x, y, z]
-function makeLine(mat, p, r = .0056, max = 9000) {
+function makeLine(mat, p, r = .0056, max = 9000, flat = .62) {
   const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), mat, max); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; p.add(im); let when = [];
-  return { fill(at) { when = []; const M = new THREE.Matrix4(); let last; const put = (f, x, y, z) => { if (when.length < max) { M.makeScale(1, 1, .62).setPosition(x, y, z); im.setMatrixAt(when.length, M); when.push(f); } };
+  return { fill(at) { when = []; const M = new THREE.Matrix4(); let last; const put = (f, x, y, z) => { if (when.length < max) { M.makeScale(1, 1, flat).setPosition(x, y, z); im.setMatrixAt(when.length, M); when.push(f); } };
       for (const q of at) { const d = last ? Math.hypot(q[1] - last[1], q[2] - last[2]) : 9; if (last && q[0] - last[0] < 4 && d < .05) { const n = Math.ceil(d / .0014); for (let j = 1; j < n; j++) put(q[0], ...[1, 2, 3].map(e => last[e] + (q[e] - last[e]) * j / n)); } if (d > .0015) put(...q); last = q; }
       im.instanceMatrix.needsUpdate = true; im.count = 0; },
     upTo(f) { let a = 0, b = when.length; while (a < b) { const m = (a + b) >> 1; when[m] <= f ? a = m + 1 : b = m; } im.count = a; }, share(v) { im.count = Math.round(when.length * Math.max(0, Math.min(1, v))); } };
@@ -140,7 +140,7 @@ const m4 = new THREE.Matrix4(), SIDE = [.7071, 0, .7071, 0], UPR = [1, 0, 0, 0];
 // where loose things are when nobody is moving them: [x, y, z, quat]
 const HOME = {
   bottom: [1.6, .76, TOP + .026], top: [1.6, .76, TOP + .061], jar: [-.35, .92, TOP], pickle: [-.35, .89, TOP + .067], pickle_b: [-.376, .935, TOP + .067], pickle_c: [-.324, .935, TOP + .067],
-  ketchup: [1.24, .74, TOP + .08], mustard: [1.37, .74, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
+  ketchup: [1.22, .70, TOP + .08], mustard: [1.38, .70, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
   tomato: [-1.13, .75, TOP + .082], lettuce: [-1.30, .75, TOP + .101], patty: [.35, .78, TOP + .034], cheese: null,
 };
 const FRIDGE = { tomato: [-2.05, .90, .12, SIDE], lettuce: [-2.29, .90, .14, SIDE], patty: [-2.29, .88, .284], cheese: [-2.06, .88, .277] };
@@ -217,7 +217,7 @@ export function makeKitchen() {
   for (const n in items) { K.add(items[n].group); for (const p of items[n].parts ?? []) p.userData.home = p.position.z; }
   for (const n of ['ketchup', 'mustard', 'salt', 'pepper']) props[n] = items[n].group;
   const bn = group(1.6, .76, TOP, K); box(.18, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
-  const lines = { ketchup: { on: makeLine(f.ketchup, items.bottom.group), off: makeLine(f.ketchup, K, .008) }, mustard: { on: makeLine(f.mustard, items.top.group), off: makeLine(f.mustard, K, .008) } };
+  const lines = { ketchup: { on: makeLine(f.ketchup, items.bottom.group, .018, 9000, .28), off: makeLine(f.ketchup, K, .008) }, mustard: { on: makeLine(f.mustard, items.top.group, .018, 9000, .28), off: makeLine(f.mustard, K, .008) } };
   const grains = [0, 1].map(k => { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.003, .003, .003), S(k ? '#2b2420' : '#fffdf6'), 16); im.count = 0; im.frustumCulled = false; K.add(im); return im; });
 
   // ---- plate. empty until he earns it
@@ -235,7 +235,7 @@ export function makeKitchen() {
     // from the lesson about opening things, the food waits in the fridge
     const cold = 'fridge_door' in P || (run.meta?.lesson ?? 0) >= 5, home = { ...HOME, ...(cold ? FRIDGE : {}) };
     for (const name in items) {
-      const it = items[name]; put(it.group, home[name]); it.parts?.forEach(p => { p.position.set(0, 0, p.userData.home); p.quaternion.identity(); p.visible = true; });
+      const it = items[name]; put(it.group, home[name]); if (name in lines) it.group.rotation.z = Math.PI / 2; it.parts?.forEach(p => { p.position.set(0, 0, p.userData.home); p.quaternion.identity(); p.visible = true; });
       if (P[name]) { it.group.visible = true; loose.push([it.group, P[name]]); }
       else if (it.parts?.some((p, i) => P[`${name}_${i}`])) { put(it.group, [0, 0, 0]); it.parts.forEach((p, i) => { const d = P[`${name}_${i}`]; p.visible = !!d; if (d) loose.push([p, d]); }); }
     }

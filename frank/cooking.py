@@ -13,8 +13,10 @@ PLATE = (2.10, .78, TOP + .008)        # where food lands, middle of the plate
 PAN = (.35, .78, TOP + .020)           # inside of the pan. low and close: sitting up, his mouth is only just above the worktop
 BOARD_Z = TOP + .03
 LANE = .75                             # y of the groove on the board, food to cut lies in it
+SAUCE_SPOT = {"bottom": (1.22, .89), "top": (1.38, .89)}   # best place for a bun: right behind its bottle. he pushes the bottle over and it squirts away from him
 SIDEWAYS = (.7071, 0, .7071, 0)        # lying on its side, slices facing left and right
 FLAT = (1, 0, 0, 0)
+TURNED = (.7071, 0, 0, .7071)           # a quarter turn, so a soft side of the bottle faces him
 
 
 def _i(kind, size, mass, pos, quat=FLAT, friction="1 .01 .004"):
@@ -33,8 +35,8 @@ ITEMS = {
     "pickle":   _i("capsule", (.017, .036), .03, (-.35, .71, TOP + .067)),
     "pickle_b": _i("capsule", (.017, .036), .03, (-.376, .755, TOP + .067)),
     "pickle_c": _i("capsule", (.017, .036), .03, (-.324, .755, TOP + .067)),
-    "ketchup": _i("cylinder", (.036, .08), .10, (1.24, .74, TOP + .08)),
-    "mustard": _i("cylinder", (.036, .08), .10, (1.37, .74, TOP + .08)),
+    "ketchup": _i("cylinder", (.036, .08), .10, (1.22, .70, TOP + .08), TURNED),
+    "mustard": _i("cylinder", (.036, .08), .10, (1.38, .70, TOP + .08), TURNED),
     "salt":    _i("cylinder", (.026, .038), .05, (-.06, .72, TOP + .038)),
     "pepper":  _i("cylinder", (.026, .038), .05, (.03, .72, TOP + .038)),
     "jar_lid": _i("cylinder", (.07, .013), .03, (-.35, .92, TOP + .174)),      # lesson 5 trains with this one, don't move it
@@ -122,7 +124,7 @@ def fixed_xml(names=tuple(FIXED)):
 PAN_HEATS, PAN_COOLS = 2., 10.
 COOK, TOAST, MELT = 16., 5., 4.        # seconds on a hot pan to be perfect. twice that and it's burnt. the patty is slow so he has time to season and add cheese
 SHAKE, SQUIRT = .5, .5                 # seasoning a second when shaken properly, seconds of spilling that ruins the plate
-SAUCE_R, BLOB = .050, .012             # how far out sauce counts, how fat a line of it is
+SAUCE_R, BLOB = .050, .020             # how far out sauce counts, how fat a line of it is. wide nozzle, a frog can't draw thin lines
 _u = np.linspace(-1, 1, 11)
 GRID = np.array([(x, y) for x in _u for y in _u if x * x + y * y <= 1]) * SAUCE_R
 ENOUGH = .55                           # share of the bun that has sauce on it when it's just right
