@@ -100,9 +100,9 @@ $('#slow').onclick = () => { speed = speed === 1 ? .25 : 1; $('#slow').classList
 $('#clip').oninput = e => { t = e.target.value * (s.dur || 0); dirty = true; play(false); };
 addEventListener('keydown', e => { if (e.key === ' ' && !e.target.closest('button,input,video')) { e.preventDefault(); play(!playing); } });
 const post = async (url, body = {}) => { try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return r.ok && (await r.json()).ok; } catch { return false; } };
-async function press(b, job, yes, no) { const was = b.textContent; b.disabled = true; b.textContent = await job() ? yes : no; setTimeout(() => { b.textContent = was; b.disabled = false; marks(); }, 1800); }
+async function press(b, job, yes, no, rest = 1800) { const was = b.textContent; b.disabled = true; b.textContent = await job() ? yes : no; setTimeout(() => { b.textContent = was; b.disabled = false; marks(); }, rest); }
 $('#film').onclick = e => { const m = cur; if (m) press(e.target, () => post('/api/film', { id: m.id, live: m.live, shot: s.shot, slow: speed !== 1 }), 'on the list', "didn't work"); };
-$('#test').onclick = e => press(e.target, () => post('/api/test'), 'sent', "didn't send");
+$('#test').onclick = e => press(e.target, () => post('/api/test'), 'sent', "didn't send", 5200);
 $('#ok').onclick = async () => { if (await post('/api/ok')) $('#need').hidden = true; };
 
 // ---- the tabs
@@ -129,7 +129,7 @@ function notes(c, v) {         // the words beside a video. with v, the moments 
   const box = laps.length && !v ? fold(c.file, 'what happens when') : d; if (box !== d) d.append(box);      // the long lists stay shut until she wants them
   for (const w of laps.length ? laps : [c.watch ?? []].flat()) {
     const at = w.t, x = w.see; if (!x) continue;
-    const b = el(v && at != null ? 'button' : 'p', 'watch', (at != null ? clock(at) + ' ' : '') + x); if (v && at != null) b.onclick = () => { v.currentTime = Math.max(0, at - .5); v.play(); }; box.append(b);
+    const b = el(v && at != null ? 'button' : 'p', 'watch', (at != null ? clock(at) + ' ' : '') + x); if (v && at != null) b.onclick = () => { v.currentTime = Math.max(0, at - .5); v.play().catch(() => { }); }; box.append(b);
   }
   return d;
 }
@@ -145,7 +145,7 @@ function big(m, first = m) {   // one moment. switching angle stays at the same 
   };
   pick(first); $('#big').replaceChildren(left, side); $('#big').showModal(); play(false);
 }
-$('#big').onclose = () => { $('#big').replaceChildren(); play(true); };
+$('#big').onclose = () => { if ($('#big').open) return; $('#big').replaceChildren(); play(true); };
 $('#big').onclick = e => { if (e.target === $('#big')) $('#big').close(); };
 function clipCard(c) {
   const d = el('article', 'clip'), b = el('button', 'thumb'), v = el('video'); b.setAttribute('aria-label', 'play ' + c.title);
@@ -287,10 +287,10 @@ function script(l) {              // one lesson. the words are redrawn when they
   part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
   const fixes = [...(l.id === 1 ? (log.before_mac ?? []).map(c => ({ ...c, frog: 'an earlier test frank, not this one' })) : []), ...(l.changes ?? [])].map(c => {
     const d = el('div', 'fix'), s = c.short ?? c; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version, when there is one
-    for (const [a, b] of [['wrong', s.wrong], ['fix', s.did], ['before', s.before], ['after', s.after], ['did it work', s.worked]]) if (b && b !== 'not known') { const p = P(b); p.prepend(el('i', '', a)); d.append(p); } return d;
+    for (const [a, b] of [['wrong', s.wrong], ['fix', s.did], ['before', s.before], ['after', s.after], ['did it work', s.worked]]) if (b && !/^not (known|measured)/.test(b)) { const p = P(b); p.prepend(el('i', '', a)); d.append(p); } return d;
   });
-  part('what we changed', ...(fixes.length ? fixes : [P('No changes in the log.')]));
-  part('3 facts', ...(l.facts?.length ? l.facts.slice(0, 3).map(x => P(x, 'fact')) : [P(l.passed ? 'none yet' : 'They come when he passes.')]));
+  part('what we changed', ...(!fixes.length && l.no_changes ? [P('Nothing. He got it by practicing.')] : fixes));      // blank until A says
+  part('3 facts', ...(l.facts ?? []).slice(0, 3).map(x => P(x, 'fact')));
   k.words.replaceChildren(...W); return k.el;
 }
 function scriptPage() { return log?.lessons ? [top, ...[...log.lessons].sort((a, b) => a.id - b.id).map(script)] : [top]; }

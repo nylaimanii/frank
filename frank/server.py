@@ -126,6 +126,8 @@ class H(SimpleHTTPRequestHandler):
         if not p.is_file() or not m or not any(m.groups()): return super().do_GET()
         n = p.stat().st_size; a, b = m.groups()
         lo, hi = (int(a), min(int(b or n), n - 1)) if a else (max(0, n - int(b)), n - 1)
+        # a browser only opens 6 downloads at once and a paused video keeps its own, so hand out small pieces. it asks for the next one itself
+        if a and not b: hi = min(hi, lo + (1 << 20) - 1)
         if lo > hi: self.send_response(416); self.send_header("Content-Range", f"bytes */{n}"); self.send_header("Content-Length", "0"); return self.end_headers()
         self.send_response(206); self.send_header("Content-Type", "video/mp4"); self.send_header("Accept-Ranges", "bytes")
         self.send_header("Content-Range", f"bytes {lo}-{hi}/{n}"); self.send_header("Content-Length", str(hi - lo + 1)); self.end_headers()
