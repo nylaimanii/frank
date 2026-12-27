@@ -15,6 +15,8 @@ export function mesh(geo, mat, x = 0, y = 0, z = 0, p) {
 const GREEN = new THREE.Color('#6fae4c'), DEEP = new THREE.Color('#58963c'), CREAM = new THREE.Color('#fff3c9'), BLUSH = new THREE.Color('#ef8f7d'), PAD = new THREE.Color('#f0a764');
 const WET = { roughness: .48, clearcoat: .55, clearcoatRoughness: .3 };
 const skin = M('#fff', { vertexColors: true, ...WET }), lidMat = M(GREEN, WET), lidEdge = M('#4d8236', { roughness: .6 }), browMat = M('#477a32', { roughness: .6 });
+// at the very edge of him the smoothing reads colors from just outside a triangle, which gives stray pink and green dots. centroid keeps it inside
+skin.onBeforeCompile = s => { for (const k of ['vertexShader', 'fragmentShader']) s[k] = s[k].replace(k[0] === 'v' ? '#include <color_pars_vertex>' : '#include <color_pars_fragment>', 'centroid varying vec3 vColor;'); };
 const line = new THREE.MeshStandardMaterial({ color: '#46281f', roughness: .7 }), tongueMat = M('#ef7f86');
 
 // ---- one smooth body: belly, head and eye bumps melted together

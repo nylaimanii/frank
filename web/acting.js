@@ -57,7 +57,7 @@ export function act(run) {
       if (k < 0 || t - hits[k] > .85) mood[i] = 'focus'; else much[i] = Math.max(.4, 1 - .2 * row);
     }
   }
-  const put = (a, b, m) => { a = at(a); b = at(b); for (let i = a; i < b; i++) { mood[i] = m; much[i] = 1; } };
+  const put = (a, b, m, how = 1) => { a = at(a); b = at(b); for (let i = a; i < b; i++) { mood[i] = m; much[i] = how; } };
   if (posed) mood.fill('calm');
   const last = end ? end.t : n * dt;
   flips.forEach((t, k) => {
@@ -73,11 +73,45 @@ export function act(run) {
     else { put(end.t, end.t + .95, 'stare'); put(end.t + .95, stop, 'sad'); beats.push(end.t + .6); sigh = end.t + .85; }
   } else if (won) { put(end.t, end.t + .6, 'happy'); put(end.t + .6, stop, 'smug'); for (let i = at(end.t + .75); i < n; i++) much[i] = 1.001; }     // 1.001 marks: glance at the camera
 
+  // ---- cooking. only from what the food really did, each thing gets one small reaction, and only if he's up and free to notice
+  const food = run.food ?? [], props = run.props ?? {}, chops = [];
+  const beat = (t, ...parts) => {      // parts: [seconds, mood, how much]. waits up to a second for a good moment, otherwise lets it go
+    const len = parts.reduce((a, p) => a + p[0], 0), ok = i => mood[i] === 'focus' || mood[i] === 'happy';
+    for (let i = at(t); i <= at(t + 1); i++) {
+      const j = i + Math.ceil(len * fps); if (j >= at(last)) return; let k = i; while (k < j && ok(k)) k++; if (k < j) { i = k; continue; }
+      let u = i * dt; for (const [s, m, a] of parts) { put(u, u + s, m, a); if (m === 'stare') beats.push(u + s * .6); u += s; } return;
+    }
+  };
+  if (food.length) {
+    const seen = {}, once = (k, t, ...parts) => { if (t - (seen[k] ?? -1e9) > 6) { seen[k] = t; beat(t, ...parts); } }, big = a => Math.max(0, ...(a ?? []).flat()), sum = o => Object.values(o ?? {}).reduce((a, b) => a + b, 0);
+    let side = 0;
+    for (let i = 1; i < Math.min(n, food.length); i++) {
+      const a = food[i - 1], b = food[i], t = i * dt, q = props.patty?.quat[i], p = props.patty?.pos[i], over = (k, v) => big(a[k]) < v && big(b[k]) >= v;
+      if (b.stove && !a.stove) once('lit', t, [.4, 'panic', .9]);                                            // fire. he did that
+      if (over('patty_sides', 1.5) || over('toast_each', 1.5)) once('burnt', t, [.35, 'panic', .35], [1.5, 'stare']);
+      if (over('season', 1.6)) once('salty', t, [1.2, 'stare']);
+      if (b.drip?.some(d => !d[1])) once('missed', t + .3, [1.3, 'away']);                                   // that sauce was already there
+      if (sum(b.cut) > sum(a.cut) + .001) chops.push(t);
+      if (q && b.hot > .05) {      // a real flip: other side up, and it landed back in the pan
+        const up = 1 - 2 * (q[1] ** 2 + q[2] ** 2), now = Math.abs(up) > .8 && Math.hypot(p[0] - .35, p[1] - .82) < .1 && p[2] > .3 ? Math.sign(up) : 0;
+        if (now && side && now !== side && !seen.flip) once('flip', t + .1, [1, 'smug', 1.001]); if (now) side = now;
+      }
+    }
+  }
+  // the thing he's after is often up on the counter, so look at it and not at the floor under it
+  const loose = Object.entries(props).filter(([k]) => !['fridge_door', 'knob', 'knife'].includes(k)).map(([, v]) => v.pos);
+  const height = (i, [x, y]) => {
+    for (const p of loose) { const q = p[Math.min(i, p.length - 1)]; if (q && Math.hypot(q[0] - x, q[1] - y) < .03) return q[2]; }
+    if (props.fridge_door && Math.abs(Math.hypot(x + 2.49, y - .71) - .54) < .12) return .36;
+    if (props.knob && Math.hypot(x - .35, y - .63) < .15) return .26;
+    return .05;
+  };
+
   // ---- eyes jump from thing to thing and rest there, like real ones
   let gy = 0, gp = 0, held = 9, rest = 1.4;
   for (let i = 0; i < n; i++) {
-    const p = run.pos[i][0], g = run.target[i], v = unrot(run.quat[i][0], [g[0] - p[0], g[1] - p[1], .05 - p[2]]);
-    const y = clamp(Math.atan2(v[1], v[0]), -.75, .75), z = clamp(Math.atan2(v[2], Math.hypot(v[0], v[1])), -.45, .3), off = Math.hypot(y - gy, z - gp); held += dt;
+    const p = run.pos[i][0], e = end ? Math.min(i, at(end.t) - 1) : i, g = run.target[Math.max(0, e)], v = unrot(run.quat[i][0], [g[0] - p[0], g[1] - p[1], height(Math.max(0, e), g) - p[2]]);
+    const y = clamp(Math.atan2(v[1], v[0]), -.75, .75), z = clamp(Math.atan2(v[2], Math.hypot(v[0], v[1])), -.45, .42), off = Math.hypot(y - gy, z - gp); held += dt;
     if (!posed && off > .5 || !posed && off > .1 && held > .28) { gy = y; gp = z; held = 0; }
     if (posed) { if (i === 0) gy = gp = held = 0; else if (held > rest) { const home = gy !== 0; gy = home ? 0 : (rnd() < .5 ? -1 : 1) * (.12 + rnd() * .1); gp = home ? 0 : (rnd() - .4) * .1; held = 0; rest = home ? 2.6 + rnd() * 2 : .7 + rnd() * .5; } }
     const m = MOOD[mood[i]], fz = mood[i] === 'focus' ? step(.42, .22, calm[i]) : 0, ex = mood[i] === 'focus' || mood[i] === 'happy' ? easy[i] : 0;
@@ -106,6 +140,7 @@ export function act(run) {
     t += rnd() < .15 && !e && !posed ? .3 : 2.2 + rnd() * 2.4 + e;
   }
   for (const t of beats) blink(t, .42);
+  for (const t of chops) blink(t - .03, .2);
   for (let i = 4, wait = 0; i < n - 1; i++) {
     const v0 = (run.pos[i - 2][0][2] - run.pos[i - 4][0][2]) * fps / 2, v1 = (run.pos[i + 1][0][2] - run.pos[i][0][2]) * fps; wait -= dt;
     if (v0 < -1.15 && v1 - v0 > 1.1 && wait < 0) { blink(i * dt - .04, .24); wait = 1.2; }
