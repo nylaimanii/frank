@@ -220,11 +220,11 @@ export function makeFrank() {
     const far = step(.6, 1.25, cam.distanceTo(b.position) * Math.tan(fov * D / 2)), big = .3 + .7 * far, T = a.t;
     c.copy(cam).sub(b.position).applyQuaternion(inv.copy(b.quaternion).invert());      // camera, seen from his body
     let az = Math.atan2(c.y, c.x - HX); if (!show.posed && Math.abs(az) > 130 * D && az * a.sh < 0) az += (a.sh < 0 ? -2 : 2) * Math.PI;      // behind him: over the shoulder he picked
-    const el = Math.atan2(c.z - HZ, Math.hypot(c.x - HX, c.y)), turn = az * (a.sh < 0 ? -1 : 1), front = show.posed ? 1 - step(28 * D, 70 * D, Math.abs(az)) : step(-130 * D, -95 * D, turn) * step(230 * D, 205 * D, turn), back = show.posed ? 0 : step(100 * D, 150 * D, Math.abs(az)), on = Math.max(0, a.cam) * front, off = Math.max(0, -a.cam), shy = az > 0 ? -1 : 1;
-    const hy = a.hy * D * (1 - on) * (1 - off) + on * clamp(az * (.5 + .2 * far), (24 + 22 * far + 22 * back) * D) + off * shy * 20 * D, hp = a.hp * D * (1 + far) * (1 - on) - on * clamp(el * .4, 13 * D);
+    const el = Math.atan2(c.z - HZ, Math.hypot(c.x - HX, c.y)), turn = az * (a.sh < 0 ? -1 : 1), front = show.posed ? 1 - step(28 * D, 70 * D, Math.abs(az)) : step(-130 * D, -95 * D, turn) * step(230 * D, 205 * D, turn), back = show.posed ? 0 : step(100 * D, 150 * D, Math.abs(az)), on = Math.max(0, a.cam) * front, off = Math.max(0, -a.cam), shy = az > 0 ? -1 : 1, twist = on * back * clamp(az * .15, 22 * D);      // from behind, his shoulders come round with him
+    const hy = a.hy * D * (1 - on) * (1 - off) + on * clamp(az * (.5 + .2 * far), (24 + 22 * far + 22 * back) * D) + twist + off * shy * (20 + 24 * back) * D, hp = (a.hp - 7 * off * back) * D * (1 + far) * (1 - on) - on * clamp(el * .4, 13 * D);
     neck.quaternion.setFromEuler(eul.set((a.hr * (1 + far) + a.jit * big * 2.2 * Math.sin(T * 57)) * D, hp, hy)); const hop = a.bob * big * .011 * Math.abs(Math.sin(T * 9.5)), puff = 1 + a.br * (1 + 1.4 * far) + a.puff * big, sq = 1 + a.sq * big;
     chest.scale.set(1 + (puff - 1) * .4, puff * (1 - (sq - 1) * .5), puff * sq); chest.position.set(0, 0, hop + (sq - 1) * .04);
-    chest.quaternion.setFromEuler(eul.set(a.hr * .7 * D * big, (-a.lean * big + a.diz * 5 * far * Math.cos(T * 5.2)) * D, 0));
+    chest.quaternion.setFromEuler(eul.set(a.hr * .7 * D * big, (-a.lean * big + a.diz * 5 * far * Math.cos(T * 5.2)) * D, twist));
     neck.position.copy(NECK).add(w.set(a.lean * -.0006, 0, a.up + a.lean * .0009).multiplyScalar(big)); neck.position.z += hop * 1.5 + (puff - 1) * .03;
     throat.position.copy(THROAT).sub(NECK).add(w.set(.0028, 0, -.0035).multiplyScalar(a.th));
     c.sub(neck.position).applyQuaternion(inv.copy(neck.quaternion).invert()).add(NECK);         // and from his head
