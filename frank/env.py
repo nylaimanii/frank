@@ -19,7 +19,7 @@ REACH = 0.24
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
 DOOR_OPEN, LID_OFF = 1.1, .10       # radians, metres
 KNOB_GRIP = ((.045, -.022, 0), (.045, .010, .011))      # the lever on the stove knob
-KNOB_ON = .82                       # radians. the flame comes on at .8, see cooking.Food
+KNOB_ON = .801                      # radians. the flame comes on past .8, see cooking.Food
 THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"]}      # what he's after in each lesson
 JOBS = ["fridge_door", "jar_lid", "knob"]                           # he's told which kind of job it is. add new ones at the END
 

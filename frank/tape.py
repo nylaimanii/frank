@@ -114,7 +114,7 @@ def expand(lesson, number, second=False):
     """one practice try as a normal run file (same keys as runs/*.json)"""
     import mujoco
     from .env import FrankEnv, quat_axes
-    from .recorder import BODIES, feelings
+    from .recorder import BODIES, cook, feelings
     m = next((m for m in index(lesson, second) if m["try"] == number), None)
     if m is None: raise KeyError(f"try {number} of lesson {lesson} wasn't saved")
     with open(folder(second) / f"L{lesson:02d}.bin", "rb") as f: f.seek(m["at"]); raw = zlib.decompress(f.read(m["size"]))
@@ -136,10 +136,11 @@ def expand(lesson, number, second=False):
         R["calm"].append(round(100 * x[2])); R["got"].append(int(x[3]))
         for f, b in loose.items(): props[f]["pos"].append(d.xpos[b].round(4).tolist()); props[f]["quat"].append(d.xquat[b].round(4).tolist())
         T["tip"].append(d.xpos[tip].round(4).tolist()); T["out"].append(round(float(q[j, 20]), 3)); T["stuck"].append(int(x[6] > 0))
+    food = cook(props)
     name = f"P{'2' if second else '1'}_L{lesson:02d}_{number:07d}"
     meta = dict(id=name, lesson=lesson, attempt=number, tag="practice", who=m["who"], end=m["end"], seconds=m["seconds"], eased=m["eased"], steps=m["steps"],
                 events=[dict(t=h, type="reached") for h in m["hits"]] + ([dict(t=m["seconds"], type=m["end"])]))
-    return dict(meta=meta, fps=FPS, bodies=BODIES, **R, tongue=T, **({"props": props} if props else {}))
+    return dict(meta=meta, fps=FPS, bodies=BODIES, **R, tongue=T, **({"props": props} if props else {}), **({"food": food} if food else {}))
 
 
 if __name__ == "__main__":

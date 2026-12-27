@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 import mujoco
 import torch
+from .cooking import Food
 from .env import FrankEnv, FULL, SKIP
 from .lessons import BY_ID
 
@@ -22,6 +23,18 @@ def feelings(now, last_hit, up, calm, got, over):
     if calm < .30: return "panic"
     if calm > .62 and got >= 2: return "smug"
     return "focus"
+
+
+def cook(props):
+    """what the stove and the food were doing in every picture, worked out from where things really were"""
+    if "knob" not in props: return []
+    f, out = Food(1), []
+    pose = {k: (np.array(p["pos"]), np.array(p["quat"])) for k, p in props.items() if k != "knob"}
+    q = np.array(props["knob"]["quat"])
+    for i, a in enumerate(2 * np.arctan2(q[:, 2], q[:, 0])):
+        f.step(1 / FPS, {k: (p[i:i + 1], w[i:i + 1]) for k, (p, w) in pose.items()}, knob=np.array([a]))
+        out.append(f.frame())
+    return out
 
 
 def play(brain, lesson, seconds=12, seed=0, noise=0.0):
@@ -104,9 +117,9 @@ def silly(run):
 
 
 def _write(name, meta, run):
-    tmp = RUNS / f"{name}.tmp"
+    tmp, food = RUNS / f"{name}.tmp", cook(run["props"])
     tmp.write_text(json.dumps(dict(meta=meta, fps=FPS, bodies=BODIES, **{k: run[k] for k in
-                   ("pos", "quat", "feel", "target", "calm", "got", "tongue")}, **({"props": run["props"]} if run["props"] else {})), separators=(",", ":")))
+                   ("pos", "quat", "feel", "target", "calm", "got", "tongue")}, **({"props": run["props"]} if run["props"] else {}), **({"food": food} if food else {})), separators=(",", ":")))
     tmp.rename(RUNS / f"{name}.json")
 
 
