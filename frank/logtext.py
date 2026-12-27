@@ -124,6 +124,16 @@ CHANGES = [
          tell="Nyla saw it on the page. We tested his best older brain on each step first: pushing the blade through 70 to 79%, grabbing the knife himself 25 to 39%, placing the food too 13 to 17%, the whole thing 8 to 16% (100 tries per food).",
          did="He went back to his best brain from before the real cutting. Step 1: he already holds the knife, blade up, food in place, and he only pushes it through, pickle first, then tomato, then lettuce. Step 2: he grabs the knife himself, cuts, lets it come up and cuts again (the knife has a spring, so it lifts by itself when he lets it). Step 3: he puts the food in place too. Step 4: the full real cut. The starting moments with the knife are real ones he got into by himself. He moves up at 80% on two 200 try quizzes, and a quarter of his tries from step 2 on come from earlier steps. His best version is saved, and he goes back to it if he's 10 points worse three quizzes in a row.", kind="how he practises",
          before="4 to 21% on the full real cut", after="see the table in smaller steps", worked="being tested now"),
+    dict(id="L07-reach", lesson=7, title="we were telling him to drag food he could already cut", at="dec 27, 12:55 am", frog="copies first, then the real frank",
+         wrong="In step 2 he cut through 95% of the time, and then right after the first cut he pulled the food off the board with his tongue. The knife slides to the end of its rod when he pulls it, and our code then said the next cut was out of reach, even when it was right beside the blade.",
+         tell="100 step 2 tries per food: his tongue pulled the food off in 36 lettuce, 27 tomato and 23 pickle tries. We looked at where the next cut was at the moment he let go of the knife.",
+         did="A cut that close to the blade counts as in reach now, because the food shifts under it while he presses, and he goes for a cut the knife can reach first. The tests are the same.", kind="fixing a mistake of ours",
+         before="63% on step 2 (300 tries)", after="65% with the same brain and no practice. After practice 69 to 71% on a copy, while the real one without it stayed at 63 to 64% (201 tries each)", worked="a little"),
+    dict(id="L07-middle", lesson=7, title="points for keeping the food in the middle", at="dec 27, 12:50 am", frog="a copy of the real frank, one run",
+         wrong="When he pulls the knife sideways, the food goes along to the end of the rod.",
+         tell="Where the food was after the first cut: 5 to 8 cm from the middle.",
+         did="Points for keeping the food where the knife can reach it.", kind="rewards",
+         before="69 to 71% on step 2 without it", after="61 to 64% with it", worked="no, we took it out"),
 ]
 
 TECH = {
