@@ -14,7 +14,7 @@ SKIP = 8            # physics steps per decision (0.005 * 8 = 25 decisions a sec
 DT = 0.005 * SKIP
 LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
-OBS = 53 + 24 + 11 + 18      # the first 53 never move, so an old brain can be grown (see brain.grow)
+OBS = 53 + 24 + 11 + 18 + 15      # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
 # the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
@@ -113,7 +113,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
-        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3)); self.waited = np.zeros(n); self.near_ref = np.zeros(n); self.off_ref = np.zeros(n)
+        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3)); self.waited = np.zeros(n); self.food0 = np.zeros((n, 3)); self.near_ref = np.zeros(n); self.off_ref = np.zeros(n)
         if not self.long: self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
@@ -434,8 +434,21 @@ class FrankEnv:
             np.stack([tf, tl, np.minimum(dist[:, 0], 1.5)], 1),
             q[:, 0:1] / 2.6, q[:, 1:2], h,
             q[:, 19:20], q[:, 20:21] * 3, v[:, 18:19] * .1, v[:, 19:20] * .3, self.sticky[:, None], self.a[:, LEGS:],
-            self.see_food(), self.see_job(), self.see_more(),
+            self.see_food(), self.see_job(), self.see_more(), self.see_board(),
         ], 1).astype(np.float32)
+
+    def see_board(self):
+        """lesson 7: the food on the board. he only saw the thing he was after, so with the knife in hand he didn't see the food at all, and he never saw that it lay off its line or was moving"""
+        o = np.zeros((self.n, 15))
+        if not self.cutting: return o
+        L, q = self.look(), self.qpos[:, 3:7]; c = L["chunk"]; mouth = self.tongue()[0]; x = L["off"] + self.qpos[:, 21]
+        lane = c[:, 1] - cooking.LANE; high = c[:, 2] - cooking.BOARD_Z - self.fat; ax = turn(c[:, 3:], np.tile([0., 0, 1], (self.n, 1)))
+        go = np.stack([-np.sign(x) * np.maximum(L["far"], 0), -lane, -np.maximum(high, 0)], 1)                                  # which way it has to go to lie right
+        v = np.where((self.t == 0)[:, None], 0, np.clip((c[:, :3] - self.food0) / DT, -2, 2)); v[np.abs(v).max(1) >= 2] = 0      # after a cut it looks at another piece, that isn't moving
+        o[:, 0] = np.clip(L["far"] * 50, -2, 2); o[:, 1] = np.clip(lane * 40, -2, 2); o[:, 2] = np.clip(high * 20, -2, 2)
+        o[:, 3:6] = np.clip(unturn(q, c[:, :3] - mouth), -.6, .6) * 3; o[:, 6:9] = unturn(q, v); o[:, 9:12] = np.clip(unturn(q, go), -.05, .05) * 40
+        o[:, 12] = np.minimum(self.rest, 5) / 5; o[:, 13] = ax[:, 1] * 2; o[:, 14] = ax[:, 2] * 2
+        return o
 
     def see_more(self): return np.zeros((self.n, 18))          # only for the long jobs, see grill.py
 

@@ -285,6 +285,16 @@ CHANGES = [
          tell="His learning rate was almost at the lowest we allow.",
          did="The copy had to keep at least 15% variety in every move, instead of 8%.", kind="tests on copies",
          before="the real frank averaged 68% in the same time", after="60% on average of 6 quizzes", worked="no"),
+    dict(id="L07-seefood", short=dict(wrong="With the knife in his grip he couldn't see the food at all.", did="Now he sees where it is, how it lies and which way it has to go.", before="71% on average", after="74% on average on a copy, and climbing", worked="looks good, one copy so far"), lesson=7, title="he couldn't see the food while he held the knife", at="dec 27, 3:43 pm", frog="a copy first, then the real frank",
+         wrong="He only saw the thing he was after. With the knife in his grip he didn't see the food, only how far the next cut was to the side. And he never saw that the food was moving, or that it lay off its line. So he sat still next to food that was 1 cm wrong, because from what he saw nothing was wrong. That was our mistake.",
+         tell="After more than an hour at about 70%, and four tests that changed how he learns and didn't help, we looked at what he sees in the tries where he gets stuck.",
+         did="He now sees where the food is, how it lies, if it moves, and which way it has to go to lie right. His body, the food and the test are the same.", kind="what he sees",
+         before="the real frank: 70.8% on average of 5 quizzes", after="the copy: 73.7% on average of its last 5, after 20 minutes of learning what the new senses mean", worked="looks like it, one run so far. The real frank has it now"),
+    dict(id="L07-fourtests", short=dict(wrong="He stayed at about 70%.", did="Copies tried a wider brain, a faster sense of how a try is going, and averaging his recent brains.", before="71% on the real frank", after="68%, 71% and no difference", worked="no"), lesson=7, title="a wider brain and two other ideas", at="dec 27, 3:43 pm", frog="copies, one run each",
+         wrong="He stayed at about 70% on the full real cut.",
+         tell="His quizzes went up and down between 63 and 74%.",
+         did="One copy got a brain about three times as big. One learned faster how well a try is going. For one we averaged its recent brains into one.", kind="tests on copies",
+         before="the real frank: 71% on average in the same 25 minutes", after="wider brain 68%, faster sense 71%. The averaged brain 70% against 70% for the plain one, 603 tries each", worked="no"),
 ]
 
 TECH = {
