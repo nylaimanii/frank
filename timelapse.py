@@ -5,7 +5,7 @@ Flying (12x, a split second each) > slowing (6x, more of each try) > a real turn
 
 Turning points come from frank_log.json and from the recordings. The two franks are never mixed.
 """
-import argparse, json, math
+import argparse, json, math, time, zlib
 from pathlib import Path
 import fails
 from frank import tape
@@ -83,7 +83,7 @@ def back_up(m):
 
 def turning(ms, L):
     """4 to 8 moments: {i, a, z, text}. a to z is the part played at normal speed, with a second after it."""
-    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: {4: "grabs something", 5: "opens something"}.get(m["lesson"], "gets to a target"); passes = lambda m: "opens both, the fridge and the pickle jar" if m["lesson"] == 5 else None
+    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: {4: "grabs something", 5: "opens something", 6: "turns the stove on"}.get(m["lesson"], "gets to a target"); passes = lambda m: {5: "opens both, the fridge and the pickle jar", 6: "turns the stove on"}.get(m["lesson"])
     first = lambda i: ("first time" if ms[i]["every"] else "first saved try") + (" this lesson" if ms[i]["every"] and ms[i]["lesson"] > 1 and L != "journey" else " this lesson where" if ms[i]["lesson"] > 1 and L != "journey" else "" if ms[i]["every"] else " where") + (", starting from the normal spot," if ms[i].get("helped") else ""); hit = lambda m: [e["t"] for e in m["events"] if e["type"] == "reached"]; bad = lambda m: next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "stuck")), None)
     out = []; cut = lambda m, a, z: (max(0., a), min(z + 1, m["seconds"] - .05))
     def add(rank, i, a, z, text): a, z = cut(ms[i], a, z); z = min(max(z, a + 3.5), a + 9, ms[i]["seconds"] - .05); a = max(0, min(a, z - 3.5)); out.append(dict(rank=rank, i=i, a=a, z=z, text=text))
@@ -128,7 +128,7 @@ def turning(ms, L):
             i = min(near, key=lambda i: (ms[i]["seconds"] < 2, abs(ms[i]["steps"] - q["steps"]))); m = ms[i]; h = hit(m); t = bad(m) if worse else h[goal(m) - 1]
             if t is None: continue
             add(3 if q["kind"] == "clicked" else 5, i, t - (2 if worse else 4), t + (.5 if worse else 0), "a try from around this quiz: " * (ms[i]["source"] == "practice") + q["text"].rstrip("."))
-    end = next((i for i in range(len(ms) - 1, -1, -1) if outcome(ms[i], goal(ms[i])) == "passed" and ms[i]["end"] == "time" and ms[i]["seconds"] > 4), None)
+    end = next((i for i in range(len(ms) - 1, -1, -1) if outcome(ms[i], goal(ms[i])) == "passed" and ms[i]["end"] == "time" and ms[i]["seconds"] > (4 if ms[i]["lesson"] < 6 else 2)), None)
     if end is not None: a = max(0, hit(ms[end])[0] - 2); last = dict(rank=-1, i=end, a=a, z=min(ms[end]["seconds"] - .05, a + 10), text=("a good try, start to finish" if a == 0 else "a good try") + f". he {passes(ms[end]) or {4: 'grabs', 5: 'opens'}.get(ms[end]['lesson'], 'gets to') + ' ' + str(len(hit(ms[end])))} in {ms[end]['seconds']:.0f} seconds")
     keep = [last] if end is not None else []
     for m in sorted(out, key=lambda m: m["rank"]):
@@ -202,13 +202,23 @@ def write_codes(f, title, p):
 
 
 def best(L, short=False):
-    s = tries(L); return timeline(s, L, short) if s else None
+    for go in range(6):
+        try: s = tries(L); return timeline(s, L, short) if s else None
+        except (ValueError, EOFError):                                      # same thing, caught a file halfway
+            if go == 5: raise
+            time.sleep(3)
 
 
 def _open(i):
     f = RUNS / f"{i}.json"
-    if not f.exists():
-        m = i.split("/")[1].split("_"); f.parent.mkdir(exist_ok=True); t = f.with_suffix(".tmp"); t.write_text(json.dumps(tape.expand(int(m[1][1:]), int(m[2]), second=m[0] == "P2"), separators=(",", ":"))); t.replace(f)
+    if f.exists(): return
+    m = i.split("/")[1].split("_"); f.parent.mkdir(exist_ok=True); t = f.with_suffix(".tmp")
+    for go in range(6):                                                     # the second frank's files get copied over themselves every minute, so a read can land halfway
+        try: run = tape.expand(int(m[1][1:]), int(m[2]), second=m[0] == "P2"); break
+        except (OSError, ValueError, KeyError, zlib.error):
+            if go == 5: raise
+            time.sleep(3)
+    t.write_text(json.dumps(run, separators=(",", ":"))); t.replace(f)
 
 
 def unpack(ids):
