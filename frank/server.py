@@ -1,5 +1,5 @@
 """The live page. python -m frank.server  ->  http://localhost:4600   (--wifi for your phone too)"""
-import argparse, functools, importlib, json, re, socket, threading, time
+import argparse, functools, hashlib, importlib, json, re, socket, threading, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from . import lessons, notify
@@ -64,15 +64,31 @@ def clips():
     return [x for x in c if isinstance(x, dict) and isinstance(x.get("file"), str)]
 
 
-def state():
-    st = load(RUNS / "status.json")
-    vids = sorted((p for p in FOOTAGE.rglob("*.mp4") if ".part" not in p.name), key=lambda p: p.stat().st_mtime)
+big = dict(t=0., sig=None, v="", b=b"{}")
+
+
+def heavy():
+    """The long lists. Looked at every 3 seconds at most, and only written out again when something changed."""
     with lock:
-        return dict(now=time.time(), status=st, lessons=school(), need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"),
-                    progress=cached(RUNS / "progress.jsonl", progress),
-                    runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
-                    clips=cached(FOOTAGE / "clips.json", clips),
-                    footage=[str(p.relative_to(FOOTAGE)) for p in vids])
+        if time.time() - big["t"] < 3: return big["v"], big["b"]
+        vids = []
+        for p in FOOTAGE.rglob("*.mp4"):
+            if ".part" not in p.name and (m := mtime(p)): vids.append((m, str(p.relative_to(FOOTAGE))))
+        d = dict(lessons=school(), progress=cached(RUNS / "progress.jsonl", progress),
+                 runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
+                 clips=cached(FOOTAGE / "clips.json", clips), footage=[f for _, f in sorted(vids)])
+        sig = [id(d[k]) for k in ("lessons", "progress", "runs", "clips")] + d["footage"]
+        if sig != big["sig"] or not big["v"]:
+            b = json.dumps(d).encode(); big.update(sig=sig, b=b, v=hashlib.md5(b).hexdigest()[:12], keep=d)
+        big["t"] = time.time(); return big["v"], big["b"]
+
+
+def state(have=""):
+    """have = the version of the long lists the page already has. Then they're left out."""
+    st = load(RUNS / "status.json"); v, b = heavy()
+    with lock: out = dict(now=time.time(), status=st, need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"), v=v)
+    top = json.dumps(out).encode()
+    return top if have == v else top[:-1] + b"," + b[1:]
 
 
 class H(SimpleHTTPRequestHandler):
@@ -91,7 +107,7 @@ class H(SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def send(self, code, obj):
-        b = json.dumps(obj).encode()
+        b = obj if isinstance(obj, bytes) else json.dumps(obj).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
@@ -120,7 +136,7 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         try:
-            if path == "/api/state": return self.send(200, state())
+            if path == "/api/state": return self.send(200, state(self.path.partition("?v=")[2]))
             if path == "/api/live": return self.live()
             if path.startswith("/footage/") and self.headers.get("Range"): return self.clip()
             return super().do_GET()

@@ -107,6 +107,9 @@ $('#ok').onclick = async () => { if (await post('/api/ok')) $('#need').hidden = 
 
 // ---- the tabs
 const WHY = { flipped: 'flipped', out: 'fell out', stuck: 'stuck' };
+let drawn = new Map(), using = new Map();      // what's on the list stays put. only what changed is drawn again
+const keep = (k, make) => { k = tab + k; const x = using.get(k) ?? drawn.get(k) ?? make(); using.set(k, x); return x; };
+function lay(L, now) { now.forEach((x, i) => { if (L.children[i] !== x) L.insertBefore(x, L.children[i] ?? null); }); while (L.children.length > now.length) L.lastChild.remove(); drawn = using; using = new Map(); }
 const failOf = m => m.fail ?? m.events?.find(e => WHY[e.type]);
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; shown = 24; if (tab === 'log' || tab === 'script') loadLog(); document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); list(); });
 $('#more').onclick = () => { shown += 24; list(); };
@@ -118,7 +121,7 @@ function card(m) {
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
 const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
+const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
@@ -165,10 +168,10 @@ function story() {             // one card per moment: the wide, with its other 
   for (const c of wides) { if (by.has(full(c))) { by.get(full(c)).alts.push(c); continue; } if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
   if (lost.length) groups.set('no wide yet', lost);
   return [...groups].filter(([, cs]) => cs.length).flatMap(([name, cs]) => {
-    const spare = cs.some(c => !c.extra) && name !== 'no wide yet' ? cs.filter(c => c.extra) : [], shut = !opened.has(name), out = [el('h2', '', name)];
-    const more = t => { const b = el('button', 'spare', t); b.onclick = () => { opened.add(name); list(); }; return b; };
+    const spare = cs.some(c => !c.extra) && name !== 'no wide yet' ? cs.filter(c => c.extra) : [], shut = !opened.has(name), out = [keep('h' + name, () => el('h2', '', name))];
+    const more = t => keep('m' + name + t, () => { const b = el('button', 'spare', t); b.onclick = () => { opened.add(name); list(); }; return b; });
     if (name === 'no wide yet' && shut) return [...out, more(`show ${cs.length}`)];
-    out.push(...cs.filter(c => !shut || !spare.includes(c)).map(clipCard)); if (spare.length && shut) out.push(more('more')); return out;
+    out.push(...cs.filter(c => !shut || !spare.includes(c)).map(c => keep(JSON.stringify(c), () => clipCard(c)))); if (spare.length && shut) out.push(more('more')); return out;
   });
 }
 
@@ -176,7 +179,7 @@ function story() {             // one card per moment: the wide, with its other 
 let log = null, logClips = {}, logText = '';
 async function loadLog() {
   const get = async f => { try { const r = await fetch(`/runs/${f}.json`); return r.ok ? await r.text() : ''; } catch { return ''; } }, [a, b] = await Promise.all([get('frank_log'), get('log_clips')]);
-  if (a + b === logText) return; try { log = a ? JSON.parse(a) : log; logClips = b ? JSON.parse(b) : logClips; logText = a + b; } catch { return; } if (tab === 'log' || tab === 'script') list();
+  if (a + b === logText) return; try { log = a ? JSON.parse(a) : log; logClips = b ? JSON.parse(b) : logClips; logText = a + b; } catch { return; } if (data.lessons.length && (tab === 'log' || tab === 'script')) list();
 }
 const pct = v => v == null ? '' : typeof v === 'number' ? Math.round(v * 100) + '%' : v, hrs = h => (+h).toFixed(1), unfolded = new Set();
 const HOUR = 3600 / .04;      // steps in one frank hour
@@ -224,23 +227,31 @@ function table(rows) {
   const t = el('table'), tr = (tag, xs) => { const r = el('tr'); r.append(...xs.map(x => el(tag, '', x))); t.append(r); }; tr('th', ['hour', 'passes', 'calm', '']);
   for (const h of rows) tr('td', [h.hours, h.rate, h.calm, h.doing]); return t;
 }
+const drop = p => { const m = p.text.match(/from (\d+)% to (\d+)%/); return m ? m[1] - m[2] : 0; }, long = p => +(p.text.match(/for (\d+) frank/)?.[1] ?? 0);
+function biggest(points, n) {     // the turning points that matter most, in order. the small dips are the first to go
+  const w = p => /worse/.test(p.kind) ? drop(p) - 1000 : /stuck/.test(p.kind) ? long(p) : 1000; return [...points].sort((a, b) => w(b) - w(a)).slice(0, n).sort((a, b) => a.hour - b.hour);
+}
 function logPage() {
   const by = new Map(); for (const q of data.progress) by.set(q.lesson, [...(by.get(q.lesson) ?? []), q]);
   const out = [], n = log?.next, words = [...(log?.lessons ?? [])]; let start = 0, tried = 0;
   if (n?.changes?.length && !words.some(l => l.id === n.id)) words.push(n);
   for (const id of [...new Set([...by.keys(), ...words.map(l => l.id)])].sort((a, b) => a - b)) {
-    const rows = by.get(id) ?? [], w = words.find(l => l.id === id) ?? {}, sum = w.totals ?? {}, sec = el('section'), z = rows.at(-1), k = 'l' + id;
-    const pts = (w.points ?? []).filter(p => p.hour != null).sort((a, b) => a.hour - b.hour), hours = sum.hours ?? (z && (z.steps - start) / HOUR), tries = sum.tries ?? (z && z.attempts - tried);
+    const rows = by.get(id) ?? [], w = words.find(l => l.id === id) ?? {}, sum = w.totals ?? {}, z = rows.at(-1), k = 'l' + id, from = [start, tried];
+    out.push(keep(JSON.stringify([w, rows.length, from, $('#list').clientWidth, [...(w.points ?? []), ...(w.changes ?? [])].map(p => logClips[p.id])]), () => {
+    const sec = el('section');
+    const every = (w.points ?? []).filter(p => p.hour != null), pts = biggest(every, 12), rest = every.filter(p => !pts.includes(p)), hours = sum.hours ?? (z && (z.steps - from[0]) / HOUR), tries = sum.tries ?? (z && z.attempts - from[1]);
     sec.append(el('h2', '', data.lessons.find(l => l.id === id)?.title ?? 'lesson ' + id), el('div', 'sum', [hours != null && hrs(hours) + ' frank hours', sum.minutes != null && +(+sum.minutes).toFixed(sum.minutes < 10 ? 1 : 0) + ' real minutes', tries != null && num(tries) + ' tries'].filter(Boolean).join(', ')));
-    if (z) { sec.append(line(rows, start, pts)); start = z.steps; tried = z.attempts; }
-    if (pts.length) { const ol = el('ol'); pts.forEach((p, i) => { const li = el('li'), d = el('div'); d.append(el('small', '', [p.kind, 'hour ' + hrs(p.hour), p.tries != null && 'try ' + num(p.tries)].filter(Boolean).join(', ')), el('div', '', p.text)); li.append(el('i', '', i + 1), d, clipButton(p)); ol.append(li); }); sec.append(ol); }
+    if (z) { sec.append(line(rows, from[0], pts)); }
+    if (pts.length) { const ol = el('ol'); const row = (p, i) => { const li = el('li'), d = el('div'); d.append(el('small', '', [p.kind, 'hour ' + hrs(p.hour), p.tries != null && 'try ' + num(p.tries)].filter(Boolean).join(', ')), el('div', '', p.text)); li.append(i < 0 ? el('span') : el('i', '', i + 1), d, clipButton(p)); return li; }; ol.append(...pts.map(row)); sec.append(ol);
+      if (rest.length) { const more = el('ol'); more.append(...rest.map(p => row(p, -1))); sec.append(fold(k + 'r', `${rest.length} smaller ones`, more)); } }
     if (w.facts?.length) { const f = el('div', 'facts'); f.append(...w.facts.map(x => el('p', '', x))); f.style.margin = '18px 0'; sec.append(f); }
     if (w.by_hour?.length) sec.append(fold(k + 'h', 'hour by hour', table(w.by_hour)));
     if (w.changes?.length) sec.append(fold(k + 'c', 'what we changed', ...w.changes.map(change)));
     if (w.tech?.length) sec.append(fold(k + 't', 'how it works', ...w.tech.map(x => el('p', '', x))));
-    out.push(sec);
+    return sec; }));
+    if (z) { start = z.steps; tried = z.attempts; }
   }
-  if (log?.before_mac?.length) { const sec = el('section'); sec.append(el('h2', '', 'test franks, not this one'), el('div', 'sum', 'before this mac'), ...log.before_mac.map(change)); out.unshift(sec); }
+  if (log?.before_mac?.length) out.unshift(keep(JSON.stringify(log.before_mac), () => { const sec = el('section'); sec.append(el('h2', '', 'test franks, not this one'), el('div', 'sum', 'before this mac'), ...log.before_mac.map(change)); return sec; }));
   return out;
 }
 
@@ -256,12 +267,12 @@ function script(l) {              // one lesson. the words are redrawn when they
     k.v.controls = k.v.playsInline = k.v.muted = true; k.v.preload = 'metadata';
     const left = el('div', 'left'), h = el('h2', '', l.title); left.append(k.v, k.what, k.picks); k.el.append(h, left, k.words);
   }
-  const cs = reading(l.id), say = c => lapse(c) ? 'time lapse' : c.title.replace('the first time he gets it', 'first recording where he gets it');
+  const cs = reading(l.id), say = c => lapse(c) ? 'time lapse' : c.title;
   const pick = (c, go) => {
     k.at = c.file; k.v.src = vid(c.file) + (go ? '' : '#t=0.1'); if (go) k.v.play().catch(() => { }); show();
   };
   const show = () => {
-    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}` : 'no clip yet'; k.v.hidden = !c;
+    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}` : 'no clip yet'; k.v.hidden = !c;
     k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
   };
   const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what]));
@@ -271,8 +282,8 @@ function script(l) {              // one lesson. the words are redrawn when they
   const known = (x, tail) => x == null ? 'not known' : x + tail;
   const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', known(t.hours, ' hours')], ['real time', known(t.minutes, ' minutes')]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
   W.push(nums, P(l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${pct(l.pass_at)}.`));
-  const slides = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)), drop = p => { const m = p.text.match(/from (\d+)% to (\d+)%/); return m ? m[1] - m[2] : 0; }, worst = [...slides].sort((a, b) => drop(b) - drop(a))[0];
-  const rough = pts.filter(p => /stuck/.test(p.kind) || p === worst).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
+  const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), stuck = pts.filter(p => /stuck/.test(p.kind)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches
+  const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
   part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
   const fixes = [...(l.id === 1 ? (log.before_mac ?? []).map(c => ({ ...c, frog: 'an earlier test frank, not this one' })) : []), ...(l.changes ?? [])].map(c => {
     const d = el('div', 'fix'), s = c.short ?? c; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version, when there is one
@@ -290,10 +301,10 @@ function list() {
   if (tab === 'school') {
     L.replaceChildren(Object.assign(el('div'), { id: 'chart' }), ...data.lessons.map(l => { const done = st?.passed.includes(l.id); return el('div', 'lesson' + (done ? ' done' : st?.lesson === l.id ? ' now' : ''), l.title); }));
     chart(data.progress);
-  } else if (tab === 'videos') L.replaceChildren(...story());
-  else if (tab === 'log') L.replaceChildren(...logPage());
-  else if (tab === 'script') { const now = scriptPage(); if (now.length !== L.children.length || now.some((x, i) => x !== L.children[i])) L.replaceChildren(...now); }      // untouched while she reads
-  else L.replaceChildren(...all.slice(0, shown).map(card));
+  } else if (tab === 'videos') lay(L, story());
+  else if (tab === 'log') lay(L, logPage());
+  else if (tab === 'script') lay(L, scriptPage());
+  else lay(L, all.slice(0, shown).map(m => keep(m.id + m.attempt, () => card(m))));
   $('#more').hidden = all.length <= shown; mark();
 }
 function chart(p) {
@@ -308,13 +319,13 @@ function chart(p) {
 
 // ---- keep up with him
 async function poll() {
-  try { const r = await fetch('/api/state'); if (!r.ok) throw 0; data = await r.json(); data.runs = data.runs.filter(m => !m.id.includes('timelapse')); } catch { $('#now').textContent = "can't reach frank"; return; }
-  const st = data.status, on = st && (data.now ?? Date.now() / 1000) - st.updated < 120, ready = data.lessons.find(l => l.id === st?.lesson)?.ready;
+  try { const r = await fetch('/api/state?v=' + (data.v ?? '')); if (!r.ok) throw 0; const d = await r.json(); if (d.runs) d.runs = d.runs.filter(m => !m.id.includes('timelapse')); data = { ...data, ...d }; } catch { $('#now').textContent = "can't reach frank"; return; }
+  const st = data.status, on = st && (data.now ?? Date.now() / 1000) - Math.max(st.updated, data.live ?? 0) < 120, ready = data.lessons.find(l => l.id === st?.lesson)?.ready;
   $('#now').textContent = !st ? 'warming up' : on && ready ? `${st.title}, ${Math.round((st.rate || 0) * 100)}%` : ready ? 'resting' : `next up: ${st.title}`;
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
   $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';
-  const k = [data.runs.length, data.footage.length, data.progress.length, st?.lesson, JSON.stringify(data.clips ?? '')].join();
+  const k = [data.v ?? data.runs.length, st?.lesson].join();
   if (k !== key) { key = k; timeline(); list(); }
   if (tab === 'log' || tab === 'script') loadLog();
   newest();

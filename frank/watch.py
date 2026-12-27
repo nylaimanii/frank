@@ -54,7 +54,7 @@ class Watch:
         st = load(RUNS / "status.json")
         # waiting for the next lesson to be built is not stopped
         busy = bool(st) and lesson_ready(st["lesson"])
-        self.alert("trainer", self.quiet("trainer", st and st["updated"], busy))
+        self.alert("trainer", self.quiet("trainer", st and max(st["updated"], mtime(RUNS / "live.json")), busy))
         waiting = to_film()
         sign = max([mtime(RUNS / "filmed.json")] + [mtime(p) for p in FOOTAGE.rglob("*.mp4")])
         dead = self.quiet("camera", sign, bool(waiting))
