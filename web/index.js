@@ -121,7 +121,7 @@ function card(m) {
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
 const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
+const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.before_real_cutting && 'old cutting', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (c.type ?? '').replace(/\W/g, ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
@@ -153,20 +153,16 @@ function clipCard(c) {
   const left = el('div'); left.append(b, angles(c, null, a => big(c, a))); d.append(left, notes(c)); return d;
 }
 const opened = new Set();
-function filmed() {            // until clips.json exists, just show what's been filmed
-  const have = new Set(data.footage), cs = (data.clips ?? []).filter(c => have.has(c.file)); if (cs.length) return cs;
-  return data.footage.filter(f => !f.includes('.part')).map(f => {
-    const id = f.split('/').pop().replace('.mp4', ''), m = data.runs.find(r => id === r.id || id.startsWith(r.id + '_')), fail = /FAIL/.test(id);
-    return { file: f, group: m?.title ?? 'no notes yet', title: m?.title ?? 'frank', tries: m?.attempt, run: m?.id, secs: fail ? 'fail' : 'all', type: fail ? 'fail' : undefined, slow: /slow$/.test(id) ? 4 : 1, angle: id.split('_').pop() };
-  });
-}
-function story() {             // one card per moment: the wide, with its other angles under it. time lapses first, then story order
+const filmed = () => { const have = new Set(data.footage); return (data.clips ?? []).filter(c => have.has(c.file)); };      // only what the camera crew put on the list
+function story() {             // one card per moment: the wide, with its other angles under it. the groups come in the camera crew's order, an unfinished time lapse last
   const all = filmed().map(c => ({ ...c, alts: [] })), full = c => c.short && c.file.replace('_short', '_tries'), main = c => lapse(c) || c.posed || (!c.wide && c.angle === 'wide' && !(c.slow > 1));
-  const wides = all.filter(main), by = new Map(wides.map(c => [c.file, c])), groups = new Map([['time lapses', []]]), lost = [];
+  const wides = all.filter(main), by = new Map(wides.map(c => [c.file, c])), groups = new Map(), lost = [], last = 'not finished yet';
   const real = c => typeof c.secs === 'number' ? c.secs / (c.slow || 1) : c.secs, same = (a, b) => a === b || Math.abs(a - b) < .15;
-  for (const c of all) if (!main(c)) { const w = by.get(c.wide) ?? (c.wide ? null : wides.find(w => w.run && w.run === c.run && !lapse(w) && same(real(w), real(c)))); w ? w.alts.push(c) : lost.push(c); }
-  for (const c of wides) { if (by.has(full(c))) { by.get(full(c)).alts.push(c); continue; } if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
+  for (const c of all) if (!main(c)) { const w = by.get(c.wide) ?? (c.wide ? null : wides.find(w => w.run && w.run === c.run && !lapse(w) && same(real(w), real(c)))); w ? wides.filter(x => x.file === w.file).forEach(x => x.alts.push(c)) : lost.push(c); }
+  for (const c of wides) { if (by.has(full(c))) { by.get(full(c)).alts.push(c); continue; } if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? c.unfinished ? last : 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
+  if (groups.has(last)) { const x = groups.get(last); groups.delete(last); groups.set(last, x); }
   if (lost.length) groups.set('no wide yet', lost);
+  if (!groups.size) return [keep('none', () => el('p', '', 'the best clips are being picked'))];
   return [...groups].filter(([, cs]) => cs.length).flatMap(([name, cs]) => {
     const spare = cs.some(c => !c.extra) && name !== 'no wide yet' ? cs.filter(c => c.extra) : [], shut = !opened.has(name), out = [keep('h' + name, () => el('h2', '', name))];
     const more = t => keep('m' + name + t, () => { const b = el('button', 'spare', t); b.onclick = () => { opened.add(name); list(); }; return b; });
@@ -183,14 +179,14 @@ async function loadLog() {
 }
 const pct = v => v == null ? '' : typeof v === 'number' ? Math.round(v * 100) + '%' : v, hrs = h => (+h).toFixed(1), unfolded = new Set();
 const HOUR = 3600 / .04;      // steps in one frank hour
-function openClip(file) {
-  const all = filmed(), c = all.find(x => x.file === file) ?? (data.footage.includes(file) && { file, title: 'frank' }); if (!c) return null;
+function openClip(file, info) {      // the log can also link to clips that aren't on the videos tab
+  const all = filmed(), c = all.find(x => x.file === file) ?? (data.footage.includes(file) && { file, title: info?.what ? 'closest recording' : 'frank', what: info?.what, tries: info?.tries }); if (!c) return null;
   const root = { ...(all.find(x => x.file === c.wide) ?? c) }; root.alts = all.filter(x => x.wide && x.wide === root.file);
   return () => big(root, root.alts.find(x => x.file === file) ?? root);
 }
 function clipButton(p) {        // the camera crew's clips for this moment, and how far off they are
   const d = el('div', 'watchers'), mine = logClips[p.id], all = mine?.clips?.length ? mine.clips : p.clip ? [{ file: p.clip }] : [], cs = all.filter(c => !all.some(o => o !== c && o.file === c.file));      // the same clip as before and after shows nothing
-  for (const c of cs) for (const [f, t] of [[c.file, c.when && c.when !== 'then' ? 'watch ' + c.when : 'watch'], [c.fail?.file ?? c.fail, 'the fail']]) { const go = typeof f === 'string' && openClip(f); if (!go) continue; const b = el('button', '', t); b.onclick = go; d.append(b); if (f === c.file && c.off) d.append(el('small', '', c.off)); }
+  for (const c of cs) for (const [f, t] of [[c.file, c.when && c.when !== 'then' ? 'watch ' + c.when : 'watch'], [c.fail?.file ?? c.fail, 'the fail']]) { const go = typeof f === 'string' && openClip(f, f === c.file ? c : { what: 'The fail in that try.', tries: c.tries }); if (!go) continue; const b = el('button', '', t); b.onclick = go; d.append(b); if (f === c.file && c.off) d.append(el('small', '', c.off)); }
   const note = mine?.note || (all.length > cs.length ? 'not filmed' : ''); if (note) d.append(el('small', '', note)); return d;
 }
 const S = (t, a, x) => { const e = document.createElementNS('http://www.w3.org/2000/svg', t); for (const k in a) e.setAttribute(k, a[k]); if (x != null) e.textContent = x; return e; };
@@ -257,8 +253,8 @@ function logPage() {
 
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
-function reading(c) {             // the clips of one lesson in story order, the time lapse last
-  return filmed().filter(x => x.lesson === c && !x.short && (lapse(x) || (!x.wide && !x.extra && !x.posed))).sort((a, b) => lapse(a) - lapse(b));
+function reading(c) {             // the clips of one lesson, oldest try first, the time lapse last
+  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || (a.tries ?? 0) - (b.tries ?? 0));
 }
 function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
   let k = sections.get(l.id);
