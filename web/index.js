@@ -130,13 +130,13 @@ function notes(c, v) {         // the words beside a video. with v, the moments 
   }
   return d;
 }
-const angle = c => c.slow > 1 ? 'slow mo' : c.angle ?? 'wide';
+const lapse = c => /lapse/.test(c.type ?? ''), angle = c => lapse(c) ? (c.short ? 'short' : 'full') : c.slow > 1 ? 'slow mo' : c.angle ?? 'wide';
 function angles(m, on, pick) { const d = el('div', 'angles'); if (m.alts.length) for (const c of [m, ...m.alts]) { const b = el('button', c === on ? 'on' : '', angle(c)); b.onclick = () => pick(c); d.append(b); } return d; }
 function big(m, first = m) {   // one moment. switching angle stays at the same second
   const v = el('video'), side = el('div'), left = el('div'); let now = null;
   v.controls = v.playsInline = v.autoplay = v.loop = true;
   const pick = c => {
-    const at = now ? v.currentTime / (now.slow || 1) * (c.slow || 1) : 0, x = el('button', 'shut', 'close'); now = c;
+    const at = now && !lapse(c) ? v.currentTime / (now.slow || 1) * (c.slow || 1) : 0, x = el('button', 'shut', 'close'); now = c;
     v.src = vid(c.file); v.onloadedmetadata = () => { v.currentTime = Math.min(at, v.duration - .05); }; x.onclick = () => $('#big').close();
     side.replaceChildren(notes(c, v)); left.replaceChildren(v, angles(m, c, pick), x); $('#big').scrollTop = 0; v.play().catch(() => { });
   };
@@ -158,11 +158,11 @@ function filmed() {            // until clips.json exists, just show what's been
   });
 }
 function story() {             // one card per moment: the wide, with its other angles under it. time lapses first, then story order
-  const all = filmed().map(c => ({ ...c, alts: [] })), lapse = c => /lapse/.test(c.type ?? ''), main = c => lapse(c) || c.posed || (!c.wide && c.angle === 'wide' && !(c.slow > 1));
+  const all = filmed().map(c => ({ ...c, alts: [] })), full = c => c.short && c.file.replace('_short', '_tries'), main = c => lapse(c) || c.posed || (!c.wide && c.angle === 'wide' && !(c.slow > 1));
   const wides = all.filter(main), by = new Map(wides.map(c => [c.file, c])), groups = new Map([['time lapses', []]]), lost = [];
   const real = c => typeof c.secs === 'number' ? c.secs / (c.slow || 1) : c.secs, same = (a, b) => a === b || Math.abs(a - b) < .15;
   for (const c of all) if (!main(c)) { const w = by.get(c.wide) ?? (c.wide ? null : wides.find(w => w.run && w.run === c.run && !lapse(w) && same(real(w), real(c)))); w ? w.alts.push(c) : lost.push(c); }
-  for (const c of wides) { if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
+  for (const c of wides) { if (by.has(full(c))) { by.get(full(c)).alts.push(c); continue; } if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
   if (lost.length) groups.set('no wide yet', lost);
   return [...groups].filter(([, cs]) => cs.length).flatMap(([name, cs]) => {
     const spare = cs.some(c => !c.extra) && name !== 'no wide yet' ? cs.filter(c => c.extra) : [], shut = !opened.has(name), out = [el('h2', '', name)];
