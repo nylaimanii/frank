@@ -20,6 +20,12 @@ NAMES = dict(stuck="ends upside down", flipped="tips over", out="goes off the ki
 
 
 def passed_at(m, goal, spare=0):
+    if "good" in m:                                                         # knife skills and later: he passes when the food is done, however many cuts that took
+        h = [e["t"] for e in m["events"] if e["type"] == "reached"]; return h[-1] if m["good"] and h else None
+    return in_a_row(m, goal, spare)
+
+
+def in_a_row(m, goal, spare=0):
     """When he got enough in a row to pass, before tipping over or leaving (the same rule as his quizzes). spare = seconds he has to stay up after."""
     hit = [e["t"] for e in m["events"] if e["type"] == "reached"]; bad = next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "stuck")), 1e9)
     return hit[goal - 1] if len(hit) >= goal and hit[goal - 1] + spare <= bad else None
@@ -34,14 +40,15 @@ def outcome(m, goal):
 def practice(L, second):
     """Real practice tries, exactly as they happened (frank/tape.py). Leaves out the ones cut short when a lesson starts, and the ones that started close to the goal."""
     ms, keep, goal = [], set(), BY_ID[L].get("goal", 1); helped = any(m["eased"] for m in tape.index(L, second))
-    ok = lambda m: not m["eased"] and not (m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
+    begun = lambda m: L >= 7 and m["in_lesson"] > 300                       # from here on a try can end early for real, because the food is done or he threw it off the board
+    ok = lambda m: not m["eased"] and not (not begun(m) and m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
     every = [m for m in tape.index(L, second) if not m["eased"] and not (m["end"] == "time" and m["seconds"] < 1)]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
     # pick() is only a sample, so a "first" has to come from everything that was saved
-    for test in (lambda m: m["got"] >= 1, lambda m: m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
+    for test in (lambda m: m["got"] >= 1, lambda m: m["good"] if L >= 7 and "good" in m else m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
         f = next((m for m in every if test(m)), None)
         if f: rows.setdefault(f["try"], f); keep.add(f["try"])
     for m in (rows[k] for k in sorted(rows)):
-        ms.append(dict(keep=m["try"] in keep, helped=helped, id=f"lapse/P{2 if second else 1}_L{L:02d}_{m['try']:07d}", lesson=L, attempt=m["try"], every=m["in_lesson"] <= tape.FIRST, steps=m["steps"], end=m["end"], seconds=m["seconds"], tag="practice", frank="second" if second else "first", source="practice",
+        ms.append(dict(**({"good": m["good"], "food": m["food"]} if L >= 7 and "good" in m else {}), keep=m["try"] in keep, helped=helped, id=f"lapse/P{2 if second else 1}_L{L:02d}_{m['try']:07d}", lesson=L, attempt=m["try"], every=m["in_lesson"] <= tape.FIRST, steps=m["steps"], end=m["end"], seconds=m["seconds"], tag="practice", frank="second" if second else "first", source="practice",
                        events=[dict(t=h, type="reached") for h in m["hits"]] + [dict(t=m["seconds"], type=m["end"])]))
     return ms
 
@@ -63,10 +70,10 @@ def tries(L):
     """The tries to use, in order, all from one frank. The real one if there's enough of him."""
     ls = sorted({m["lesson"] for m in fails.index()}); some = lambda ms, n: ms if len(ms) <= n else [ms[i] for i in sorted({round(j * (len(ms) - 1) / (n - 1)) for j in range(n)} | {i for i, m in enumerate(ms) if m.get("keep")})]
     if L == "journey":
-        real = [m for l in ls for m in some(practice(l, False) or recorded(l, False), 250)]
-        saved = sum(len(practice(l, False)) >= FEW for l in ls); other = [m for l in ls if finished(l, True) for m in some(practice(l, True), 250)]; two = len({m["lesson"] for m in other}) > 1
+        real = [m for l in ls if finished(l, False) for m in some(practice(l, False) or recorded(l, False), 250)]
+        saved = sum(len(practice(l, False)) >= FEW for l in ls if finished(l, False)); other = [m for l in ls if finished(l, True) for m in some(practice(l, True), 250)]; two = len({m["lesson"] for m in other}) > 1
         # lessons 1 to 4 of the real frank only have a few recordings, so his journey has huge holes until there's more of him
-        return real if len(real) >= FEW and (saved >= 3 or not two) else other if two else []
+        return real if len(real) >= FEW and (saved >= 2 or not two) else other if two else []
     for ms in (practice(L, False), recorded(L, False), practice(L, True) if finished(L, True) else [], recorded(L, True)):
         if len(ms) >= FEW: return ms
     return []
@@ -83,7 +90,7 @@ def back_up(m):
 
 def turning(ms, L):
     """4 to 8 moments: {i, a, z, text}. a to z is the part played at normal speed, with a second after it."""
-    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: {4: "grabs something", 5: "opens something", 6: "turns the stove on"}.get(m["lesson"], "gets to a target"); passes = lambda m: {5: "opens both, the fridge and the pickle jar", 6: "turns the stove on"}.get(m["lesson"])
+    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: {4: "grabs something", 5: "opens something", 6: "turns the stove on", 7: "cuts something"}.get(m["lesson"], "gets to a target"); passes = lambda m: {5: "opens both, the fridge and the pickle jar", 6: "turns the stove on", 7: "finishes cutting the " + m.get("food", "food")}.get(m["lesson"])
     first = lambda i: ("first time" if ms[i]["every"] else "first saved try") + (" this lesson" if ms[i]["every"] and ms[i]["lesson"] > 1 and L != "journey" else " this lesson where" if ms[i]["lesson"] > 1 and L != "journey" else "" if ms[i]["every"] else " where") + (", starting from the normal spot," if ms[i].get("helped") else ""); hit = lambda m: [e["t"] for e in m["events"] if e["type"] == "reached"]; bad = lambda m: next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "stuck")), None)
     out = []; cut = lambda m, a, z: (max(0., a), min(z + 1, m["seconds"] - .05))
     def add(rank, i, a, z, text): a, z = cut(ms[i], a, z); z = min(max(z, a + 3.5), a + 9, ms[i]["seconds"] - .05); a = max(0, min(a, z - 3.5)); out.append(dict(rank=rank, i=i, a=a, z=z, text=text))
@@ -91,7 +98,7 @@ def turning(ms, L):
     for l in lessons:
         name = f" in {BY_ID[l]['title']}" if L == "journey" else ""
         p = next((i for i in of[l] if passed_at(ms[i], goal(ms[i])) is not None), None)
-        if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if h[goal(ms[p]) - 1] - h[0] < 6.5 else h[goal(ms[p]) - 1] - 6, h[goal(ms[p]) - 1], f"{first(p)} he {passes(ms[p]) or f'passes{name}, {goal(ms[p])} in a row'}" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - h[goal(ms[p]) - 1]:.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - h[goal(ms[p]) - 1] < 2 else ""))
+        if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if passed_at(ms[p], goal(ms[p])) - h[0] < 6.5 else passed_at(ms[p], goal(ms[p])) - 6, passed_at(ms[p], goal(ms[p])), f"{first(p)} he {passes(ms[p]) or f'passes{name}, {goal(ms[p])} in a row'}" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - passed_at(ms[p], goal(ms[p])):.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - passed_at(ms[p], goal(ms[p])) < 2 else ""))
         if L == "journey": continue
         g = next((i for i in of[l] if hit(ms[i])), None)
         if g is not None and g != p and l not in (2, 3): add(1, g, hit(ms[g])[0] - 2, hit(ms[g])[0], f"{first(g)} he {thing(ms[g])}")
@@ -110,7 +117,7 @@ def turning(ms, L):
                 run = run + 1 if kinds[j] == "passed" else 0; slide = 0 if kinds[j] == "passed" else slide + 1
                 if run >= 5 and streak is None and passed_at(ms[of[l][j]], goal(ms[p]), 1.5) is not None: streak = j
                 if slide > worst[0]: worst = (slide, j)
-            if streak is not None and ms[0]["source"] != "practice": h = hit(ms[of[l][streak]]); add(3, of[l][streak], h[0] - 1.5, h[goal(ms[p]) - 1], "passes 5 tries in a row for the first time")
+            if streak is not None and ms[0]["source"] != "practice": h = hit(ms[of[l][streak]]); add(3, of[l][streak], h[0] - 1.5, passed_at(ms[p], goal(ms[p])), "passes 5 tries in a row for the first time")
             if worst[0] >= 3 and ms[0]["source"] != "practice": i = of[l][worst[1] - worst[0] // 2]; t = bad(ms[i]) or min(4, ms[i]["seconds"]); add(3, i, t - 2.5, t + .5, f"gets worse again, {worst[0]} in a row without passing")
         long = next((i for i in of[l] if ms[i]["seconds"] >= 6 and bad(ms[i]) is None or (bad(ms[i]) or 0) >= 6), None)
         if ms[0]["source"] == "practice" and long is not None and l == 1: add(2, long, 3, 6, f"{first(long)} he stays on his feet for 6 seconds")
@@ -125,7 +132,7 @@ def turning(ms, L):
             if q["kind"] not in ("got worse", "clicked", "first progress") or (L == "journey" and q["kind"] != "clicked") or "may just be luck" in q["text"]: continue
             worse = q["kind"] == "got worse"; near = [i for i in of[l] if abs(ms[i]["steps"] - q["steps"]) < 700_000 and (outcome(ms[i], goal(ms[i])) == "passed") != worse]
             if not near: continue
-            i = min(near, key=lambda i: (ms[i]["seconds"] < 2, abs(ms[i]["steps"] - q["steps"]))); m = ms[i]; h = hit(m); t = bad(m) if worse else h[goal(m) - 1]
+            i = min(near, key=lambda i: (ms[i]["seconds"] < 2, abs(ms[i]["steps"] - q["steps"]))); m = ms[i]; h = hit(m); t = bad(m) if worse else passed_at(m, goal(m))
             if t is None: continue
             add(3 if q["kind"] == "clicked" else 5, i, t - (2 if worse else 4), t + (.5 if worse else 0), "a try from around this quiz: " * (ms[i]["source"] == "practice") + q["text"].rstrip("."))
     end = next((i for i in range(len(ms) - 1, -1, -1) if outcome(ms[i], goal(ms[i])) == "passed" and ms[i]["end"] == "time" and ms[i]["seconds"] > (4 if ms[i]["lesson"] < 6 else 2)), None)
@@ -138,7 +145,7 @@ def turning(ms, L):
 
 def brief(marks, n, ms):
     """The short version for the rough cut: the biggest n moments and the last good try, a few seconds of each."""
-    pick = sorted([m for m in marks if m["rank"] >= 0], key=lambda m: m["rank"])[:n]; out = []
+    pick = sorted([m for m in marks if m["rank"] >= 0], key=lambda m: m["rank"]); pick = pick[:n] if n < 4 or len(pick) <= n else [pick[0], *[m for m in pick if m["rank"] == pick[0]["rank"]][1:][-(n - 1):]]; out = []
     for m in marks:
         if m["rank"] < 0: z = ms[m["i"]]["seconds"] - .05; out.append(dict(m, a=max(0, z - 5), z=z, text="the last 5 seconds of " * (z > 5) + m["text"].replace(", start to finish", "")))
         elif any(m is x for x in pick): out.append(dict(m, a=max(m["a"], m["z"] - 5)))
@@ -163,7 +170,7 @@ def timeline(ms, L, short=False):
         nonlocal group
         if group:
             a, js = group; got = [outcome(ms[j], BY_ID[ms[j]["lesson"]].get("goal", 1)) for j in js]; k = max(set(got), key=lambda x: (got.count(x), x)); n = got.count(k)
-            top = sorted(set(got), key=lambda x: -got.count(x))[:2]; text = f"{NAMES[k]} every time" if n == len(got) and n > 1 else NAMES[k] if len(got) == 1 else f"{len(js)} tries shown, " + ", ".join(f"{NAMES[x]} in {got.count(x)}" for x in top); codes.append(dict(start=a, stop=len(frames), first_try=ms[js[0]]["attempt"], last_try=ms[js[-1]]["attempt"], text=text, moment=False)); group = None
+            top = sorted(set(got), key=lambda x: -got.count(x))[:2]; text = f"{NAMES[k]} every time" if n == len(got) and n > 1 else NAMES[k] if len(got) == 1 else f"{len(js)} tries shown, " + ", ".join(f"{NAMES[x]} in {got.count(x)}" for x in top); text = text.replace("doesn't reach anything", {4: "doesn't grab anything", 5: "doesn't open anything", 6: "doesn't turn it on", 7: "doesn't cut anything"}.get(ms[js[0]]["lesson"], "doesn't reach anything")) if len({ms[j]["lesson"] for j in js}) == 1 else text; codes.append(dict(start=a, stop=len(frames), first_try=ms[js[0]]["attempt"], last_try=ms[js[-1]]["attempt"], text=text, moment=False)); group = None
     for i in use:
         m = ms[i]; ids.append(m["id"]); k = len(ids) - 1; dur = m["seconds"] - .05
         if i in at:
@@ -183,7 +190,9 @@ def timeline(ms, L, short=False):
             for w in vs: t += w / FPS; frames.append([k, round(min(t, dur), 3)])
             v = goal_v
     flush(); sec = lambda f: round(f / FPS, 1)
-    return dict(ids=ids, frames=frames, codes=[dict({"from": sec(c.pop("start")), "to": sec(c.pop("stop"))}, **c) for c in codes], frank=ms[0]["frank"], source=ms[0]["source"], first=ms[0]["attempt"], last=ms[-1]["attempt"], had=len(ms), moments=len(marks))
+    names = lambda k: ", ".join(BY_ID[l]["title"] for l in sorted({m["lesson"] for m in ms if m["source"] == k})); mixed = None
+    if names("recording") and names("practice"): mixed = f"for {names('recording')}: recordings made between practice, not every try. For {names('practice')}: real practice tries, which stop the instant he falls"
+    return dict(mixed=mixed, ids=ids, frames=frames, codes=[dict({"from": sec(c.pop("start")), "to": sec(c.pop("stop"))}, **c) for c in codes], frank=ms[0]["frank"], source=ms[0]["source"], first=ms[0]["attempt"], last=ms[-1]["attempt"], had=len(ms), moments=len(marks))
 
 
 clock = lambda s: f"{int(s // 60)}:{int(s % 60):02d}"
@@ -197,7 +206,8 @@ def lines(codes):
 def write_codes(f, title, p):
     who = "the real frank" if p["frank"] == "first" else "a second frank, trained from zero the same way. never mixed with the real one"
     what = "real practice tries, as they happened" if p["source"] == "practice" else "recordings made between practice, not every try"
-    if p["source"] == "practice": what += ". Every one of the first 500, then an even sample. Practice stops the instant he falls, so the pause after a fall is the last frame held for a second"
+    if p.get("mixed"): what = p["mixed"]
+    elif p["source"] == "practice": what += ". Every one of the first 500, then an even sample. Practice stops the instant he falls, so the pause after a fall is the last frame held for a second"
     f.write_text("\n".join([f"# {title}", "", f"Who: {who}. What: {what}. {len(p['ids'])} different tries.", "", *(f"- {l}" for l in lines(p["codes"]))]) + "\n")
 
 

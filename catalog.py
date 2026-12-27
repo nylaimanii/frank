@@ -43,10 +43,19 @@ cap = lambda s: s[:1].upper() + s[1:]
 OPEN = dict(fridge_door="the fridge", jar_lid="the pickle jar", knob="the stove")
 
 
+def knife(r):
+    """Which food was on the board, and did he finish it. The recorder makes his face happy at the end only if he did."""
+    run = fails.load(r["id"]); return next((k.rsplit("_", 1)[0] for k in run["props"] if k.endswith("_0")), "food"), r["end"] == "time" and run["feel"][-1] == "happy"
+
+
 def result(r):
     if r["lesson"] == 5:                                                    # the try is over as soon as both are open
         did = [OPEN.get(e.get("what"), "something") for e in r["events"] if e["type"] == "reached"]
         return f"He opens {', then '.join(did) or 'nothing'}. " + ("That ends the try." if len(did) > 1 else dict(time="He's still going when the time runs out.", out="It ends with him going off the kitchen.", stuck="It ends with him upside down.").get(r["end"], ""))
+    if r["lesson"] == 7:
+        food, good = knife(r); n = sum(e["type"] == "reached" for e in r["events"]); end = r["events"][-1]["t"]
+        did = f"He makes {n} cut{'s' * (n != 1)} in the {food}. " if n else f"He doesn't cut the {food}. "
+        return did + ("That's enough, so the try ends." if good else "It ends with him upside down." if r["end"] == "stuck" else "It ends with him going off the kitchen." if r["end"] == "out" else f"The {food} goes off the board, so the try ends." if end < 29 else "He's still going when the time runs out.")
     if r["lesson"] == 6:
         if any(e["type"] == "reached" for e in r["events"]): return "He turns the stove on. That ends the try."
         return "He doesn't turn the stove on. " + dict(time="He's still going when the time runs out.", out="It ends with him going off the kitchen.", stuck="It ends with him upside down.").get(r["end"], "")
@@ -81,15 +90,18 @@ FACE, LOW, TOP = ("face", 1, "His reaction."), ("low", 1, "The fall looks big fr
 # things he does with one prop. what -> (key, title, what happens, which burger step it belongs to, alternates)
 DOES = dict(jar_lid=("jar", "opening the pickle jar", "He sticks his tongue to the lid and pulls it off the jar.", "The start of burger step 3. He can open the jar, but he can't get the pickle out yet.", [("low", 1, "You can see his tongue stick to the lid."), ("shoulder", 1, "What he sees while he does it.")]),
             fridge_door=("fridge", "opening the fridge", "He pulls the fridge door open.", "The start of burger step 1. He can open the fridge, but he can't take the food out yet.", [("shoulder", 1, "You can see the food inside when the door swings open."), ("face", 1, "His face right at the handle.")]),
+            knife=("knife", "using the knife", "He pulls the knife down with his tongue and it cuts the food.", "Part of burger step 2 or 3, depending on the food.", [("face", 1, "You can see his tongue on the handle."), ("counter", 1, "From the worktop, looking down at him.")]),
             knob=("stove", "turning on the stove", "He turns the knob and the burner comes on.", "This is burger step 4.", [("face", 1, "You can see his tongue on the knob, and the fire."), ("counter", 1, "From the worktop, looking down at him.")]))
 
 
 def does(r):
     """A close up of each thing he opens, wide first, from the try where he passes."""
     out = []
+    seen = set()
     for e in r["events"]:
-        if e["type"] == "reached" and e.get("what") in DOES:
-            key, title, what, why, alts = DOES[e["what"]]; out += moment(r, f"step_{key}", "win", title, what, why, e["t"] - 2.5, e["t"] + 1.5, None, alts, [dict(t=round(min(e["t"], 2.5), 1), see=f"{OPEN[e['what']]} is {'on' if e['what'] == 'knob' else 'open'}")])
+        if e["type"] == "reached" and e.get("what") in DOES and e["what"] not in seen:
+            seen.add(e["what"])
+            key, title, what, why, alts = DOES[e["what"]]; out += moment(r, f"step_{key}", "win", title, what, why, e["t"] - 2.5, e["t"] + 1.5, None, alts, [dict(t=round(min(e["t"], 2.5), 1), see="the first cut" if e["what"] == "knife" else f"{OPEN[e['what']]} is {'on' if e['what'] == 'knob' else 'open'}")])
             if e["what"] == "knob": out[-len(alts) - 1]["step"] = 4
     for e in out:
         if e["wide"]: e["angle_why"] = e["why"][:1].lower() + e["why"][1:].rstrip(".")
@@ -127,9 +139,9 @@ def lesson_set(L, runs, moments):
     a = almost(runs, moments); out += a or []; a or missing.append("an almost. None in the recordings")
     for r in runs:
         hit = [e["t"] for e in r["events"] if e["type"] == "reached"]; bad = [e["t"] for e in r["events"] if e["type"] in ("flipped", "out", "stuck")]
-        if len(hit) >= goal and not any(b < hit[goal - 1] for b in bad):
-            t = hit[goal - 1]; z = min([t + 1.5, *(b - .1 for b in bad if b > t)]); a = max(0, hit[0] - 2)
-            out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'opens the fridge and the pickle jar' if L == 5 else 'turns the stove on' if L == 6 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'} without falling, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else "the burner comes on" if L == 6 else f"target number {goal}")]); break
+        if (len(hit) > 0 and knife(r)[1]) if L == 7 else (len(hit) >= goal and not any(b < hit[goal - 1] for b in bad)):
+            t = hit[-1] if L == 7 else hit[goal - 1]; z = min([t + 1.5, *(b - .1 for b in bad if b > t)]); a = max(0, hit[0] - 2)
+            out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'opens the fridge and the pickle jar' if L == 5 else 'turns the stove on' if L == 6 else f'finishes cutting the {knife(r)[0]}' if L == 7 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'}{'' if L == 7 else ' without falling'}, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else "the burner comes on" if L == 6 else "the last cut" if L == 7 else f"target number {goal}")]); break
     else: missing.append("the first time he gets it")
     if done:
         p = done[-1]; out += does(p); out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
@@ -274,8 +286,8 @@ def main():
         laps += lap(name, title, BY_ID[L]["title"], L, L, lambda: lapse(name, rs, title, BY_ID[L]["title"], L, 30, 60))
     want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets
     for e in want:
-        if e["lesson"] in (5, 6) and e["type"] != "time lapse":             # no targets in these, just things to open or turn
-            did, goal = ("He gets one open", "what he has to open") if e["lesson"] == 5 else ("He turns the stove on", "the stove knob"); after = "right after opening something" if e["lesson"] == 5 else "right after turning on the stove"
+        if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse":             # no targets in these, just things to open or turn
+            did, goal, after = {5: ("He gets one open", "what he has to open", "right after opening something"), 6: ("He turns the stove on", "the stove knob", "right after turning on the stove"), 7: ("He makes a cut", "the knife", "right after making a cut")}[e["lesson"]]
             for k in ("title", "what", "why"): e[k] = e[k] and e[k].replace("He gets to the target, looks happy", did + ", looks happy").replace("right after a target", after).replace("reaching the target", goal).replace("the target", goal)
     fresh = set()
     there = lambda e: (FOOT / e["file"]).exists() and (a.refilm is None or a.refilm not in e["file"] or e["file"] in fresh)
