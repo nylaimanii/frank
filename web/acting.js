@@ -106,7 +106,7 @@ export function act(run, past = {}) {
     if (how === 'away' && to - t > 1.5 && behind(t)) how = 'caught'; if (how === 'none' || to - t < .5) return; const t0 = t; t = Math.min(letGo(t, to), t + .6); put(t0, t + .35, 'freeze');
     if (how === 'sad') { put(t + .35, to, 'sad'); sigh = t + .5; }
     else if (how === 'away') put(t + .35, to, 'away');
-    else { const gone = how === 'caught' && to - t > 1.5 ? Math.min(to - .5, t + 2.4) : to; put(t + .35, gone, 'stare'); slowly.push([t + .35, t + 1]); if (gone < to) { put(gone, Math.min(to, gone + 1.3), 'away'); slowly.push([gone, gone - .5]); } else beats.push(t + 1.3); }
+    else { const gone = how === 'caught' && to - t > 1.5 ? Math.min(to - .36, t + 2.4) : to; put(t + .35, gone, 'stare'); slowly.push([t + .35, t + (to - t < 2 ? .75 : 1)]); if (gone < to) { put(gone, Math.min(to, gone + 1.3), 'away'); slowly.push([gone, gone - .35]); } else beats.push(t + 1.3); }
   };
   const again = (past.fails ?? 0) >= 4 && [0, 2].includes(turn % 5);      // he keeps failing this one, and today it gets to him
 
