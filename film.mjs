@@ -8,6 +8,8 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { Cameras, SHOTS, MOVES } from './web/camera.js';
+import os from 'os';
+try { os.setPriority(10); } catch {}                       // chrome and ffmpeg inherit this, so filming never slows his training down
 const ROOT = path.dirname(fileURLToPath(import.meta.url)), RUNS = path.join(ROOT, 'runs'), OUT = path.join(ROOT, 'footage');
 const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
 const URL_ = arg('url', 'http://localhost:4600'), W = +arg('width', 1920), H = +arg('height', Math.round(W * 9 / 16)), FPS = +arg('fps', 30);
