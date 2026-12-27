@@ -15,6 +15,7 @@ SEES = STEPS + ["season", "cooked under", "cooked on top", "pan heat", "melt", "
 SEASONED, COOKED, MELTED = .7, .85, .7       # when the planner moves on. passing needs cooking.steps(), .6 to 1.4
 CHEESE_AT = (.60, .72, C.TOP + .027 + .007)
 DROP = 25                                    # losing the food or a shaker has to cost more than flinging it around can earn
+CALM = 8                                     # looks (.04 s) it has to lie still before it counts
 STALL = 18                                   # seconds without finishing a step before a practice try starts over
 
 
@@ -24,7 +25,7 @@ class GrillEnv(FrankEnv):
     def make_model(self, film):
         self.things = ["knob"] + self.LOOSE; self.food, self.hinges = list(self.LOOSE), ["knob"]
         self.fd = C.Food(self.n0); self.job = np.zeros(self.n0, int); self.idle = np.zeros(self.n0, int); self.good_ = np.zeros(self.n0, bool); self.did = np.zeros(self.n0, bool); self.level = np.full(self.n0, 10)
-        self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
+        self.lies = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
         return objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))})
 
     # ---- where things are
@@ -58,12 +59,20 @@ class GrillEnv(FrankEnv):
                          low < COOKED, ~late, f.melt < MELTED], [1, 2, 0, 4, 5, 3, 5], 5)
         ok = lambda v: ((v >= .6) & (v <= 1.4)).reshape(self.n, -1).all(1)
         self.good_ = ok(f.patty) & ok(f.season) & (f.melt >= .6)
-        return job
+        # a flip is only over when the patty lies there upside down, and the cheese when it lies on the patty: let go of, and still for a moment. In the air doesn't count
+        b = self.busy_with; b = np.where((b == 3) | (b == 4), b, -1); return np.where((b >= 0) & (self.lies < CALM), b, job)
+
+    def settle(self):
+        """how long the patty or the cheese has been lying where it belongs, not held and not moving"""
+        k = np.where(self.job == 4, 3, 2); v = np.stack([self.qvel[:, 21 + 6 * j:27 + 6 * j] for j in (2, 3)], 1)[np.arange(self.n), k - 2]
+        there = np.where(self.job == 4, self.on_patty(), (self.patty()[2] * self.side < -.8) & self.in_pan())
+        free = (self.chase()[3] > .008) | (self.sticky < .3)
+        self.there = there; self.lies = np.where(there & free & (np.linalg.norm(v[:, :3], axis=1) < .08) & (np.linalg.norm(v[:, 3:], axis=1) < 1.5) & np.isin(self.job, (3, 4)), self.lies + 1, 0)
 
     ITEM = np.array([0, 1, 2, 3, 4, 3])
 
     def new_target(self, i):
-        self.job[i] = self.plan()[i]; self.item[i] = self.ITEM[self.job[i]]
+        self.busy_with[i] = -1; self.lies[i] = 0; self.job[i] = self.plan()[i]; self.busy_with[i] = self.job[i]; self.item[i] = self.ITEM[self.job[i]]
         self.target[i] = self.thing_pos()[i, self.item[i], :2]
         self.held[i] = 0; self.stuck_once[i] = self.chase()[3][i] < .012; self.idle[i] = 0       # no points for touching what he already holds
         self.side[i] = np.sign(self.patty()[2][i]); self.best_open[i] = self.open_now()[i]
@@ -173,6 +182,7 @@ class GrillEnv(FrankEnv):
         r -= 30 * np.maximum(f.season - np.maximum(self.was, 1.15), 0).sum((1, 2))            # way too much salt
         r += np.where(wait, .5 * c - .3 * np.maximum(d1 - .6, 0), 0)                             # nothing to do but stay close and keep calm
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
+        self.settle(); r += np.where(np.isin(self.job, (3, 4)) & self.there, .3 * (self.lies > 0) - .3 * self.sticky * (gap < .01), 0)      # it's where it belongs: let go of it
         old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old)
         r += 30 * hit                                             # finishing has to be worth more than hanging around
         return hit, r
@@ -181,7 +191,7 @@ class GrillEnv(FrankEnv):
         """was that step really done? the planner also changes its mind when he knocks something over, that isn't a win"""
         i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]
         return np.select([job == 0, job == 1, job == 2, job == 3, job == 4, job == 5],
-                         [f.stove, s[:, 0] >= SEASONED, s[:, 1] >= SEASONED, (up * self.side < -.8) & self.in_pan(), self.on_patty(), f.patty[i, 1 - top] >= COOKED]).astype(bool)
+                         [f.stove, s[:, 0] >= SEASONED, s[:, 1] >= SEASONED, (up * self.side < -.8) & self.in_pan() & (self.lies >= CALM), self.on_patty() & (self.lies >= CALM), f.patty[i, 1 - top] >= COOKED]).astype(bool)
 
     def after(self, hit, r):
         """follow the plan, and end the try when it's done or can't be saved"""

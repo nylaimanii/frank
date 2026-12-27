@@ -184,6 +184,11 @@ CHANGES = [
          tell="Quizzes of 201 tries.",
          did="One at a time: a small cost for sliding with the blade down. A step where he already holds the knife. Paying for sliding only with the blade up, with a normal and a heavier knife rail. A cost for losing the food.", kind="points and steps",
          before="step 2: 34%. holding the knife already: 28%. step 2 for the last one: 31%", after="small cost: 25%. holding the knife already: 26%. paying only with the blade up: 26%, with a heavier rail 35%. cost for losing the food: 27 to 44%, slower than the real frank", worked="no, not alone. most were one run each, so luck counts for a lot"),
+    dict(id="L08-flip", lesson=8, title="a flip that wasn't a real flip", at="dec 27, 7:25 am", frog="found on a practice copy, before the real frank got there",
+         wrong="A flip counted the moment the patty was upside down over the pan, even while it was spinning in the air. The practice copy had learned to fling it.",
+         tell="Agent C filmed a try that passed after .08 seconds, and then the patty flew over the counter and landed on the floor.",
+         did="Now the patty has to lie upside down in the pan, let go of, and still for a third of a second. The same goes for the cheese on the patty.", kind="fixing a mistake of ours",
+         before="on the copy, tipping the patty over 95% and flipping it 94%", after="the same brain with the honest rule: 11% and 0%", worked="yes, the rule is honest now. he has to learn it properly"),
 ]
 
 TECH = {
