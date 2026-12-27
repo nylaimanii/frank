@@ -8,7 +8,7 @@ runs/index.jsonl and runs/practice/. Words come from logtext.py. If something is
 import json, os, time
 from pathlib import Path
 from .env import DT
-from .lessons import LESSONS
+from .lessons import LESSONS, STEPS
 from . import logtext as W
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,8 +54,28 @@ def practice_stats():
 
 def summary():
     """a short note for nyla at the top, written by hand in runs/morning.md"""
-    try: return (RUNS / "morning.md").read_text().strip()
-    except OSError: return ""
+    try:
+        s, d = (RUNS / "morning.md").read_text().strip(), json.loads((RUNS / "status.json").read_text())
+        now = f"lesson {d['lesson']}, {d['title']}, try {d['attempts']:,}."
+        if d.get("step"): now += f" He's on {d['step_name']}" + (f" and passes it {pct(d['step_rate'])} of the time." if d.get("step_rate") is not None else ", just started.")
+        return s.replace("{now}", now + f" On the whole lesson he passes {pct(d.get('rate') or 0)}.")
+    except (OSError, ValueError, KeyError): return ""
+
+
+def small_steps(where, lesson):
+    """how he did on the smaller steps of a hard lesson, one row per step, and every time he went back to his best"""
+    out, back = {}, []
+    for r in rows(where / "steps.jsonl"):
+        if r["lesson"] != lesson: continue
+        if r["what"].startswith("went back"): back.append(f"{time.strftime('%b %d, %I:%M %p', time.localtime(r['t'])).lower()}, try {r['attempts']:,}: he had dropped to {pct(r['rate'])}, so he went back to his best version ({pct(r['best'])})")
+        if not r["step"]: continue
+        d = out.setdefault(r["step"], dict(step=r["step"], name=STEPS[lesson][r["step"]]["name"], does=STEPS[lesson][r["step"]]["does"], rates=[], t0=r["t"], passed=False, best=None))
+        if r["what"] == "step quiz": d["rates"].append(r["rate"])
+        if r["what"] == "new best": d["best"] = r["rate"]
+        if r["what"] == "passed the step": d["passed"] = True
+        d |= dict(t1=r["t"], tries=r["attempts"])
+    return dict(rows=[dict(name=d["name"], does=d["does"], first=pct(d["rates"][0]), best=pct(d["best"] or max(d["rates"])), last=pct(d["rates"][-1]), quizzes=len(d["rates"]), minutes=round(awake(d["t0"], d["t1"]) / 60), tries=f"{d['tries']:,}", passed=d["passed"])
+                      for d in out.values() if d["rates"]], back=back)
 
 
 def split(quiz, runs):
@@ -167,6 +187,7 @@ def build(where=RUNS):
         pts = points(x)
         for p in pts: p["clip"] = clips.get(p["id"])
         doc["lessons"].append(dict(id=L["id"], start_steps=s["steps"], title=L["title"], passed=x["passed"], pass_at=L.get("pass_at"), totals=t, points=pts, by_hour=by_hour(x),
+                                   small=small_steps(where, L["id"]) if L["id"] in STEPS else None,
                                    line=[[round(hrs(d["steps"] - s["steps"]), 2), d["rate"], d["calm"]] for d in q],
                                    changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
                                    facts=[f.format(**P2) for f in W.FACTS.get(L["id"], [])] if x["passed"] else []))
@@ -181,7 +202,7 @@ def md(d):
          *([d["summary"], ""] if d.get("summary") else []),
          "**How to read it**", "",
          f"- A frank hour is practice time added up over all the copies of him that practise at once: steps x {d['seconds_per_step']} seconds. Real minutes are ours.",
-         f"- A quiz is {QUIZ} tries with nobody helping. The pass rate is how many he passed. A few points up or down is luck.",
+         f"- A quiz is {QUIZ} tries with nobody helping, and 201 since dec 27, 12:26 am. The pass rate is how many he passed. A few points up or down is luck.",
          "- Calm goes from 0% (losing it) to 100% (not a twitch). Standing still is very calm, so high calm early on isn't a good sign.",
          "- From lesson 4 on, 1 in 5 of the copies review old lessons. Their time counts in frank hours, their tries don't count as tries.", ""]
     def change(c):
@@ -196,6 +217,11 @@ def md(d):
               f"- {t['hours']} frank hours", f"- {t['minutes']} real minutes" + (f", after waiting {t['waited']} minutes for the lesson to be built" if t["waited"] > 1 else ""),
               f"- {t['tries']:,} tries (number {t['first_try']:,} to {t['last_try']:,})", f"- passing bar: {pct(l['pass_at'])}", ""]
         o += ["### hour by hour", "", "| frank hours | pass rate | calm | what he was doing |", "|---|---|---|---|"] + [f"| {h['hours']} | {h['rate']} | {h['calm']} | {h['doing']} |" for h in l["by_hour"]] + [""]
+        if l.get("small") and l["small"]["rows"]:
+            o += ["### in smaller steps", "", "A step quiz is 201 tries. He moves up at 80% on two of them in a row. None of these count as passing the lesson, only the full real cut does.", "",
+                  "| step | what he does | first quiz | best | last | quizzes | minutes between first and last | at try | passed |", "|---|---|---|---|---|---|---|---|---|"]
+            o += [f"| {r['name']} | {r['does']} | {r['first']} | {r['best']} | {r['last']} | {r['quizzes']} | {r['minutes']} | {r['tries']} | {'yes' if r['passed'] else 'not yet'} |" for r in l["small"]["rows"]] + [""]
+            o += [f"- {b}" for b in l["small"]["back"]] + ([""] if l["small"]["back"] else [])
         o += ["### turning points", ""] + [f"- **{p['kind']}**, frank hour {p['hour']}, try {p['tries']:,}. {p['text']}" + (f" Clip: {p['clip']}" if p["clip"] else "") for p in l["points"]] + [""]
         o += ["### what we changed", ""]
         if l["changes"]:
