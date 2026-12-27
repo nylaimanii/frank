@@ -119,7 +119,7 @@ class GrillEnv(FrankEnv):
 
     # ---- starting a try
     # smaller steps, see STEPS in lessons.py. each one: which moments he starts from, all of them poses his own body got into
-    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], **{round(6 + k / 10, 1): [f"cheese_{k}"] for k in range(1, 7)}, 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
+    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], **{round(6 + k / 10, 1): [f"cheese_{k}"] for k in range(1, 7)}, **{round(6.05 + k / 10, 2): [f"cheese_{k}b"] for k in range(1, 6)}, 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
              8: ["salt_near", "flip_near", "cheese_near", "knob"], 9: ["salt_near", "flip_near", "cheese_near", "knob"]}
     ONE = 8                                      # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
 
