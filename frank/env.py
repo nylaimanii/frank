@@ -336,7 +336,7 @@ class FrankEnv:
         lv = np.full(k, self.small or 4)
         if self.practice and self.small and self.small > 1:      # some tries from the earlier steps, so he doesn't forget them
             # the later steps are about getting the food in place. half of the practice stays on cutting: with a quarter he forgot it, step 2 fell from 90 to 65% while he learned to let go
-            late = self.small in (5, 6, 7, 9); old = [2, 2, 2, 3, 3, 1, 8, 5] + [9, 9] * (self.small in (6, 7)) if late else [1] if self.small == 8 else [1, 8] + list(range(2, self.small))
+            late = self.small in (5, 6, 7, 9); old = [2, 2, 2, 3, 3, 1, 8, 5] + [9, 9] * (self.small in (6, 7)) + [7, 7] * (self.small == 6) if late else [1] if self.small == 8 else [1, 8] + list(range(2, self.small))
             lv = np.where(self.rng.random(k) < (.5 if late else .25), self.rng.choice(old, k), lv)
         if self.practice and self.small in (None, 3) and not self.near:      # and some tries where only one of the hard parts counts: 5 slide the food in place, 6 let go of it and cut, 7 fetch it
             lv = np.where(self.rng.random(k) < FETCH, self.rng.choice([5, 6, 7, 9, 2, 2], k), lv)

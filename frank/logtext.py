@@ -203,7 +203,12 @@ CHANGES = [
          wrong="While he practised letting go, his cutting got worse.",
          tell="The same 201 tries on every knife step: step 2 (grab the knife and cut) was 90% when he passed it and 65% now. Step 3b was 81% and is 52% now.",
          did="Half of his practice stays on the earlier cutting steps now, it was a quarter. And the food stays his target until he has really let go of it. Before, his target jumped to the knife while the food was still on his tongue.", kind="how he practises",
-         before="step 2 65%, step 3b 52%, let go and cut 15%", after="not measured yet", worked="just started"),
+         before="step 2 65%, step 3b 52%, let go and cut 15%", after="35 minutes later: step 2 93%, step 3b 72%, and the full step 3 went from 48 to 58%", worked="yes, he got it back, and the full real cut reached 41%, his best on the solid blade"),
+    dict(id="L07-order", lesson=7, title="fetching comes first, then let go and cut", at="dec 27, 10:32 am", frog="the real frank",
+         wrong="He was flat at about 30% on let go and cut for 35 minutes. Those tries start with him hanging right over the food, and that's harder than the full step 3 it should prepare him for (58%).",
+         tell="750 tries of each kind. When the food starts in reach he passes the full step 3 in 70%. When it starts too far away, 9%. Fetching alone: he gets his tongue on the food in 37%, and once he has it, it lands in the right place about 8 times out of 10.",
+         did="Swapped the two steps. He practises fetching first now. He still has to get 80% on both.", kind="order of the steps",
+         before="fetching 29%, let go and cut 21 to 35%", after="not measured yet", worked="just started"),
 ]
 
 TECH = {
