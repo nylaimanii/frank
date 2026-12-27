@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RUNS, OUT = ROOT / "runs", ROOT / "video"
 QUIZ = 48
 hrs = lambda steps: steps * DT / 3600
+ASLEEP = [(1798345322, 1798347720)]       # the battery ran out and the mac slept, dec 26 11:22 pm to dec 27 12:02 am. nobody practised
+awake = lambda a, b: b - a - sum(max(0, min(b, y) - max(a, x)) for x, y in ASLEEP)
 pct = lambda v: f"{v:.0%}"
 
 
@@ -50,6 +52,12 @@ def practice_stats():
     return m
 
 
+def summary():
+    """a short note for nyla at the top, written by hand in runs/morning.md"""
+    try: return (RUNS / "morning.md").read_text().strip()
+    except OSError: return ""
+
+
 def split(quiz, runs):
     """one dict per lesson he has started"""
     out = []
@@ -60,7 +68,7 @@ def split(quiz, runs):
         if not q and not day: break
         s = dict(start)
         if day: s = dict(steps=day["steps"], attempts=day["attempt"], t=day["made"])
-        waited = max(0, s["t"] - start["t"]) if out else 0
+        waited = max(0, awake(start["t"], s["t"])) if out else 0
         end = q[-1] if q else s
         out.append(dict(L=L, q=q, s=s, end=end, waited=waited, runs=[m for m in runs if m["lesson"] == L["id"]],
                         passed=any(m["lesson"] == L["id"] and m["tag"] == "passed" for m in runs)))
@@ -147,10 +155,10 @@ def build(where=RUNS):
     four = next((x for x in les if x["L"]["id"] == 4), None)
     P["pass4"], P["prev4"] = (pct(four["q"][-1]["rate"]), pct(four["q"][-2]["rate"])) if four and len(four["q"]) > 1 else ("not known",) * 2
     fill = lambda c: {k: v.format(**P) if isinstance(v, str) else v for k, v in c.items()} | dict(clip=clips.get(c["id"]))
-    doc = dict(made=time.time(), seconds_per_step=DT, before_mac=[] if second else [fill(c) for c in W.BEFORE_MAC], lessons=[])
+    doc = dict(made=time.time(), summary=summary() if not second else "", seconds_per_step=DT, before_mac=[] if second else [fill(c) for c in W.BEFORE_MAC], lessons=[])
     for x in les:
         L, q, s, e = x["L"], x["q"], x["s"], x["end"]
-        t = dict(hours=round(hrs(e["steps"] - s["steps"]), 1), minutes=round((e["t"] - s["t"]) / 60, 1), tries=e["attempts"] - s["attempts"],
+        t = dict(hours=round(hrs(e["steps"] - s["steps"]), 1), minutes=round(awake(s["t"], e["t"]) / 60, 1), tries=e["attempts"] - s["attempts"],
                  waited=round(x["waited"] / 60, 1), first_try=s["attempts"], last_try=e["attempts"])
         P2 = {**P, "tries": f"{t['tries']:,}", "hours": t["hours"], "minutes": t["minutes"]}
         if q:
@@ -170,6 +178,7 @@ def build(where=RUNS):
 
 def md(d):
     o = ["# frank's log", "", f"Updated by itself, last on {time.strftime('%b %d at %I:%M %p', time.localtime(d['made'])).lower()}. Numbers come from his saved training records.", "",
+         *([d["summary"], ""] if d.get("summary") else []),
          "**How to read it**", "",
          f"- A frank hour is practice time added up over all the copies of him that practise at once: steps x {d['seconds_per_step']} seconds. Real minutes are ours.",
          f"- A quiz is {QUIZ} tries with nobody helping. The pass rate is how many he passed. A few points up or down is luck.",

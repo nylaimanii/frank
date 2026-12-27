@@ -107,7 +107,7 @@ def build_xml(edge=False, food=(), hinges=(), fixed=()):
     return f"""
 <mujoco model="frank">
   <compiler angle="radian"/>
-  <option timestep=".005" iterations="6" ls_iterations="8" integrator="implicitfast"/>
+  <option timestep=".005" iterations="6" ls_iterations="8" ccd_iterations="60" integrator="implicitfast"/>
   <default>
     <geom condim="3" friction="1 .02 .001" solref=".01 1"/>
     <default class="big"><joint damping=".22" armature=".006" limited="true"/></default>

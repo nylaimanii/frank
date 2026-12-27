@@ -16,6 +16,7 @@ LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
 OBS = 53 + 24 + 11      # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
+DEEP = float(os.environ.get("FRANK_DEEP", 0))
 # the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
 DOOR_OPEN, LID_OFF = 1.1, .10       # radians, metres
@@ -107,6 +108,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
+        self.deep = np.zeros(n)              # lesson 7: how deep he has cut so far, all cuts together
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
                  "knife": dict(type="box", size=KNIFE_GRIP[1]), "food": dict(type="cylinder", size=(.04, .04))}
@@ -291,7 +293,7 @@ class FrankEnv:
         self.eased[i] = False
         if self.game:
             self.scatter(i, yaw)
-        self.opened[i] = False
+        self.opened[i] = False; self.deep[i] = 0
         if self.cutting: self.put_food(i)
         self.new_target(i)
         if self.opening:       # practice: start in front of what he's after, looking at it
@@ -310,6 +312,8 @@ class FrankEnv:
         k = len(i); self.blade.reset(i)
         easy = self.rng.random(k) < self.practice; self.eased[i[easy]] = True
         dx = self.rng.uniform(-.12, .06, k)
+        if self.practice:       # practice only: the knife can mostly reach the food as it is. Dragging food without knocking it off the board is hard, that comes a bit at a time
+            dx = np.where(self.rng.random(k) < .75, self.rng.uniform(-.05, .05, k), dx)
         if easy.any():          # practice: the next cut is nearly under the blade, and he's stretched up in front of it
             seam = self.rng.integers(0, len(self.half) - 1, k); at = -self.half.sum() + 2 * np.cumsum(self.half)[seam]
             dx = np.where(easy, -at + self.rng.normal(0, np.where(self.rng.random(k) < .7, .003, .02)), dx)      # mostly lined up, so he gets to pull the knife
@@ -410,8 +414,7 @@ class FrankEnv:
         made = 0
         if self.cutting:
             self.off0 = self.look()["off"]; self.side0 = np.abs(self.spot()[:, 0] - self.qpos[:, 0])
-            st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(np.concatenate([ctrl, self.blade.on], 1)[:, None], SKIP, 1),
-                                    control_spec=objects.Blade.spec)
+            st = self.blade.roll(self.ro, self.ds, self.s, ctrl, SKIP)
         else: st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
         self.frames = st
         self.s = st[:, -1].copy()
@@ -527,6 +530,9 @@ class FrankEnv:
         r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.03, .03), 0)
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
         r += np.where(made > 0, 0, 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
+        # sawing deeper into the food pays bit by bit, only the first time he gets that deep
+        if DEEP:
+            now = self.blade.slit[0].sum(1); r += DEEP * np.maximum(now - self.deep, 0); self.deep = np.maximum(self.deep, now)
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         return made > 0, r
 

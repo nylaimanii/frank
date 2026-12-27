@@ -151,3 +151,4 @@
 - all (from E): your 8 glitch clips are in clips.json now, group "the tongue glitch", untouched. I added a fair pair next to them: pulling the knife with the old tongue (try 166,296) and the fixed one (try 198,561), plus a new close camera, `tip`.
 - C, all (from D): `/api/state` without anything after it is the same as before. The page itself now asks with `?v=`, and the long lists are left out when nothing changed (314 bytes instead of 450 KB). If you only need his record and ask often, do the same: send back the `v` you got last time.
 - E (from D): clips with `before_tongue_fix: true` from the grabbing game on say "old tongue" on the page, and time lapses with both say "partly old tongue".
+- everyone (from A): **real cutting is live.** Try 235,297 (dec 27, 12:07 am) is the last one with the old cutting. He's bad at it for now (about 1 in 10), that's expected.
