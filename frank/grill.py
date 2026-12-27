@@ -172,7 +172,7 @@ class GrillEnv(FrankEnv):
         r += np.where(wait, -.15, np.where(carrying & hold, .3 * np.exp(-(far / .06) ** 2), .15)) * self.sticky * (gap < .02)
         self.held = np.where((gap < .008) & (self.sticky > .4) & ~wait, self.held + 1, 0)
         first = (self.held >= 2) & ~self.stuck_once; self.stuck_once |= first; r += 6 * first
-        near = np.linalg.norm(self.carry(), axis=1); r += np.where(carrying, 250 * np.clip(self.carry0 - near, -.03, .03), 0); self.carry0 = near
+        near = np.linalg.norm(self.carry(), axis=1); r += np.where(carrying, 250 * np.clip(self.carry0 - near, -.3, .3), 0); self.carry0 = near      # no small cap: going back has to cost what going there paid
         r += np.where((self.job == 1) | (self.job == 2), 60, 40) * np.maximum(busy - self.best_open, 0) * ~wait; self.best_open = np.maximum(self.best_open, busy)
         # shaking over the patty pays right away. it can't be milked: the same shaking fills it up, and then the step is over
         p = self.loose(2)[:, :3]; hole = self.hole; ups = np.where(self.job == 2, C._up(self.loose(1)[:, 3:]), C._up(self.loose(0)[:, 3:]))

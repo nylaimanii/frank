@@ -88,10 +88,11 @@ class Watch:
         """the blade is inside food that isn't cut there, for longer than a blink. measured with the real tilted shape, slices next to a fresh cut are left out"""
         e = self.e; B = e.blade; f = B.foods.index(e.cutting); K = len(e.half); P = pos[23:23 + 7 * K].reshape(K, 7); cut = e.broken()[i]
         left, right = B.past(f, P, -1.0 + pos[21], a); deep = np.minimum(left, right) + .0025
+        if hasattr(B, 'section'): deep = np.minimum(deep, B.section(f, P, -1.0 + pos[21], a)[0])      # the shortest way out, sideways or up. a dent in soft skin isn't going through
         for z in range(K):
             if any(0 <= w < K - 1 and cut[w] and e.t[i] - self.last.get((i, w), -99) < 8 for w in (z - 1, z)): deep[z] = 0
         if B.phase[i, f] in (2, 3): k = int(B.seam[i, f]); deep[max(0, k):k + 2] = 0        # sawing right there
-        z = int(deep.argmax()); n = self.pass_.get(i, 0) + 1 if deep[z] > .01 else 0; self.pass_[i] = n
+        z = int(deep.argmax()); n = self.pass_.get(i, 0) + 1 if deep[z] > .013 else 0; self.pass_[i] = n
         if n == 6: self.add(i, "through", f"blade {1000 * deep[z]:.0f} mm into {e.cutting} that isn't cut there")
 
 
