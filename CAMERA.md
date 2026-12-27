@@ -73,3 +73,8 @@ From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
 - **`counter` and `shoulder` are for hands and food.** For walking they just show his back.
 - **`fridge` only works while he's right in front of it.** One or two seconds.
 - `python fails.py` ranks every fail. Trust it for finding them, then look at the frames before calling one great.
+- **When he works at the counter, `face` is the best alternate.** His tongue, the knob and the fire are all in one picture.
+- **`low` for the jar.** You see his tongue stick to the lid and pull it off.
+- **`shoulder` for the fridge.** The food shows up as the door swings open. It's bad for the stove, his head covers the knob.
+- **Don't use `fridge` for him opening the door.** That camera hides the door, so it looks open before he's opened it.
+- The rough cut uses the 30 second time lapses (`_short`), the lesson videos use the full ones (`_tries`).
