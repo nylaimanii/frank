@@ -6,7 +6,7 @@ import numpy as np
 import mujoco
 import torch
 from .cooking import Food
-from .env import FrankEnv, FULL, SKIP
+from .env import CHOP, FrankEnv, FULL, SKIP
 from .lessons import BY_ID
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,20 +25,21 @@ def feelings(now, last_hit, up, calm, got, over):
     return "focus"
 
 
-def cook(props):
+def cook(props, cuts=None):
     """what the stove and the food were doing in every picture, worked out from where things really were"""
-    if "knob" not in props: return []
+    if "knob" not in props and not cuts: return []
     f, out = Food(1), []
     pose = {k: (np.array(p["pos"]), np.array(p["quat"])) for k, p in props.items() if k != "knob"}
-    q = np.array(props["knob"]["quat"])
+    q = np.array(props["knob"]["quat"]) if "knob" in props else np.tile([1., 0, 0, 0], (len(next(iter(pose.values()))[0]), 1))
     for i, a in enumerate(2 * np.arctan2(q[:, 2], q[:, 0])):
-        f.step(1 / FPS, {k: (p[i:i + 1], w[i:i + 1]) for k, (p, w) in pose.items()}, knob=np.array([a]))
+        f.step(1 / FPS, {k: (p[i:i + 1], w[i:i + 1]) for k, (p, w) in pose.items()}, knob=np.array([a]),
+               cuts={k: np.array(c[i:i + 1], bool) for k, c in (cuts or {}).items()})
         out.append(f.frame())
     return out
 
 
 def play(brain, lesson, seconds=12, seed=0, noise=0.0):
-    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True)
+    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, food=CHOP[seed % 3] if lesson == 7 else None)
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
     foods = {f: env.m.body(f).id for f in env.food + env.hinges}
@@ -46,6 +47,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
     tip, tongue = env.m.body("tongue_tip").id, dict(tip=[], out=[], stuck=[])
     every = max(1, round(1 / FPS / .005))
     g = torch.Generator().manual_seed(seed)
+    cuts = []
     pos, quat, feel, targets, calm, got, events = [], [], [], [], [], [], []
     over, over_at, down, last_hit, k = None, 0, 0, -9., 0
     tail = 45
@@ -75,13 +77,14 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         for j in range(every - 1, SKIP, every):
             mujoco.mj_setState(env.m, d, env.frames[0, j], FULL)
             mujoco.mj_kinematics(env.m, d)
+            if env.cutting: cuts.append(env.broken()[0].tolist())
             pos.append(d.xpos[ids].round(4).tolist())
             quat.append(d.xquat[ids].round(4).tolist())
             for f, b in foods.items():
                 props[f]["pos"].append(d.xpos[b].round(4).tolist()); props[f]["quat"].append(d.xquat[b].round(4).tolist())
             tongue["tip"].append(d.xpos[tip].round(4).tolist()); tongue["out"].append(round(float(d.qpos[20]), 3))
             tongue["stuck"].append(int(env.held[0] > 0))
-            bad_end = over and not (over == "time" and env.got[0] >= BY_ID[lesson]["goal"])
+            bad_end = over and not (over == "time" and env.good()[0])
             feel.append("happy" if over and not bad_end else
                         feelings(now, last_hit, float(info["up"][0]), float(env.calm[0]), int(env.got[0]), bad_end))
             targets.append(tgt.round(3).tolist()); calm.append(round(float(env.calm[0]) * 100)); got.append(int(env.got[0]))
@@ -89,7 +92,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
         if over and k > over_at + tail: break
     z = np.array([p[0][2] for p in pos])
     return dict(pos=pos, quat=quat, feel=feel, target=targets, calm=calm, got=got, events=events, props=props, tongue=tongue,
-                end=over, air=round(float(z.max()), 2))
+                cuts={env.cutting: cuts} if cuts else None, good=bool(env.good()[0]), end=over, air=round(float(z.max()), 2))
 
 
 def grade(run, lesson):
@@ -97,7 +100,7 @@ def grade(run, lesson):
     L = BY_ID[lesson]
     flips = sum(e["type"] == "flipped" for e in run["events"])
     card = {
-        "found it": min(100, round(100 * run["got"][-1] / L["goal"])),
+        "found it": min(100, 100 if run["good"] else round(100 * run["got"][-1] / L["goal"])),
         "stayed in": 0 if run["end"] == "out" else 100,
         "on his feet": max(0, 100 - 50 * flips),
         "calm": round(float(np.mean(run["calm"]))),
@@ -117,7 +120,7 @@ def silly(run):
 
 
 def _write(name, meta, run):
-    tmp, food = RUNS / f"{name}.tmp", cook(run["props"])
+    tmp, food = RUNS / f"{name}.tmp", cook(run["props"], run["cuts"])
     tmp.write_text(json.dumps(dict(meta=meta, fps=FPS, bodies=BODIES, **{k: run[k] for k in
                    ("pos", "quat", "feel", "target", "calm", "got", "tongue")}, **({"props": run["props"]} if run["props"] else {}), **({"food": food} if food else {})), separators=(",", ":")))
     tmp.rename(RUNS / f"{name}.json")

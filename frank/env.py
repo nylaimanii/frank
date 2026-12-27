@@ -1,11 +1,12 @@
 """Many Franks practising at once. Vectorised, runs on normal CPU cores."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import mujoco
 from mujoco import rollout
 from .body import build_model, BOUNDS, STATIONS, JOINTS, FOOD, GAME, MOUTH, TIP, TONGUE_OUT
 from .cooking import HINGES, ITEMS
-from . import objects
+from . import cooking, objects
 from .lessons import BY_ID
 
 FULL = mujoco.mjtState.mjSTATE_FULLPHYSICS
@@ -13,15 +14,19 @@ SKIP = 8            # physics steps per decision (0.005 * 8 = 25 decisions a sec
 DT = 0.005 * SKIP
 LEGS = len(JOINTS)
 ACT = LEGS + 5      # + tongue aim, tongue out, tongue sticky, left hand sticky, right hand sticky
-OBS = 53 + 24 + 4       # the first 53 never move, so an old brain can be grown (see brain.grow)
+OBS = 53 + 24 + 11      # the first 53 never move, so an old brain can be grown (see brain.grow)
 REACH = 0.24
 # the half of the fridge door away from the hinge, where pulling actually works: (middle, half sizes) on the door
 DOOR_GRIP = ((.45, 0, .345), (.17, .035, .31))
 DOOR_OPEN, LID_OFF = 1.1, .10       # radians, metres
 KNOB_GRIP = ((.045, -.022, 0), (.045, .010, .011))      # the lever on the stove knob
 KNOB_ON = .801                      # radians. the flame comes on past .8, see cooking.Food
-THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"]}      # what he's after in each lesson
-JOBS = ["fridge_door", "jar_lid", "knob"]                           # he's told which kind of job it is. add new ones at the END
+THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "food"]}      # what he's after in each lesson
+# what he's told about the job. add new ones at the END
+JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
+CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
+KNIFE_GRIP = ((0, -.3925, .02), (.014, .075, .014))
+BLADE_UP = .55
 
 
 def quat_axes(q):
@@ -32,10 +37,16 @@ def quat_axes(q):
     return fwd, left, up
 
 
+def cross(a, b):
+    """np.cross, but quick"""
+    x, y, z = a[:, 0], a[:, 1], a[:, 2]; u, v, w = b[:, 0], b[:, 1], b[:, 2]
+    return np.stack([y * w - z * v, z * u - x * w, x * v - y * u], 1)
+
+
 def turn(q, p):
     """rotate vectors p by quaternions q"""
-    t = 2 * np.cross(q[:, 1:], p)
-    return p + q[:, :1] * t + np.cross(q[:, 1:], t)
+    t = 2 * cross(q[:, 1:], p)
+    return p + q[:, :1] * t + cross(q[:, 1:], t)
 
 
 def unturn(q, p):
@@ -45,13 +56,23 @@ def unturn(q, p):
 class FrankEnv:
     """practice = share of tries that start with food right in front of him. Only the trainer uses it:
     tests and recordings always start from scratch."""
-    def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0.):
+    def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0., food=None):
+        self.seen = None
         self.game, self.opening = lesson == 4, lesson in (5, 6)
         self.things = THINGS.get(lesson, [])
+        self.cutting = (food or CHOP[0]) if lesson == 7 else None
         self.food = [t for t in self.things if t not in HINGES]      # loose
         self.hinges = [t for t in self.things if t in HINGES]        # swings
         self.practice = practice
-        if lesson == 6: self.m = objects.build(["stove"], edge=film)
+        if self.cutting:
+            ps = cooking.CUTS[self.cutting]; self.food = [f"{self.cutting}_{k}" for k in range(len(ps))]
+            self.m = objects.build(["board", self.cutting], cut=[self.cutting], edge=film,
+                                   places={self.cutting: ((-1.0, cooking.LANE, cooking.BOARD_Z + max(p[0] for p in ps) + .003), cooking.SIDEWAYS)})
+            self.blade = objects.Blade(self.m, n)
+            self.half, self.fat = np.array([p[1] for p in ps]), max(p[0] for p in ps)
+            self.close = self.half[1:-1].min() + .001                # how near the seam has to be, same as in Blade
+            self.need = cooking.NEED[{"pickle": "pickles"}.get(self.cutting, self.cutting)]      # real slices, loose on both sides
+        elif lesson == 6: self.m = objects.build(["stove"], edge=film)
         else: self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
         self.nq, self.nv = self.m.nq, self.m.nv
         self.n, self.lesson, self.film = n, lesson, film
@@ -87,12 +108,14 @@ class FrankEnv:
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
         self.best_open = np.zeros(n)
-        shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1])}
+        shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
+                 "knife": dict(type="box", size=KNIFE_GRIP[1]), "food": dict(type="cylinder", size=(.04, .04))}
         self.kind = np.array([["sphere", "cylinder", "box"].index(shape[f]["type"]) for f in self.things], int)
         self.size = np.array([(shape[f]["size"] + (0, 0))[:3] for f in self.things]).reshape(k, 3)
         self.tall = np.array([shape[f]["size"][-1] for f in self.things])
-        self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if "jar_lid" in self.things and practice else None
+        self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if ("jar_lid" in self.things or self.cutting) and practice else None
         self.jobs = np.array([JOBS.index(t) if t in JOBS else -1 for t in self.things], int)
+        self.goal = BY_ID[lesson].get("goal", 1)
         self.reset(np.arange(n))
 
     # state layout: time, qpos(nq), qvel(nv), act. Frank: qpos 0-20 (root 7, legs 12, tongue aim, tongue out), qvel 0-19
@@ -108,6 +131,11 @@ class FrankEnv:
 
     def thing_pos(self):
         """where everything he can be after is, (n, things, x y z + quat)"""
+        if self.cutting:
+            a, h, g = self.qpos[:, 22], HINGES["knife"]["at"], KNIFE_GRIP[0]
+            knife = np.stack([h[0] + self.qpos[:, 21], h[1] + g[1] * np.cos(a) + g[2] * np.sin(a), h[2] - g[1] * np.sin(a) + g[2] * np.cos(a),
+                              np.cos(a / 2), -np.sin(a / 2), 0 * a, 0 * a], 1)
+            return np.stack([knife, self.look()["chunk"]], 1)
         f = self.food_pos()
         if not self.opening: return f
         if self.things == ["knob"]:
@@ -119,9 +147,44 @@ class FrankEnv:
                          np.cos(a / 2), 0 * a, 0 * a, np.sin(a / 2)], 1)
         return np.concatenate([door[:, None], f], 1)
 
+    def broken(self): return self.blade.broken()[self.cutting]
+
+    def slices(self):
+        """real slices: loose on both sides"""
+        b = self.broken(); return (b[:, 1:] & b[:, :-1]).sum(1)
+
+    def look(self):
+        """worked out once per moment. anything that moves the food or cuts it sets self.seen = None"""
+        if self.seen is None: self.seen = self._look()
+        return self.seen
+
+    def _look(self):
+        """lesson 7: which cut comes next, how far it is from the blade (x, metres), and the chunk he can still drag"""
+        n, i, K = self.n, np.arange(self.n), len(self.half)
+        p = self.qpos[:, 23:23 + 7 * K].reshape(n, K, 7)
+        ax = turn(p.reshape(-1, 7)[:, 3:], np.tile([0., 0, 1], (n * K, 1))).reshape(n, K, 3)
+        seam = (p[:, :-1, :3] + ax[:, :-1] * self.half[:-1, None] + p[:, 1:, :3] - ax[:, 1:] * self.half[1:, None]) / 2
+        cut = self.broken(); beside = np.zeros_like(cut); beside[:, 1:] |= cut[:, :-1]; beside[:, :-1] |= cut[:, 1:]
+        off = seam[..., 0] - HINGES["knife"]["at"][0] - self.qpos[:, 21:22]      # from where the knife is now, it slides
+        k = np.where(~cut & (beside | ~cut.any(1)[:, None]), np.abs(off), 9).argmin(1)       # next to an old cut, so it makes a slice
+        lo, hi = k.copy(), k + 1
+        for _ in range(K):
+            lo = np.where((lo > 0) & ~cut[i, np.maximum(lo - 1, 0)], lo - 1, lo)
+            hi = np.where((hi < K - 1) & ~cut[i, np.minimum(hi, K - 2)], hi + 1, hi)
+        a, b = p[i, lo], p[i, hi]
+        long = np.linalg.norm(b[:, :3] - a[:, :3], axis=1) / 2 + (self.half[lo] + self.half[hi]) / 2
+        return dict(off=off[i, k], far=np.abs(off[i, k] + self.qpos[:, 21]) - objects.SLIDE, chunk=np.concatenate([(a[:, :3] + b[:, :3]) / 2, a[:, 3:]], 1), long=long)
+
+    def good(self):
+        """did he do what the lesson asks"""
+        return self.slices() >= self.need if self.cutting else self.got >= self.goal
+
     def open_now(self):
         """how open the thing he's after is. 0 shut or off, 1 open or on"""
         if self.things == ["knob"]: return np.clip(self.qpos[:, 21] / KNOB_ON, 0, 1)
+        if self.cutting:          # the blade has to come up over the food before it can come down through it
+            up, there = np.clip(self.qpos[:, 22] / BLADE_UP, 0, 1), np.abs(self.look()["off"]) < self.close
+            return np.where(self.item == 0, np.where(self.blade.over[:, 0], np.where(there, 1 - .5 * up, .5), .5 * up), 1 - np.minimum(np.abs(self.look()["off"]) / .1, 1))
         lid = np.linalg.norm(self.food_pos()[:, 0, :2] - np.array(ITEMS["jar_lid"]["pos"][:2]), axis=1)
         return np.clip(np.where(self.item == 0, -self.qpos[:, 28] / DOOR_OPEN, lid / LID_OFF), 0, 1)
 
@@ -139,6 +202,7 @@ class FrankEnv:
         mouth, tip = self.tongue()
         p = unturn(f[:, 3:7], tip - f[:, :3])
         s, kind = self.size[self.item], self.kind[self.item]
+        if self.cutting: s = np.where((self.item == 1)[:, None], np.stack([np.full(self.n, self.fat), self.look()["long"], np.zeros(self.n)], 1), s)
         ball = np.linalg.norm(p, axis=1) - s[:, 0]
         e = np.stack([np.hypot(p[:, 0], p[:, 1]) - s[:, 0], np.abs(p[:, 2]) - s[:, 1]], 1)
         disc = np.linalg.norm(np.maximum(e, 0), axis=1) + np.minimum(e.max(1), 0)
@@ -149,6 +213,11 @@ class FrankEnv:
 
     def new_target(self, i):
         k = len(i)
+        if self.cutting:
+            self.item[i] = np.where(self.look()["far"][i] < 0, 0, 1)      # the knife, unless the food is out of its reach
+            self.target[i] = self.thing_pos()[i, self.item[i], :2]
+            self.held[i] = 0; self.stuck_once[i] = False; self.best_open[i] = self.open_now()[i]
+            return
         if self.opening:
             w = self.rng.random((k, len(self.things))) - 5 * self.opened[i]
             self.item[i] = w.argmax(1)
@@ -194,7 +263,7 @@ class FrankEnv:
         if len(i) == 0:
             return
         k = len(i)
-        self.s[i] = self.s0
+        self.s[i] = self.s0; self.seen = None
         yaw = self.rng.uniform(-np.pi, np.pi, k) if not self.film else np.full(k, -.9)
         self.s[i, 1] = self.rng.uniform(-1.8, 1.8, k) if not self.film else 0
         self.s[i, 2] = self.rng.uniform(-.8, .3, k) if not self.film else -.3
@@ -208,6 +277,7 @@ class FrankEnv:
         if self.game:
             self.scatter(i, yaw)
         self.opened[i] = False
+        if self.cutting: self.put_food(i)
         self.new_target(i)
         if self.opening:       # practice: start in front of what he's after, looking at it
             e = i[self.rng.random(k) < self.practice]
@@ -219,6 +289,25 @@ class FrankEnv:
             # and sometimes already stretched up at the jar. Poses his own body really got into, see starts_jar.npy
             up = e[(self.item[e] == 1) & (self.rng.random(len(e)) < .6)]      # only the jar is second in its list
             if len(up): self.s[up] = self.high[self.rng.integers(0, len(self.high), len(up))]
+
+    def put_food(self, i):
+        """lesson 7: the food lies somewhere along the groove, the blade is up"""
+        k = len(i); self.blade.reset(i)
+        easy = self.rng.random(k) < self.practice; self.eased[i[easy]] = True
+        dx = self.rng.uniform(-.12, .06, k)
+        if easy.any():          # practice: the next cut is nearly under the blade, and he's stretched up in front of it
+            seam = self.rng.integers(0, len(self.half) - 1, k); at = -self.half.sum() + 2 * np.cumsum(self.half)[seam]
+            dx = np.where(easy, -at + self.rng.normal(0, np.where(self.rng.random(k) < .7, .003, .02)), dx)      # mostly lined up, so he gets to pull the knife
+            for z in np.flatnonzero(easy & (self.rng.random(k) < .4)):       # and sometimes that cut is already done, to practise the next one
+                self.blade.on[i[z], self.blade.at.welds[f"{self.cutting}_w{seam[z]}"]] = 0
+            up = np.flatnonzero(easy & (self.rng.random(k) < .7)); j = i[up]
+            h = self.high[self.rng.integers(0, len(self.high), len(up))]                     # his own jar poses, moved over to the knife
+            self.s[j, 1:22] = h[:, 1:22]; self.s[j, 1 + self.nq:1 + self.nq + 20] = h[:, 30:50]
+            self.s[j, 1] += -1.0 - ITEMS["jar_lid"]["pos"][0]
+            low = i[np.flatnonzero(easy & ~np.isin(i, j))]; yaw = np.pi / 2 + self.rng.uniform(-.4, .4, len(low))
+            self.s[low, 1] = -1.0 + self.rng.uniform(-.15, .15, len(low)); self.s[low, 2] = self.rng.uniform(.1, .35, len(low))
+            self.s[low, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
+        self.s[np.ix_(i, 24 + 7 * np.arange(len(self.half)))] += dx[:, None]; self.seen = None
 
     def scatter(self, i, yaw):
         """food lands around the floor, not on top of frank or other food"""
@@ -269,9 +358,12 @@ class FrankEnv:
 
     def see_job(self):
         """how far along it is, and what kind of job, see JOBS"""
-        o = np.zeros((self.n, 1 + len(JOBS)))
-        if self.opening:
-            o[:, 0] = self.open_now(); o[np.arange(self.n), 1 + self.jobs[self.item]] = 1
+        o = np.zeros((self.n, len(JOBS)))
+        if self.opening or self.cutting:
+            o[:, 0] = self.open_now(); o[np.arange(self.n), self.jobs[self.item]] = 1
+        if self.cutting:
+            o[:, 10] = self.qpos[:, 21] * 20; o[:, 6] = self.qpos[:, 22] / BLADE_UP; o[:, 7] = self.blade.over[:, 0]
+            o[:, 8] = np.clip(self.look()["off"] * 30, -2, 2); o[:, 9] = (self.need - self.slices()) / 3
         return o
 
     def see_food(self):
@@ -280,7 +372,7 @@ class FrankEnv:
             f, mouth, tip, gap, _ = self.chase()
             q = self.qpos[:, 3:7]
             fv = self.qvel[:, 20:20 + 6 * len(self.food)].reshape(self.n, len(self.food), 6)[:, :, :3]
-            fv = (fv[np.arange(self.n), self.item] if self.game else fv[:, 0] * (self.item == 1)[:, None] if self.food
+            fv = (fv[np.arange(self.n), self.item] if self.game else fv[:, 0] * (self.item == 1)[:, None] if self.food and not self.cutting
                   else np.zeros((self.n, 3)))
             o[:, 0:3] = np.clip(unturn(q, f[:, :3] - mouth), -1, 1) * 2
             o[:, 3:6] = np.clip(unturn(q, f[:, :3] - tip), -.5, .5) * 4
@@ -300,14 +392,20 @@ class FrankEnv:
         if self.things:
             phi0 = self.closeness()
         d0 = np.linalg.norm(self.target - self.qpos[:, :2], axis=1)
-        st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
+        made = 0
+        if self.cutting:
+            self.off0 = self.look()["off"]
+            st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(np.concatenate([ctrl, self.blade.on], 1)[:, None], SKIP, 1),
+                                    control_spec=objects.Blade.spec)
+        else: st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
         self.frames = st
         self.s = st[:, -1].copy()
+        if self.cutting: made = self.blade.step(self.qpos, self.qvel); self.seen = None
         self.a = act
         self.t += 1
         bad = ~np.isfinite(self.s).all(1)
         if bad.any():
-            self.s[bad] = self.s0
+            self.s[bad] = self.s0; self.seen = None
         q, v = self.qpos, self.qvel
         f, _, u = quat_axes(q[:, 3:7])
         d = self.target - q[:, :2]
@@ -325,7 +423,8 @@ class FrankEnv:
         r = 4.0 * speed + .3 * face * (speed > .05) + .1 * u[:, 2] - .15 + w * c * np.clip(speed * 4, 0, 1)
         r -= (.02 + .08 * w) * jerk + .02 * lr + .0006 * (v[:, 6:18] ** 2).mean(1)
         if self.things:
-            hit, extra = (self.grab if self.game else self.pull)(act, prev, d0, d1, phi0, u)
+            if self.cutting: hit, extra = self.chop(act, prev, d0, d1, phi0, made)
+            else: hit, extra = (self.grab if self.game else self.pull)(act, prev, d0, d1, phi0, u)
             r += extra
             self.bonus = 25 + 5 * np.minimum(self.got, 4)
         else:
@@ -346,6 +445,13 @@ class FrankEnv:
         if self.opening:
             self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
             finished = self.opened.all(1)
+        if self.cutting:
+            see = self.look(); want = np.where(see["far"] < -.005, 0, np.where(see["far"] > 0, 1, self.item))
+            swap = np.flatnonzero((want != self.item) & ~hit)
+            if len(swap): self.new_target(swap); self.item[swap] = want[swap]
+            self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
+            gone = (see["chunk"][:, 2] < cooking.TOP - .05) | (np.abs(see["chunk"][:, 0] + 1.1) > .5)      # he threw it off the board
+            r -= 5 * gone; finished = self.good() | gone; r += 20 * self.good()
         if self.game:
             # food rolls. follow it, and give up on it if it leaves the kitchen
             self.target[:] = self.food_pos()[np.arange(self.n), self.item, :2]
@@ -367,11 +473,12 @@ class FrankEnv:
         f, _, _ = quat_axes(q[:, 3:7])
         off = np.abs(np.arctan2(f[:, 0] * d[:, 1] - f[:, 1] * d[:, 0], (f[:, :2] * d).sum(1)))
         aim = 0
-        if self.opening:      # is his tongue pointing at it? the grabbing game taught him to always aim at the floor
+        if self.opening or self.cutting:      # is his tongue pointing at it? the grabbing game taught him to always aim at the floor
             f3, mouth, _, _, _ = self.chase()
             want = unturn(q[:, 3:7], f3[:, :3] - mouth); want /= np.linalg.norm(want, axis=1, keepdims=True) + 1e-6
             aim = 15 * np.arccos(np.clip(want[:, 0] * np.cos(q[:, 19]) - want[:, 2] * np.sin(q[:, 19]), -1, 1)) * np.exp(-(dist / .7) ** 2)
-        return -aim - 100 * np.abs(dist - .42) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - (120 if self.opening else 60) * np.minimum(gap, .5)
+        stand = np.where(self.item == 0, .22, .32) if self.cutting else .42      # the handle hangs over the edge, so closer
+        return -aim - 100 * np.abs(dist - stand) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - (120 if self.opening or self.cutting else 60) * np.minimum(gap, .5)
 
     def pull(self, act, prev, d0, d1, phi0, u):
         """lessons 5 and 6: get near it, tongue on it, and open it. Any way of opening it counts, it's his kitchen."""
@@ -388,6 +495,23 @@ class FrankEnv:
         self.best_open = np.maximum(self.best_open, busy)
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         return busy >= 1, r
+
+    def chop(self, act, prev, d0, d1, phi0, made):
+        """lesson 7: pull the handle down so the blade goes through, let it come up, slide it to the next spot, again."""
+        r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
+        busy, knife = self.open_now(), self.item == 0
+        r += np.where(knife & (self.held > 0), 0, np.clip(self.closeness() - phi0, -15, 15))
+        _, _, _, gap, _ = self.chase()
+        r += .15 * self.sticky * (gap < .02)
+        self.held = np.where((gap < .008) & (self.sticky > .4), self.held + 1, 0)
+        first = (self.held >= 2) & ~self.stuck_once
+        self.stuck_once |= first
+        r += 6 * first + 40 * np.maximum(busy - self.best_open, 0) * knife
+        self.best_open = np.maximum(self.best_open, busy)
+        # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
+        r += np.where(made > 0, 0, 400 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02))
+        r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
+        return made > 0, r
 
     def grab(self, act, prev, d0, d1, phi0, u):
         """lesson 4: get near it, tongue on it, pull it in, hold it for a moment."""
@@ -414,26 +538,31 @@ class FrankEnv:
 class Classroom:
     """Most frogs practise today's lesson, a few keep reviewing old ones. Without the review he forgets:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
-    REVIEW = {4: [3], 5: [3, 4], 6: [3, 4, 5]}
+    REVIEW = {4: [3], 5: [3, 4], 6: [3, 4, 5], 7: [3, 4, 5, 6]}
 
     def __init__(self, n, lesson, seconds, share=.24, tape=None, **kw):
         old = self.REVIEW.get(lesson, [3, 4] if lesson > 6 else [])
         each = int(n * share / len(old)) if old else 0
-        self.envs = [FrankEnv(n - each * len(old), lesson, seconds, **kw)] + [FrankEnv(each, l, BY_ID[l].get("seconds", 10), **kw) for l in old]
-        self.n, self.main = n, n - each * len(old)       # the first `main` frogs do today's lesson
+        today = n - each * len(old); foods = CHOP if lesson == 7 else [None]      # today's lesson, split over the foods if there are any
+        size = [len(x) for x in np.array_split(np.arange(today), len(foods))]
+        self.envs = [FrankEnv(k, lesson, seconds, food=f, **kw) for k, f in zip(size, foods)] + [FrankEnv(each, l, BY_ID[l].get("seconds", 10), **kw) for l in old]
+        self.pool = ThreadPoolExecutor(len(self.envs))    # the rooms run side by side, physics doesn't need python
+        self.n, self.main = n, today       # the first `main` frogs do today's lesson
         self.cut = np.cumsum([0] + [e.n for e in self.envs])
         for e in self.envs:                               # so they don't all run out of time together
             e.t[:] = e.rng.integers(0, e.T, e.n)
-        self.tape = tape and tape(self.envs[0], lesson)   # saves real practice tries, see tape.py
+        self.tapes = [tape(e, lesson) for e in self.envs[:len(foods)]] if tape else []       # saves real practice tries, see tape.py
+        for t in self.tapes: t.share(self.tapes[0])
 
     def obs(self):
         return np.concatenate([e.obs() for e in self.envs])
 
     def step(self, a):
-        out = [(self.tape if self.tape and e is self.envs[0] else e).step(a[i:j]) for e, i, j in zip(self.envs, self.cut, self.cut[1:])]
+        who = self.tapes + self.envs[len(self.tapes):]
+        out = list(self.pool.map(lambda x: x[0].step(a[x[1]:x[2]]), zip(who, self.cut, self.cut[1:])))
         return tuple(np.concatenate([o[k] for o in out]) for k in range(3)) + (None,)
 
     def reset(self, idx):
         for e, i, j in zip(self.envs, self.cut, self.cut[1:]):
             e.reset(idx[(idx >= i) & (idx < j)] - i)
-        if self.tape: self.tape.begin(idx[idx < self.main])
+        for t, i, j in zip(self.tapes, self.cut, self.cut[1:]): t.begin(idx[(idx >= i) & (idx < j)] - i)

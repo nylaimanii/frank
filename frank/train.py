@@ -5,11 +5,12 @@
   python -m frank.train --minutes 10    stop after 10 minutes
 """
 import argparse, json, os, time, traceback
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import torch
 from .brain import Brain, grow, ppo
-from .env import Classroom, FrankEnv, OBS, ACT
+from .env import Classroom, FrankEnv, CHOP, OBS, ACT
 from .lessons import BY_ID
 from . import logbook, recorder
 from .tape import Tape
@@ -30,14 +31,20 @@ TWICE = (10, 100, 1000, 3000)       # two different tries of these
 
 def test(brain, lesson, n=48, seed=12345):
     """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping."""
-    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed)
+    if lesson == 7: 
+        with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda f: quiz(brain, lesson, n // 3, seed, f), CHOP)), 0))
+    return quiz(brain, lesson, n, seed)
+
+
+def quiz(brain, lesson, n, seed, food=None):
+    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
     for _ in range(env.T):
         with torch.no_grad():
             a = brain.dist(torch.from_numpy(env.obs())).mean.numpy()
         _, fail, _, info = env.step(a)
         calm.append(info["calm"][~done].mean() if (~done).any() else np.nan)
-        ok |= (env.got >= BY_ID[lesson]["goal"]) & ~done
+        ok |= env.good() & ~done
         done |= fail | ok
         if done.all(): break
     return float(ok.mean()), float(np.nanmean(calm))
@@ -135,7 +142,7 @@ def main():
         ppo(brain, opt, O, A, L, adv, adv + V)
         brain.norm.update(O)
         steps += H * env.n; it += 1
-        if env.tape: env.tape.steps = steps
+        for t in env.tapes: t.steps = steps
 
         if args.lapse:
             if it <= 60 or it % 3 == 0: recorder.save(brain, lesson, steps, attempts, noise=.05)

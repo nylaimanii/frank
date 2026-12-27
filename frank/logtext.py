@@ -64,7 +64,11 @@ CHANGES = [
          wrong="The knife only went up and down, so for a second cut he had to nudge the food 14 millimeters. That's too fine for a frog.",
          tell="He passed {L07_a[best]} for the first few frank hours, and in a separate test with his real body he never made two cuts in a row, 0 of 4,160 random tries.",
          did="The knife now slides sideways on a rod, 5 cm each way. He still has to pull it down himself, and every cut has to go through the food.", kind="the kitchen",
-         before="two cuts in a row: 0 of 4,160 tries", after="1 of 3 searches found two cuts in a row, first on try 678. The training result comes next", worked="it's possible now. too early to say if he learns it"),
+         before="two cuts in a row: 0 of 4,160 tries", after="1 of 3 searches found two cuts in a row, first on try 678. After about 11 frank hours of practice he passes {knife[all]} of 300 tries: tomato {knife[tomato]}, lettuce {knife[lettuce]}, pickle {knife[pickle]}", worked="yes, slowly. he can do it, but not often yet. one quiz said {knife[quiz]}, that was luck"),
+    dict(id="L07-second-cut", lesson=7, title="practising the second cut on its own", at="dec 26, about 8:35 pm", frog="a copy of the real frank",
+         wrong="The second cut only comes up after a good first one, so he'd rarely get to practise it.", tell="We expected it. The body test showed the second cut is the hard part.",
+         did="4 in 10 practice tries start in front of the knife with the food under it, and some of those with one cut already made. Quizzes and recordings always start from scratch with whole food.", kind="making it easier",
+         before="not measured without it", after="easier starts went from 3% finished to between 5% and 14%", worked="probably. it was added together with the sliding knife, so we can't split them"),
 ]
 
 TECH = {
@@ -83,6 +87,9 @@ TECH = {
         "The jar lid is high up, so he has to stretch or hop to reach it. That's a frog problem and we're leaving it."],
     6: ["The knob is a hinge with a lever on it, and the flame comes on past about 46 degrees (0.8 radians).",
         "He uses the tongue pull he learned on the fridge for something he had never seen (transfer learning)."],
+    7: ["The food is made of slices held together by invisible glue. When the blade really goes through, the glue between two slices is gone (weld constraints).",
+        "One chop is one cut. He has to lift the blade over the food again before the next one counts.",
+        "Practice starts from different moments, so he learns the end of the job before he can do the start (a reverse curriculum)."],
 }
 
 FACTS = {
