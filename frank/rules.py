@@ -1,6 +1,6 @@
 """Does Frank follow real life? Looks at every moment of real tries, not at the score.
 
-  python -m frank.rules brain.pt 7          25 tries of lesson 7
+  python -m frank.rules brain.pt 7          8 tries of each food of lesson 7
 
 touch     nothing moves unless he touches it, or something he moved touches it, or it's falling
 jump      nothing teleports: nothing goes further in one physics step than it could
@@ -12,8 +12,7 @@ import collections, json, sys
 import numpy as np
 import mujoco
 
-DEEP, FAST, STILL, FEET = .012, 12., .05, .025     # his feet are soft, they press about 9 mm into the floor when he pushes off
-#          # metres, m/s, m/s
+DEEP, FAST, STILL, FEET = .012, 12., .05, .025     # metres, m/s, m/s, metres. his feet are soft, they press about 9 mm into the floor when he pushes off
 
 
 class Watch:
@@ -29,6 +28,8 @@ class Watch:
 
     def name(self, b): return self.m.body(b).name
 
+    def part(self, g): return self.m.body(self.m.geom_bodyid[g]).name or "room"
+
     def add(self, i, rule, what): self.found.append(dict(who=int(i), t=round(float(self.e.t[i] * .04), 2), rule=rule, what=what))
 
     def step(self, reset=()):
@@ -43,10 +44,13 @@ class Watch:
                 for c in range(d.ncon):
                     k = d.contact[c]; a, b = self.root[m.geom_bodyid[k.geom1]], self.root[m.geom_bodyid[k.geom2]]
                     links[a].add(b); links[b].add(a)
-                    if k.dist < -(FEET if 0 in (a, b) and self.me in (a, b) else DEEP) and a != b: self.add(i, "through", f"{self.name(a) or 'room'} {1000 * -k.dist:.0f} mm into {self.name(b) or 'room'}")
+                    if k.dist < -(FEET if 0 in (a, b) and self.me in (a, b) else DEEP) and a != b: self.add(i, "through", f"{self.part(k.geom1)} {1000 * -k.dist:.0f} mm into {self.part(k.geom2)}")
                 for q in range(m.neq):
                     if d.eq_active[q]: a, b = m.eq_obj1id[q], m.eq_obj2id[q]; links[a].add(b); links[b].add(a)
                 touched, todo = {self.me}, [self.me]
+                if self.knife:          # the blade pushes food with forces, not with touch points. what's right beside it is being pushed
+                    B = e.blade; K = len(e.half); lr = np.minimum(*B.past(B.foods.index(e.cutting), d.qpos[23:23 + 7 * K].reshape(K, 7), -1.0 + d.qpos[21], d.qpos[22]))
+                    for z in np.flatnonzero(lr > -.012): q = m.body(f"{e.cutting}_{z}").id; touched.add(q); todo.append(q)
                 while todo:
                     for y in links[todo.pop()]:
                         if y and y not in touched: touched.add(y); todo.append(y)
@@ -64,10 +68,10 @@ class Watch:
                     vel = np.linalg.norm(pos - old[0], axis=1) / .01
                 else: vel = np.zeros(m.nbody)
                 self.was[i] = pos, ang, vel, d.qvel.copy()
-            if self.knife: self.blade(i)
+                if self.knife: self.blade(i, ang, ang[22])
         if self.knife:
             now = e.broken()
-            for i in np.flatnonzero((now & ~self.cuts).any(1)): self.last[i] = int(e.t[i])       # a fresh slice tips over by itself, that's real
+            for i, w in np.argwhere(now & ~self.cuts): self.last[i] = self.last[i, w] = int(e.t[i])       # a fresh slice tips over by itself, that's real
             for i in self.only:
                 if i not in reset and (self.cuts[i] & ~now[i]).any(): self.add(i, "stays", "cut food went back together")
             self.cuts = now.copy()
@@ -80,19 +84,15 @@ class Watch:
     def forget(self, i):
         for k in [k for k in self.free if k[0] == i]: del self.free[k]
 
-    def blade(self, i):
-        """the blade came down through food: it has to have made a cut"""
-        e = self.e; q = e.qpos[i]; K = len(e.half); p = q[23:23 + 7 * K].reshape(K, 7); a = q[22]; x = -1.0 + q[21]
-        ax = 1 - 2 * (p[:, 5] ** 2 + p[:, 6] ** 2) * 0; reach = 1.0 - p[:, 1]
-        edge = e.m.body("knife").pos[2] - .008 + reach * np.tan(a); inside = (np.abs(p[:, 0] - x) < e.half - .002) & (reach > .03) & (reach < .34) & (p[:, 2] > .37)
-        r = np.array([c[0] for c in __import__("frank.cooking", fromlist=["x"]).CUTS[e.cutting]])
-        deep = inside & (edge < p[:, 2] - .5 * r); up = edge > p[:, 2] + .8 * r; n = int(e.broken()[i].sum())
-        st = self.pass_.get(i, dict(up=False, cuts=n))
-        if (inside & up).any(): st = dict(up=True, cuts=n)
-        if deep.any() and st["up"]:
-            if n == st["cuts"]: self.add(i, "through", f"blade went through {e.cutting} piece {int(np.flatnonzero(deep)[0])} without cutting it")
-            st = dict(up=False, cuts=n)
-        self.pass_[i] = st
+    def blade(self, i, pos, a):
+        """the blade is inside food that isn't cut there, for longer than a blink. measured with the real tilted shape, slices next to a fresh cut are left out"""
+        e = self.e; B = e.blade; f = B.foods.index(e.cutting); K = len(e.half); P = pos[23:23 + 7 * K].reshape(K, 7); cut = e.broken()[i]
+        left, right = B.past(f, P, -1.0 + pos[21], a); deep = np.minimum(left, right) + .0025
+        for z in range(K):
+            if any(0 <= w < K - 1 and cut[w] and e.t[i] - self.last.get((i, w), -99) < 8 for w in (z - 1, z)): deep[z] = 0
+        if B.phase[i, f] in (2, 3): k = int(B.seam[i, f]); deep[max(0, k):k + 2] = 0        # sawing right there
+        z = int(deep.argmax()); n = self.pass_.get(i, 0) + 1 if deep[z] > .01 else 0; self.pass_[i] = n
+        if n == 6: self.add(i, "through", f"blade {1000 * deep[z]:.0f} mm into {e.cutting} that isn't cut there")
 
 
 def check(brain, lesson, n=8, seed=0, seconds=None, food=None, practice=0.):
