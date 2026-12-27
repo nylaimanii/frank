@@ -301,7 +301,7 @@ function list() {
   if (tab === 'best') all = [...data.runs].sort((a, b) => b.lesson - a.lesson || b.total - a.total);
   if (tab === 'school') {
     L.replaceChildren(Object.assign(el('div'), { id: 'chart' }), ...data.lessons.map(l => { const done = st?.passed.includes(l.id); return el('div', 'lesson' + (done ? ' done' : st?.lesson === l.id ? ' now' : ''), l.title); }));
-    chart(data.progress);
+    chart(data.progress); const more = stepChart(st); if (more) L.append(more);
   } else if (tab === 'videos') lay(L, story());
   else if (tab === 'log') lay(L, logPage());
   else if (tab === 'script') lay(L, scriptPage());
@@ -318,15 +318,34 @@ function chart(p) {
   C.innerHTML = `<svg viewBox="0 0 ${W} 190" role="img" aria-label="how often he passes">${[0, .5, 1].map(v => `<line x1="44" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e6dac6"/><text x="0" y="${Y(v) + 4}">${v * 100}%</text>`).join('')}${marks}<path d="${d}" fill="none" stroke="#d8472b" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
 }
 
+function stepChart(st) {          // his score on each smaller step, one stretch per step, with the 80% he needs
+  const all = (data.step_line ?? []).filter(q => q.lesson === st?.lesson), quiz = all.filter(q => q.what === 'step quiz' && q.rate != null), info = data.step_info?.[st?.lesson]?.[st?.step]; if (!st?.step && !quiz.length) return null;
+  const box = el('div', 'steps'); box.append(el('h3', '', 'smaller steps')); if (info) box.append(el('p', '', `now: ${info.name}. ${info.does}`)); if (!quiz.length) return box;
+  const W = Math.max(320, $('#list').clientWidth), a = quiz[0].steps, z = Math.max(quiz.at(-1).steps, a + 1), X = v => 52 + (v - a) / (z - a) * (W - 72), Y = v => 160 - v * 130, g = S('svg', { viewBox: `0 0 ${W} 170`, role: 'img', 'aria-label': 'his score on each step' });
+  for (const v of [0, .5, 1]) g.append(S('line', { x1: 44, x2: W, y1: Y(v), y2: Y(v), stroke: '#e6dac6' }), S('text', { x: 0, y: Y(v) + 4 }, v * 100 + '%'));
+  g.append(S('line', { x1: 44, x2: W, y1: Y(.8), y2: Y(.8), stroke: '#6e6153', 'stroke-dasharray': '3 5', opacity: .6 }), S('text', { x: 0, y: Y(.8) + 4 }, '80%'));
+  const runs = []; for (const q of quiz) { if (runs.at(-1)?.[0].step !== q.step) runs.push([]); runs.at(-1).push(q); }
+  let free = 0; for (const r of runs) {
+    const x = X(r[0].steps), name = (r[0].name ?? 'step ' + r[0].step).replace(/^knife step /, ''); if (r !== runs[0]) g.append(S('line', { x1: x, x2: x, y1: 18, y2: 160, stroke: '#dccfba' }));
+    const at = Math.min(x, W - name.length * 7.4); if (at >= free) { g.append(S('text', { x: at, y: 12 }, name)); free = at + name.length * 7.4 + 14; }
+    g.append(S('path', { d: r.map((q, i) => (i ? 'L' : 'M') + X(q.steps).toFixed(1) + ' ' + Y(q.rate).toFixed(1)).join(''), fill: 'none', stroke: '#d8472b', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    for (const q of r) { const c = S('circle', { cx: X(q.steps), cy: Y(q.rate), r: quiz.length > 80 ? 2 : 4, fill: '#d8472b' }); c.append(S('title', {}, `${q.name}, ${pct(q.rate)}, ${num(q.attempts)} tries`)); g.append(c); }
+  }
+  box.append(g); return box;
+}
+
 // ---- keep up with him
 async function poll() {
   try { const r = await fetch('/api/state?v=' + (data.v ?? '')); if (!r.ok) throw 0; const d = await r.json(); if (d.runs) d.runs = d.runs.filter(m => !m.id.includes('timelapse')); data = { ...data, ...d }; } catch { $('#now').textContent = "can't reach frank"; return; }
   const st = data.status, on = st && (data.now ?? Date.now() / 1000) - Math.max(st.updated, data.live ?? 0) < 120, ready = data.lessons.find(l => l.id === st?.lesson)?.ready;
-  $('#now').textContent = !st ? 'warming up' : on && ready ? `${st.title}, ${Math.round((st.rate || 0) * 100)}%` : ready ? 'resting' : `next up: ${st.title}`;
+  const e = (data.step_line ?? []).at(-1), done = e?.what === 'passed the step' && e.lesson === st?.lesson && e.step === st?.step;
+  const score = r => r == null ? 'no quiz yet' : Math.round(r * 100) + '%';
+  $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || 0)}` : ready ? 'resting' : `next up: ${st.title}`;
+  $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
   $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';
-  const k = [data.v ?? data.runs.length, st?.lesson].join();
+  const k = [data.v ?? data.runs.length, st?.lesson, st?.step].join();
   if (k !== key) { key = k; timeline(); list(); }
   if (tab === 'log' || tab === 'script') loadLog();
   newest();

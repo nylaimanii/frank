@@ -46,6 +46,12 @@ def progress():
     return sorted(out, key=lambda r: r["steps"])
 
 
+def steps():
+    """His scores on the smaller steps inside a lesson."""
+    return [{k: r.get(k) for k in ("what", "lesson", "step", "name", "rate", "steps", "attempts")} for r in rows(RUNS / "steps.jsonl")
+            if r.get("what") in ("step quiz", "passed the step")]
+
+
 def need(st):
     """The newest thing that needs her and isn't sorted yet."""
     told = notify.told()
@@ -74,10 +80,11 @@ def heavy():
         vids = []
         for p in FOOTAGE.rglob("*.mp4"):
             if ".part" not in p.name and (m := mtime(p)): vids.append((m, str(p.relative_to(FOOTAGE))))
-        d = dict(lessons=school(), progress=cached(RUNS / "progress.jsonl", progress),
+        d = dict(lessons=school(), step_info={str(l): {str(k): dict(name=v["name"], does=v.get("does")) for k, v in s.items()} for l, s in getattr(lessons, "STEPS", {}).items()},
+                 step_line=cached(RUNS / "steps.jsonl", steps), progress=cached(RUNS / "progress.jsonl", progress),
                  runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
                  clips=cached(FOOTAGE / "clips.json", clips), footage=[f for _, f in sorted(vids)])
-        sig = [id(d[k]) for k in ("lessons", "progress", "runs", "clips")] + d["footage"]
+        sig = [id(d[k]) for k in ("lessons", "step_line", "progress", "runs", "clips")] + d["footage"]
         if sig != big["sig"] or not big["v"]:
             b = json.dumps(d).encode(); big.update(sig=sig, b=b, v=hashlib.md5(b).hexdigest()[:12], keep=d)
         big["t"] = time.time(); return big["v"], big["b"]
