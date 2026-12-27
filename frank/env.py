@@ -465,7 +465,7 @@ class FrankEnv:
         d0 = np.linalg.norm(self.target - self.qpos[:, :2], axis=1)
         made = 0
         if self.cutting:
-            self.off0 = self.look()["off"]; self.line0 = self.look()["astray"]; self.slid0 = self.qpos[:, 21].copy(); self.over0 = self.blade.over[:, 0].copy(); self.food0 = self.look()["chunk"][:, :3].copy(); self.side0 = np.abs(self.spot()[:, 0] - self.qpos[:, 0])
+            self.off0 = self.look()["off"]; self.far0 = self.look()["far"]; self.line0 = self.look()["astray"]; self.slid0 = self.qpos[:, 21].copy(); self.over0 = self.blade.over[:, 0].copy(); self.food0 = self.look()["chunk"][:, :3].copy(); self.side0 = np.abs(self.spot()[:, 0] - self.qpos[:, 0])
             st = self.blade.roll(self.ro, self.ds, self.s, ctrl, SKIP)
         else: st, _ = self.ro.rollout(self.m, self.ds, self.s, np.repeat(ctrl[:, None], SKIP, 1))
         self.frames = st
@@ -595,15 +595,18 @@ class FrankEnv:
         r += 6 * first + 40 * np.maximum(busy - self.best_open, 0) * knife
         self.best_open = np.maximum(self.best_open, busy)
         # hanging off the handle: get in front of the cut, the knife comes along
-        r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.03, .03), 0)
+        r += np.where(knife & (self.held > 0) & (made == 0), 80 * np.clip(self.side0 - np.abs(self.spot()[:, 0] - self.qpos[:, 0]), -.2, .2), 0)
         # closer to the blade pays, further away costs the same, so there's nothing to gain from dragging it back and forth
         # but only with the blade up over the food. Paying for it while the blade was still down taught him to shove the food along
-        near = 800 * np.clip(np.abs(self.off0) - np.abs(self.look()["off"]), -.02, .02); clear = (self.over0 & self.blade.over[:, 0]) | (self.item == 1)
-        r += np.where(made > 0, 0, np.where(clear, near, np.minimum(near, 0)))
+        # going back has to cost exactly what going there paid. it used to be capped at 2 cm a moment: he pulled the knife over slowly, let it spring back in one jump, and earned
+        # seven times more with that than with fetching the food
+        L = self.look(); up = lambda x, lo: np.clip(x, lo, .2); clear = self.over0 & self.blade.over[:, 0]
+        near = 800 * (up(np.abs(self.off0), 0) - up(np.abs(L["off"]), 0)); near = np.where(clear, near, np.minimum(near, 0))
+        r += np.where(made > 0, 0, np.where(self.item == 1, 800 * (up(self.far0, -.05) - up(L["far"], -.05)), near))      # food out of reach: only moving the food counts, the knife can wait
         # the blade is still down in the food: up first, then sideways. otherwise it shoves the food along
         if LIFT: r -= LIFT * np.clip(np.abs(self.qpos[:, 21] - self.slid0), 0, .02) * (~(self.over0 & self.blade.over[:, 0]) & (np.abs(self.look()["chunk"][:, 0] + 1 - self.qpos[:, 21]) < self.look()["long"] + .01))
         # getting food in place: sideways along its line, not into his mouth. off the line costs, back on it pays the same
-        far = self.look()["astray"]; r += np.where((self.level > 4) & (made == 0), 300 * np.clip(self.line0 - far, -.03, .03), 0)
+        far = self.look()["astray"]; r += np.where((self.level > 4) & (made == 0), 300 * np.clip(self.line0 - far, -.3, .3), 0)
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         return made > 0, r
 
