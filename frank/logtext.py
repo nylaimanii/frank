@@ -234,6 +234,16 @@ CHANGES = [
          tell="600 tries of the full step 3. Most of the failed ones ended with the food lost after a cut.",
          did="In half of the fetching practice a slice or more is already cut off. Practice only.", kind="how he practises",
          before="full step 3: 66 to 72% on the real frank in the same time", after="72 to 76% on the copy, one run", worked="a bit better, so the real frank has it now"),
+    dict(id="L07-loophole2", lesson=7, title="a second loophole: losing the food on purpose", at="dec 27, 12:13 pm", frog="the real frank",
+         wrong="Walking up to the food and to the knife paid points, and it started over every time he lost the food and got it back. Bringing the food back also paid more than pushing it away cost. So losing and rescuing it again and again earned more than finishing.",
+         tell="He stayed between 58 and 80% on the full step 3 for an hour. Adding up the points again: a typical failed try earned 43, a passed one 21. An hour earlier it was 17 and 20, so he was learning to do it more.",
+         did="Those points now remember where they left off, so going away or losing the food costs exactly what coming back pays.", kind="fixing a mistake of ours",
+         before="failed tries of step 3 earned 43 points, passed ones 21. full step 3 79%, full real cut 62%", after="failed ones earn -2 with the same brain, passed ones 19. new scores not measured yet", worked="the loophole is closed, the scores still have to show it"),
+    dict(id="L07-cleanpass", lesson=7, title="to pass, he also has to follow the real life rules", at="dec 27, 12:13 pm", frog="the real frank",
+         wrong="A try could count as a pass even if the blade went into food without cutting it.",
+         tell="150 tries of the full real cut: 64% right, but only 56% right with no rule broken. Most of the rest is the blade sinking into lettuce when he swings it sideways fast.",
+         did="After two quizzes at 80% he gets a third one, 120 tries, where a try only counts if no rule was broken. The bar stays 80%. The checker was also too strict in two ways: it called food untouched while his tongue was pulling on it, and it counted dents too short to see in the video. Without that fix it was 46%.", kind="a stricter test",
+         before="64% right", after="56% right and clean", worked="yes, it's how he passes from now on"),
 ]
 
 TECH = {

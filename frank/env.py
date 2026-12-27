@@ -24,6 +24,7 @@ KNOB_ON = .801                      # radians. the flame comes on past .8, see c
 THINGS = {4: GAME, 5: ["fridge_door", "jar_lid"], 6: ["knob"], 7: ["knife", "food"]}      # what he's after in each lesson
 # what he's told about the job. add new ones at the END
 JOBS = ["how far", "fridge_door", "jar_lid", "knob", "knife", "food", "blade height", "blade ready", "food off by", "cuts to go", "knife slid"]
+RAM = float(os.environ.get("FRANK_RAM", 0))      # what slamming the blade sideways into food costs
 LIFT = float(os.environ.get("FRANK_LIFT", 0)); LOST, BACK = float(os.environ.get("FRANK_LOST", 30)), 10.; PUT = 10.; FETCH = .4
 CHOP = ["tomato", "lettuce", "pickle"]                              # lesson 7: one of these is on the board
 KNIFE_GRIP = ((0, -.43, -.07), (.012, .012, .06))       # the pull that hangs from the handle
@@ -111,7 +112,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
-        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3))
+        self.lost_for = np.zeros(n, int); self.paid = np.zeros((n, 3)); self.near_ref = np.zeros(n); self.off_ref = np.zeros(n)
         if not self.long: self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
@@ -245,6 +246,10 @@ class FrankEnv:
         gap = np.choose(kind, [ball, disc, box]) - TIP
         return f, mouth, tip, gap, np.linalg.norm(f[:, :3] - mouth, axis=1)
 
+    def start_over(self, i):
+        """lesson 7: a new try or a new cut, so getting close and lining up count from here"""
+        if len(i): self.near_ref[i] = self.closeness()[i]; self.off_ref[i] = np.abs(self.look()["off"][i])
+
     def new_target(self, i):
         k = len(i)
         if self.cutting:
@@ -253,7 +258,7 @@ class FrankEnv:
             self.held[i] = 0; new = self.t[i] == 0; self.placed[i[new]] = False; self.rest[i[new]] = 0
             self.stuck_once[i] = (self.item[i] == 1) & np.isin(self.level[i], (5, 6, 9)) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
             # each thing pays once per cut. losing the food and getting it back used to pay for touching and lifting the knife all over again
-            self.paid[i[new]] = 0; self.stuck_once[i] |= self.paid[i, 1 + self.item[i]] > 0
+            self.start_over(i[new]); self.paid[i[new]] = 0; self.stuck_once[i] |= self.paid[i, 1 + self.item[i]] > 0
             self.best_open[i] = np.maximum(self.open_now()[i], np.where(self.item[i] == 0, self.paid[i, 0], 0))
             return
         if self.opening:
@@ -519,6 +524,7 @@ class FrankEnv:
             self.opened[np.flatnonzero(hit), self.item[hit]] = True
         if hit.any():
             self.new_target(np.flatnonzero(hit))
+            if self.cutting: self.start_over(np.flatnonzero(hit))
         finished = np.zeros(self.n, bool)
         if self.opening:
             self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
@@ -592,7 +598,9 @@ class FrankEnv:
         """lesson 7: pull the handle down so the blade goes through, let it come up, slide it to the next spot, again."""
         r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
         busy, knife = self.open_now(), self.item == 0
-        r += np.where(knife & (self.held > 0), 0, np.clip(self.closeness() - phi0, -15, 15))
+        # the points for getting close, for lining up and for bringing food into reach remember where they left off, also while something else counts. they used to start over every time
+        # he lost the food and got it back, so losing and rescuing it over and over earned more than finishing the cut
+        now = self.closeness(); count = ~(knife & (self.held > 0)); r += np.where(count, now - self.near_ref, 0); self.near_ref = np.where(count, now, self.near_ref)
         _, _, _, gap, _ = self.chase()
         r += .15 * self.sticky * (gap < .02)
         self.held = np.where((gap < .008) & (self.sticky > .4), self.held + 1, 0)
@@ -608,9 +616,10 @@ class FrankEnv:
         # going back has to cost exactly what going there paid. it used to be capped at 2 cm a moment: he pulled the knife over slowly, let it spring back in one jump, and earned
         # seven times more with that than with fetching the food
         L = self.look(); up = lambda x, lo: np.clip(x, lo, .2); clear = self.over0 & self.blade.over[:, 0]
-        near = 800 * (up(np.abs(self.off0), 0) - up(np.abs(L["off"]), 0)); near = np.where(clear, near, np.minimum(near, 0))
-        r += np.where(made > 0, 0, np.where(self.item == 1, 800 * (up(self.far0, -.05) - up(L["far"], -.05)), near))      # food out of reach: only moving the food counts, the knife can wait
+        near = 800 * (up(self.off_ref, 0) - up(np.abs(L["off"]), 0)); self.off_ref = np.where(knife, np.abs(L["off"]), self.off_ref); near = np.where(clear, near, np.minimum(near, 0))
+        r += np.where(made > 0, 0, 800 * (up(self.far0, -.05) - up(L["far"], -.05)) + near * knife)      # food out of reach: only moving the food counts, the knife can wait
         # the blade is still down in the food: up first, then sideways. otherwise it shoves the food along
+        if RAM: r -= RAM * np.clip(np.abs(self.qvel[:, 20]) - .5, 0, 3) * (~(self.over0 & self.blade.over[:, 0]) & (np.abs(self.look()["chunk"][:, 0] + 1 - self.qpos[:, 21]) < self.look()["long"] + .01))      # slamming the blade sideways into the food
         if LIFT: r -= LIFT * np.clip(np.abs(self.qpos[:, 21] - self.slid0), 0, .02) * (~(self.over0 & self.blade.over[:, 0]) & (np.abs(self.look()["chunk"][:, 0] + 1 - self.qpos[:, 21]) < self.look()["long"] + .01))
         # getting food in place: sideways along its line, not into his mouth. off the line costs, back on it pays the same
         far = self.look()["astray"]; r += np.where((self.level > 4) & (made == 0), 300 * np.clip(self.line0 - far, -.3, .3), 0)

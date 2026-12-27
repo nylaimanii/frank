@@ -12,7 +12,7 @@ import collections, json, sys
 import numpy as np
 import mujoco
 
-DEEP, FAST, STILL, FEET = .012, 12., .05, .025     # metres, m/s, m/s, metres. his feet are soft, they press about 9 mm into the floor when he pushes off
+DEEP, FAST, STILL, FEET, LOOK = .012, 12., .05, .025, 3     # metres, m/s, m/s, metres. his feet are soft, they press about 9 mm into the floor when he pushes off. LOOK = 3 moments of .01 s, one picture of the video: a shorter dent can't be seen
 
 
 class Watch:
@@ -24,7 +24,7 @@ class Watch:
         self.loose = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == 0]
         self.swing = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and b not in self.loose and m.body_jntnum[b]]
         self.was = {}; self.last = {}; self.free = collections.Counter(); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
-        self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}
+        self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
 
     def name(self, b): return self.m.body(b).name
 
@@ -36,15 +36,18 @@ class Watch:
         """after every env.step. reset = the ones that just started over"""
         e, m, d = self.e, self.m, self.d
         for i in self.only:
-            if i in reset: self.was.pop(i, None); self.pass_.pop(i, None); self.forget(i); continue
+            if i in reset: self.was.pop(i, None); self.pass_.pop(i, None); self.deep.pop(i, None); self.forget(i); continue
             for s in e.frames[i][1::2]:
                 mujoco.mj_setState(m, d, s, mujoco.mjtState.mjSTATE_FULLPHYSICS)
                 if self.knife: d.eq_active[:] = e.blade.on[i] > .5
-                mujoco.mj_forward(m, d); links, sup = collections.defaultdict(set), set()
+                mujoco.mj_forward(m, d); links, deep = collections.defaultdict(set), {}
                 for c in range(d.ncon):
                     k = d.contact[c]; a, b = self.root[m.geom_bodyid[k.geom1]], self.root[m.geom_bodyid[k.geom2]]
                     links[a].add(b); links[b].add(a)
-                    if k.dist < -(FEET if 0 in (a, b) and self.me in (a, b) else DEEP) and a != b: self.add(i, "through", f"{self.part(k.geom1)} {1000 * -k.dist:.0f} mm into {self.part(k.geom2)}")
+                    if k.dist < -(FEET if 0 in (a, b) and self.me in (a, b) else DEEP) and a != b: q = self.part(k.geom1), self.part(k.geom2); deep[q] = max(deep.get(q, 0), -k.dist)
+                old_deep = self.deep.get(i, {}); self.deep[i] = {q: (old_deep.get(q, (0, 0))[0] + 1, max(v, old_deep.get(q, (0, 0))[1])) for q, v in deep.items()}
+                for q, (c, v) in self.deep[i].items():
+                    if c == LOOK: self.add(i, "through", f"{q[0]} {1000 * v:.0f} mm into {q[1]}")
                 for q in range(m.neq):
                     if d.eq_active[q]: a, b = m.eq_obj1id[q], m.eq_obj2id[q]; links[a].add(b); links[b].add(a)
                 touched, todo = {self.me}, [self.me]
@@ -59,7 +62,7 @@ class Watch:
                     for b in self.loose:
                         v = np.linalg.norm(pos[b] - old[0][b]) / .01
                         if v > FAST: self.add(i, "jump", f"{self.name(b)} at {v:.0f} m/s")
-                        if b not in touched and e.t[i] - self.last.get(i, -99) > 12 and v > .1 and old[2][b] < STILL and pos[b][2] >= old[0][b][2] - .0005 and not links[b] - {0}: self.add(i, "touch", f"{self.name(b)} started moving by itself")
+                        if b not in touched and e.t[i] - self.last.get(i, -99) > 12 and v > .1 and old[2][b] < STILL and pos[b][2] >= old[0][b][2] - .0005 and not links[b] - {0} and not self.licked(b): self.add(i, "touch", f"{self.name(b)} started moving by itself")
                         self.free[i, b] = self.free[i, b] + 1 if not links[b] and v < .05 else 0
                         if self.free[i, b] == 15: self.add(i, "float", f"{self.name(b)} hangs in the air")
                     for b in self.swing:
@@ -80,6 +83,10 @@ class Watch:
             for i in self.only:
                 if i not in reset and (now[i] < self.cooked[i] - 1e-6).any(): self.add(i, "stays", "cooked food got raw again")
             self.cooked = now
+
+    def licked(self, b):
+        """is his tongue on it right now? his pull works a few mm away too, without a touch point"""
+        return any(mujoco.mj_geomDistance(self.m, self.d, t, g, .02, None) < .012 for t in self.tip for g in np.flatnonzero(self.m.geom_bodyid == b) if self.m.geom_contype[g] or self.m.geom_conaffinity[g])
 
     def forget(self, i):
         for k in [k for k in self.free if k[0] == i]: del self.free[k]
@@ -107,6 +114,23 @@ def check(brain, lesson, n=8, seed=0, seconds=None, food=None, practice=0.):
         _, f, t, _ = e.step(a); w.only = np.flatnonzero(al); w.step(); al &= ~(f | t)
         if not al.any(): break
     return w.found
+
+
+def honest(brain, lesson, n=200, seed=0):
+    """a quiz where a try only counts if nothing in it broke a real life rule. (passed, passed and real, what went wrong)"""
+    import torch
+    from .env import Env, CHOP
+    from .lessons import BY_ID
+    foods = list(CHOP) if lesson == 7 else [None]; won = real = total = 0; bad = []
+    for k, f in enumerate(foods):
+        m = -(-n // len(foods)); e = Env(m, lesson, BY_ID[lesson].get("seconds", 10), seed=seed + k, threads=2, **({"food": f} if f else {})); w = Watch(e); al = np.ones(m, bool); ok = ~al
+        for _ in range(e.T):
+            with torch.no_grad(): a = brain.dist(torch.from_numpy(e.obs())).mean.numpy()
+            _, x, t, _ = e.step(a); w.only = np.flatnonzero(al); w.step(); g = e.good(); ok |= al & g & ~x; al &= ~(x | t | g)
+            if not al.any(): break
+        cheat = {x["who"] for x in w.found}; won += ok.sum(); real += sum(ok[i] and i not in cheat for i in range(m)); total += m
+        bad += [dict(x, food=f, passed=bool(ok[x["who"]])) for x in w.found]
+    return won / total, real / total, bad
 
 
 if __name__ == "__main__":

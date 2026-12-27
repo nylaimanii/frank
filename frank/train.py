@@ -242,6 +242,11 @@ def main():
                 again = test(brain, lesson, QUIZ, seed=777)[0]
                 passing = again >= BY_ID[lesson]["pass_at"]
                 print(f"  second quiz, 200 new tries: {again:.0%}", flush=True)
+            if passing and lesson >= 7:      # and a third one where a try only counts if nothing in it broke a real life rule, see rules.py
+                from .rules import honest
+                w, clean, bad = honest(brain, lesson, 120, seed=int(time.time()) % 100000); passing = clean >= BY_ID[lesson]["pass_at"]
+                with open(RUNS / "rules.jsonl", "a") as f: f.write(json.dumps(dict(t=time.time(), steps=steps, attempts=attempts, lesson=lesson, passed=round(float(w), 3), clean=round(float(clean), 3), ok=bool(passing), broken=bad)) + "\n")
+                print(f"  real life rules, 120 tries: {w:.0%} right, {clean:.0%} right with nothing broken", flush=True)
             if passing:
                 recorder.save(brain, lesson, steps, attempts, "passed")
                 if args.lapse: save(); print('passed, time lapse done', flush=True); return
