@@ -208,7 +208,17 @@ CHANGES = [
          wrong="He was flat at about 30% on let go and cut for 35 minutes. Those tries start with him hanging right over the food, and that's harder than the full step 3 it should prepare him for (58%).",
          tell="750 tries of each kind. When the food starts in reach he passes the full step 3 in 70%. When it starts too far away, 9%. Fetching alone: he gets his tongue on the food in 37%, and once he has it, it lands in the right place about 8 times out of 10.",
          did="Swapped the two steps. He practises fetching first now. He still has to get 80% on both.", kind="order of the steps",
-         before="fetching 29%, let go and cut 21 to 35%", after="not measured yet", worked="just started"),
+         before="fetching 29%, let go and cut 21 to 35%", after="fetching first got worse, from 33% down to 12%. That led to the loophole, see the next one", worked="yes, together with closing the loophole"),
+    dict(id="L07-loophole", lesson=7, title="he got more points for wiggling the knife than for cutting", at="dec 27, 10:46 am", frog="the real frank",
+         wrong="Our point rules had a loophole, and he found it. Moving the knife closer to the cut paid points and moving it away cost points, but one jump back could only cost a little. So he pulled the knife over slowly, let it spring back in one jump, and did that again and again until time ran out.",
+         tell="Fetching got worse the more he practised it, 33% down to 12%. So we added up the points of failed and passed tries. In step 2, step 3 and the full real cut a typical failed try got 300 to 370 points, and a perfect one 18 to 31.",
+         did="Going back costs exactly as much as going there paid. While the food is out of reach only moving the food counts, not the knife. The same kind of rule is fixed in the patty lesson too.", kind="fixing a mistake of ours",
+         before="fetching 12%. failed tries of step 2 got about 335 points, passed ones 18", after="fetching 61%, then 94%, about 5 minutes later. failed tries of step 2 get about -12 points, passed ones 18", worked="yes, the biggest jump so far. the loophole was in every knife step, so it probably slowed him down all night"),
+    dict(id="L07-blade6", lesson=7, title="the blade stops on food that lies flat too", at="dec 27, 10:54 am", frog="the real frank",
+         wrong="The blade could still sink into food that lay flat or crooked, because its height was measured in the wrong spot.",
+         tell="The checker for real life rules found it in 4 of 36 tries. Agent B replayed 36 tries per food.",
+         did="The blade is measured where its edge really meets the food, and rests on top of it.", kind="fixing a mistake of ours",
+         before="tries with the blade really too deep: tomato 8, lettuce 13, pickle 0 of 36 each. full real cut 41%", after="tomato 0, lettuce 8, pickle 0. full real cut 39% with the same brain", worked="yes for tomato, and better for lettuce but not solved yet"),
 ]
 
 TECH = {
