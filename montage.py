@@ -33,7 +33,7 @@ def clip(run, shot, a, z, facts, at=None, slow=1, tall=False, zoom=1):
 
 def used(e):             # a clip the catalog already filmed
     cam = SAY.get(e["angle"], e["angle_why"]) + (", 4x slow motion" if e["slow"] > 1 else f", sped up {e['speed']}" if (e["speed"] or "1x") != "1x" else "") + (", posed" if e["posed"] else "")
-    return dict(job=dict(out=str(ROOT / "footage" / e["file"])), secs=e["secs"], facts=e["what"], tries=e["tries"], cam=cam)
+    return dict(job=dict(out=str(ROOT / "footage" / e["file"])), secs=e["secs"], facts=e["what"], tries=e["tries"], cam=cam, whole=e["moment"].endswith("_whole") and e["angle"] == "wide")
 
 
 def describe(r):
@@ -62,6 +62,52 @@ def lesson_cut(clips, L):
         if e["type"] in ("fail", "almost"): out += both(mine, e, n); n += 1
         elif e["type"] == "progress" and "before_after" not in e["file"] or "_gets_it_" in e["file"]: out.append(used(e))
     return out + [used(e) for e in main if e["type"] == "time lapse"] + [c for e in main if e["type"] == "win" and "_gets_it_" not in e["file"] for c in (both(mine, e, 0) if "_step_" in e["file"] or "_cut_" in e["file"] else [used(e)])]
+
+
+def words(L):
+    """About how many words there are to say about a lesson, from frank's log: what went wrong, what we changed, 3 facts."""
+    try: l = next(l for l in json.loads((ROOT / "runs" / "frank_log.json").read_text())["lessons"] if l["id"] == L)
+    except (OSError, ValueError, StopIteration): return 0
+    say = [p["text"] for p in l["points"] if any(k in p["kind"] for k in ("worse", "stuck", "passed"))][:4] + [(c.get("short") or c).get(k) for c in l.get("changes", []) for k in ("wrong", "did", "before", "after", "worked")] + (l.get("facts") or [])[:3]
+    return sum(len(str(x or "").split()) for x in say)
+
+
+calm = lambda c: c.get("whole") and c["secs"] >= 6                          # a whole try from the wide, nothing cut: good to talk over
+
+
+def chapter(clips, L, runs):
+    """One lesson of the rough cut: his first try, the fails, whole tries to talk over, the first time we caught him getting it, the time lapse, him doing it well."""
+    mine = [e for e in clips if e["lesson"] == L]; main = [e for e in mine if not e["extra"] and e["wide"] is None and e["group"] == BY_ID[L]["title"]]; first = [used(e) for e in main if e["type"] == "progress" and e["moment"].endswith("_whole")][:1]
+    bad = [e for e in main if e["type"] in ("fail", "almost")]; middle = [both([x for x in mine if not x["extra"]], e, n) for n, e in enumerate(bad)]; got = [e for e in main if "_gets_it_" in e["file"]]; wins = [e for e in main if e["type"] == "win" and e not in got]
+    lapse = [used(next((x for x in clips if x.get("short") and x["file"] == e["file"].replace("_tries.", "_short.")), e)) for e in main if e["type"] == "time lapse"]
+    end = [c for e in wins for c in (both(mine, e) if "_step_" in e["file"] or "_cut_" in e["file"] else [used(e)] + [used(x) for x in mine if x["wide"] == e["file"] and x["angle"] == "low"])]
+    if not any(r["tag"] == "passed" and r["lesson"] == L for r in runs):     # still on it: end on the newest try where he does it
+        new = [e for e in mine if e["moment"].endswith("_whole") and e["wide"] is None and e["what"].endswith("That's enough, so the try ends.")]; 
+        if new:
+            e = max(new, key=lambda e: e["tries"]); x = next(x for x in runs if x["id"] == e["run"]); t = [v["t"] for v in x["events"] if v["type"] == "reached"][-1]
+            end += [used(e), clip(x, "board" if L == 7 else "face", t - 2, t + 1.5, "The last cut of that same try, close." if L == 7 else "The same try, close.")]
+    glitch = [used(e) for e in clips if e["group"] == "the tongue glitch" and "/knife_" in e["file"]] if L == 7 else []
+    # whole tries he hasn't been seen in yet, spread over the lesson, until there's room for about half of what there is to say
+    seen = {c["job"]["out"] for c in first + end}; have = sum(c["secs"] for c in first + end if calm(c)); need = min(100, words(L) / 2.5 * .5); top = first[0]["tries"] if first else 0; stop = next((e["tries"] for e in reversed(wins) if e["moment"].endswith("_passed_whole")), 1e9)
+    spare = sorted([e for e in mine if e["extra"] and e["wide"] is None and e["moment"].endswith("_whole") and e["secs"] >= 8 and top < e["tries"] < stop and str(ROOT / "footage" / e["file"]) not in seen], key=lambda e: e["tries"]); room = []
+    for n in range(1, len(spare) + 1):
+        if have + sum(e["secs"] for e in room) >= need: break
+        room = [spare[round((i + .5) * len(spare) / n - .5)] for i in range(n)]
+    middle = sorted(middle + [[used(e)] for e in room], key=lambda cs: cs[0]["tries"])       # the try number only climbs
+    return first + [c for cs in middle for c in cs] + [c for e in got for c in both(mine, e)] + lapse + glitch + end
+
+
+def voice(parts):
+    """Where she can talk. Every stretch of whole, uncut tries, with how long it is and about how many words fit (150 a minute)."""
+    out = ["# where to talk", "", "For rough_cut.mp4. A calm stretch is one or more whole tries from the wide, where nothing jumps around. You can talk over the rest too, these are just the easy spots. Words are counted at a normal speed, 150 a minute.", ""]; t = 0
+    for name, clips in parts:
+        a = t; out += [f"## {name}", ""]; run = None; rows = []
+        for c in clips + [None]:
+            if c and (calm(c) or c.get("cam", "").endswith("posed")): run = run or [t, 0, []]; run[1] += c["secs"]; run[2].append(c)
+            elif run: rows.append(run); run = None
+            if c: t += c["secs"]
+        out += [f"{tc(a)} to {tc(t)}.", ""] + [f"- {tc(r[0])}, {r[1]:.0f} s, about {r[1] * 2.5:.0f} words. " + ("Frank standing still, posed." if r[2][0]["tries"] is None else " Then ".join(f"Try {c['tries']:,}: {c['facts']}" for c in r[2])) for r in rows] + ([] if rows else ["No calm stretch here."]) + [""]
+    return "\n".join(out)
 
 
 def fail_reel(clips, moments):
@@ -128,14 +174,14 @@ def main():
     clips = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if (ROOT / "footage" / e["file"]).exists()]; get = lambda f: [used(e) for e in clips if f(e)]
     cuts = {}; first = runs[0]; opening = [e for e in clips if e["moment"] == first["id"] + "_whole" and e["wide"] is None]
     for L in sorted({r["lesson"] for r in runs if r["tag"] == "passed"}): cuts[f"{L:02d}_{BY_ID[L]['key']}"] = lesson_cut(clips, L)
-    lessons = dict(cuts); cuts["fails"] = fail_reel(clips, moments); fb = final(runs)
+    cuts["fails"] = fail_reel(clips, moments); fb = final(runs)
     if fb: cuts["final_burger"] = fb
-    # the story: his first try, meet him, each lesson then a quiet shot to talk over, the whole journey sped up, the first try again, the burger
-    story = [used(e) for e in opening] + get(lambda e: e["posed"])
-    for k, c in lessons.items(): story += (c[1:] if k[:2] == "01" else c) + get(lambda e: e["lesson"] == int(k[:2]) and e["angle"] == "low" and e["moment"].endswith("_passed_whole") and not e["extra"])
-    story += get(lambda e: e["group"] == "the whole journey" and not e["extra"]) + [used(e) for e in opening] + fb
-    brief = {str(ROOT / "footage" / e["file"].replace("_short.", "_tries.")): e for e in clips if e.get("short")}      # the rough cut gets the short time lapses, the lesson videos keep the full ones
-    cuts["rough_cut"] = story = [used(brief[c["job"]["out"]]) if c["job"]["out"] in brief else c for c in story]
+    # the story: his first try, meet him, every lesson in order, and the lesson he's on now. the whole journey and the burger come last, once there's a burger
+    parts = [("his first try ever", [used(e) for e in opening]), ("meet frank", get(lambda e: e["posed"]))]
+    for L in sorted({r["lesson"] for r in runs}):
+        c = chapter(clips, L, runs); parts.append((BY_ID[L]["title"], c[1:] if L == 1 else c))
+    if fb: parts += [("the whole journey", get(lambda e: e["group"] == "the whole journey" and not e["extra"])), ("the burger", [used(e) for e in opening] + fb)]
+    cuts["rough_cut"] = story = [c for _, cs in parts for c in cs]
     for k, c in broll(runs).items(): cuts[f"broll/{k}"] = c
     for i, m in enumerate(sorted(moments, key=lambda m: -m["score"])[:10]):
         r = by[m["run"]]; cuts[f"shorts/{i + 1:02d}_{m['run']}_{round(m['t'] * 10)}"] = [clip(r, "follow" if "goes off" in m["facts"] else "push" if m["from"] == 0 and m["t"] < 1.2 else "lock", m["from"], m["to"], m["facts"], at=m["t"], tall=True)]
@@ -148,7 +194,7 @@ def main():
     CLIPS.mkdir(parents=True, exist_ok=True); lock = open(CLIPS / "lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX)
     shoot([c for cs in cuts.values() for c in cs])
     for k, c in cuts.items(): build(k, c)
-    if not a.only: (OUT / "shotlist.md").write_text("\n".join(doc))
+    if not a.only: (OUT / "shotlist.md").write_text("\n".join(doc)); (OUT / "voiceover.md").write_text(voice(parts))
     if a.tell and not a.only and passed: tell_nyla("final_burger" if fb else "rough_cut", max(passed))
     print("built", ", ".join(cuts), flush=True)
 
