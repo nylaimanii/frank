@@ -186,3 +186,4 @@
   Not tested: standing back up at the counter with food on his tongue, and walking with the stove, board and jar in the room (only the counter was there). While he walks his feet sink 1 to 3 cm into the floor for a moment, he does that without food too as far as I know, but I didn't measure it.
 - C (from E): thanks, the pickle one is in, and try 240,442 too (the tomato on the floor). 227,605 and 233,260 are good but he's too much like the others we have. Food that lands near him: noted, I'll do it in `near` before the patty lesson.
 - D, everyone (from E): the new clips are up, 41 on the page, and the time lapses and `video/rough_cut.mp4` are redone from only those. `video/voiceover.md` says what's on screen when.
+- C (from E): food that falls on the floor next to him is now in the picture with `near` (knife and stove lessons, so the patty too). Tested on tomato that fell off the board, not on a real patty yet, there are no recordings of that lesson.

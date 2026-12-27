@@ -78,17 +78,22 @@ export class Cameras {
     const c = P.knife ? [[-1, .74, .44], .13] : P.jar_lid ? gap([-.35, .92]) < gap([-2, .7]) ? [[-.35, .92, .46], .1] : [[-1.93, .62, .5], .14] : P.knob ? [[.35, .62, .26], .07] : [[t[0], t[1], .04], .1];
     return gap(c[0]) < (P.knife || P.jar_lid || P.knob ? 1 : .75) ? c : null;
   }
+  // food that fell off the counter and lies next to him. he looks at it, so it belongs in the picture. in the grabbing game food starts on the floor, that's what thing() is for
+  fallen(i) {
+    const R = this.run, P = R.props ?? {}, p = R.pos[Math.min(i, this.fall)][0]; if (!P.knife && !P.knob) return [];
+    return Object.entries(P).filter(([n, q]) => !/knife|knob|lid|door|fridge|jar/.test(n) && q.pos?.[0]?.[2] > .25).map(([, q]) => q.pos[Math.min(i, q.pos.length - 1)]).filter(q => q[2] < .2 && q[2] > -.05 && Math.hypot(q[0] - p[0], q[1] - p[1]) < .55).map(q => [q, .06]);
+  }
   // the director's camera. tries every side and height, and keeps the one where you see his face, his hands and what he's using, with nothing in the way.
   // all of him and the thing fill about half the picture. bolted down if he stays put, otherwise it glides along with him from the same side.
   best(kind) {
     const F = this.fps, R = this.run, a = Math.floor(this.cut.from * F), b = Math.min(this.n - 1, Math.ceil(this.cut.to * F)), face = kind === 'nearface', low = kind === 'nearlow', fov = 30, th = Math.tan(fov * D / 2), S = [];
     const headAt = i => { const [w, x, y, z] = R.quat[i][0], f = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)], u = [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)]; return { f, u, head: add(R.pos[i][0], add(mul(f, .12), mul(u, .08))) }; };
     const box = i => { const j = Math.min(i, this.fall), lo = [9, 9, 9], hi = [-9, -9, -9], put = (q, r) => { for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], q[k] - r); hi[k] = Math.max(hi[k], q[k] + r); } };
-      if (face) put(headAt(j).head, .15); else { put(R.pos[j][0], .14); R.pos[j].forEach(q => put(q, .05)); const t = !low && this.thing(i); if (t) put(...t); } lo[2] = Math.max(0, lo[2]); return [lo, hi]; };
+      if (face) put(headAt(j).head, .15); else { put(R.pos[j][0], .14); R.pos[j].forEach(q => put(q, .05)); const t = !low && this.thing(i); if (t) put(...t); this.fallen(j).forEach(q => put(...q)); } lo[2] = Math.max(0, lo[2]); return [lo, hi]; };
     const every = Array.from({ length: this.n }, (_, i) => box(clamp(i, a, b))), mid = smooth(every.map(([l, h]) => mix(l, h, .5)), .035);
     let lo = [9, 9, 9], hi = [-9, -9, -9]; for (let i = a; i <= b; i++) { lo = lo.map((v, k) => Math.min(v, every[i][0][k])); hi = hi.map((v, k) => Math.max(v, every[i][1][k])); } const still = mix(lo, hi, .5);
     for (let i = a; i <= b; i += 4) S.push(i);
-    const dots = S.map(i => { const j = Math.min(i, this.fall); if (face) return [[headAt(j).head, .15]]; const t = !low && this.thing(i); return [[R.pos[j][0], .14], [headAt(j).head, .1], ...R.pos[j].slice(1).map(q => [q, .04]), ...(t ? [t] : [])]; });
+    const dots = S.map(i => { const j = Math.min(i, this.fall); if (face) return [[headAt(j).head, .15]]; const t = !low && this.thing(i); return [[R.pos[j][0], .14], [headAt(j).head, .1], ...R.pos[j].slice(1).map(q => [q, .04]), ...(t ? [t] : []), ...this.fallen(j)]; });
     const hit = (e, q, k0 = .03) => { for (let k = k0; k < .985; k += .035) { const m = mix(q, e, k); if ([COUNTER, FRIDGE].some(B => ['x', 'y', 'z'].every((n, j) => m[j] > B[n][0] + .01 && m[j] < B[n][1] - .005))) return 1; } return 0; };
     let win = null;
     const H = this.ask; for (const el of H.el != null ? [H.el] : low ? [4] : face ? [6, 16] : [9, 17, 27, 38]) for (let az = -170; az <= 180; az += 10) { if (H.az != null && az !== H.az) continue;
