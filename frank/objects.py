@@ -194,6 +194,7 @@ class Blade:
     spec = int(mujoco.mjtState.mjSTATE_CTRL) | int(mujoco.mjtState.mjSTATE_EQ_ACTIVE)
     SUB = 2                             # physics steps between looks, 10 ms. a chop is quick
     BREAK = C.SKIN                      # metres the skin gives before it breaks. about 2 newtons on the handle
+    NUDGE = .05                         # m/s. .25 knocked the lettuce off the board
     EDGE = .012                         # the edge is this far under the hinge
 
     def __init__(self, m, n=1):
@@ -237,6 +238,11 @@ class Blade:
         made, self.made, self.rolled = self.made, np.zeros(self.n, int), False
         return made
 
+    def _aside(self, side, vx=0):
+        """how fast food slips away from the blade when it isn't being cut. Slowly, or when the blade is beside it, as fast as the knife comes"""
+        way = np.sign(side) or 1
+        return way * max(self.NUDGE, way * vx)
+
     def _chunk(self, f, e, k):
         """everything still joined to piece k"""
         lo = hi = k; on = self.on[e, self.w[f]] > .5
@@ -263,14 +269,14 @@ class Blade:
                 if ph[e] == 0:
                     if not (u["cover"][e] and edge < top): continue
                     if self.over[e, f]: ph[e] = 1; self.over[e, f] = False
-                    else: push(self._chunk(f, e, u["piece"][e]), .25 * (np.sign(P[e, u["piece"][e], 0] - u["x"][e]) or 1)); continue       # food pushed against the side of the blade
+                    else: push(self._chunk(f, e, u["piece"][e]), self._aside(P[e, u["piece"][e], 0] - u["x"][e], vx[e])); continue       # food pushed against the side of the blade
                 if ph[e] == 1:
                     if not u["cover"][e] or edge > top + .003: ph[e] = 0; self.over[e, f] = True; continue
                     self.dent[e, f] = max(0, top - edge); ps = self._chunk(f, e, u["piece"][e])
                     if good:
                         push(ps, vx[e] - np.clip(off / .03, -.25, .25), True)
                         if top - edge > self.BREAK and abs(off) < .003: ph[e] = 2; self.seam[e, f] = k
-                    else: push(ps, .30 * (np.sign(P[e, ps, 0].mean() - u["x"][e]) or 1))
+                    else: push(ps, self._aside(P[e, ps, 0].mean() - u["x"][e]))
                     if ph[e] == 1: self.on[e, self.hold[int(np.clip(u["meet"][e] / .0125, 0, len(HOLDS) - 1))]] = 1
                 if ph[e] == 2:
                     k = self.seam[e, f]; off = u["seams"][e, k] - u["x"][e]; r2 = u["full"][e, k] - C.BOARD_Z
