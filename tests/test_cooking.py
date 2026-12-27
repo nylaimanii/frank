@@ -3,7 +3,7 @@ import copy, unittest
 import numpy as np
 import mujoco
 from frank import cooking as C
-from frank.cooking import Food, grade, steps, ITEMS, PAN, PLATE, LAYERS, TOP
+from frank.cooking import Food, grade, steps, ITEMS, PAN, PLATE, LAYERS, TOP, COOK
 
 UP, DOWN = (1, 0, 0, 0), (0, 1, 0, 0)
 
@@ -75,13 +75,18 @@ class Cooking(unittest.TestCase):
         f = Food(); self.cook(f, 20, {"patty": in_pan("patty")}, knob=[0]); self.assertEqual(f.patty.max(), 0)
 
     def test_cook_and_flip(self):
-        f = self.hot(); self.cook(f, 8, {"patty": in_pan("patty")})
+        f = self.hot(); self.cook(f, COOK, {"patty": in_pan("patty")})
         self.assertAlmostEqual(f.patty[0, 0], 1, 1); self.assertEqual(f.patty[0, 1], 0); self.assertFalse(f.frame()["flipped"])
-        self.cook(f, 8, {"patty": in_pan("patty", DOWN)})
+        self.cook(f, COOK, {"patty": in_pan("patty", DOWN)})
         self.assertAlmostEqual(f.patty[0, 1], 1, 1); self.assertTrue(f.frame()["flipped"]); self.assertAlmostEqual(f.frame()["patty"], 1, 1)
 
+    def test_time_to_season_and_melt(self):
+        """after the flip a slow frog gets 20 s for salt, pepper and cheese, and the patty is still fine"""
+        f = self.hot(); self.cook(f, COOK, {"patty": in_pan("patty")}); self.cook(f, 20, {"patty": in_pan("patty", DOWN)})
+        self.assertTrue(.6 <= f.patty[0, 1] <= 1.4)
+
     def test_burns(self):
-        f = self.hot(); self.cook(f, 30, {"patty": in_pan("patty")}); self.assertEqual(f.patty[0, 0], 2)
+        f = self.hot(); self.cook(f, 2 * COOK + 5, {"patty": in_pan("patty")}); self.assertEqual(f.patty[0, 0], 2)
 
     def test_cheese(self):
         cheese = at(PAN[0], PAN[1], PAN[2] + .028 + .007)
@@ -114,7 +119,7 @@ class Cooking(unittest.TestCase):
 
     def test_many_at_once(self):
         f = Food(3); p, q = in_pan("patty"); p = np.repeat(p, 3, 0); p[1, 0] += 1
-        for _ in range(250): f.step(.04, {"patty": (p, np.repeat(q, 3, 0))}, knob=[1.5, 1.5, 0])
+        for _ in range(round((COOK + 2) / .04)): f.step(.04, {"patty": (p, np.repeat(q, 3, 0))}, knob=[1.5, 1.5, 0])
         self.assertGreater(f.patty[0, 0], .9); self.assertEqual(f.patty[1:].max(), 0)
         f.reset([0]); self.assertEqual(f.patty.max(), 0)
 

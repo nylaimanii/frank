@@ -120,7 +120,7 @@ def fixed_xml(names=tuple(FIXED)):
 
 # ---- cooking. seconds are toy seconds, so a try doesn't take all day
 PAN_HEATS, PAN_COOLS = 2., 10.
-COOK, TOAST, MELT = 8., 5., 4.         # seconds on a hot pan to be perfect. twice that and it's burnt
+COOK, TOAST, MELT = 16., 5., 4.        # seconds on a hot pan to be perfect. twice that and it's burnt. the patty is slow so he has time to season and add cheese
 SHAKE, SQUIRT = .5, .5                 # seasoning a second when shaken properly, seconds of spilling that ruins the plate
 SAUCE_R, BLOB = .050, .012             # how far out sauce counts, how fat a line of it is
 _u = np.linspace(-1, 1, 11)
