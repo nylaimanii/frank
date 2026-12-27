@@ -141,7 +141,7 @@ const m4 = new THREE.Matrix4(), SIDE = [.7071, 0, .7071, 0], UPR = [1, 0, 0, 0];
 const HOME = {
   bottom: [1.6, .76, TOP + .026], top: [1.6, .76, TOP + .061], jar: [-.35, .92, TOP], pickle: [-.35, .89, TOP + .067], pickle_b: [-.376, .935, TOP + .067], pickle_c: [-.324, .935, TOP + .067],
   ketchup: [1.24, .74, TOP + .08], mustard: [1.37, .74, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
-  tomato: [-1.13, .75, TOP + .082], lettuce: [-1.30, .75, TOP + .101], patty: [.35, .82, TOP + .067], cheese: null,
+  tomato: [-1.13, .75, TOP + .082], lettuce: [-1.30, .75, TOP + .101], patty: [.35, .78, TOP + .034], cheese: null,
 };
 const FRIDGE = { tomato: [-2.05, .90, .12, SIDE], lettuce: [-2.29, .90, .14, SIDE], patty: [-2.29, .88, .284], cheese: [-2.06, .88, .277] };
 
@@ -190,14 +190,14 @@ export function makeKitchen() {
   const pickles = [makePickle(), makePickle(), makePickle()]; props.jar = { group: jr, lid, pickles: pickles.map(p => p.group) };
 
   // ---- stove
-  const st = group(.55, .93, 0, K); box(.86, .56, .03, C.dark, 0, 0, TOP + .012, st, .012); box(.86, .03, .2, S('#f6efe2', { roughness: .3, clearcoat: .7 }), 0, -.29, TOP - .1, st, .015);
-  for (const x of [-.2, .2]) mesh(new THREE.TorusGeometry(.1, .009, 12, 48), S('#4a3f38'), x, -.11, TOP + .030, st);
-  const fire = group(-.2, -.11, TOP + .03, st), flames = []; { const outer = new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .75, depthWrite: false, toneMapped: false }), inner = new THREE.MeshBasicMaterial({ color: '#ffd98a', toneMapped: false }), drop = r => { const g = new THREE.LatheGeometry([[0, 0], [.7, .12], [1, .32], [.72, .6], [.3, .85], [0, 1]].map(p => new THREE.Vector2(p[0] * r, p[1])), 12); g.rotateX(Math.PI / 2); return g; };
+  const st = group(.55, .93, 0, K); box(.86, .56, .03, C.dark, 0, 0, TOP - .010, st, .012); box(.86, .03, .2, S('#f6efe2', { roughness: .3, clearcoat: .7 }), 0, -.29, TOP - .1, st, .015);
+  for (const x of [-.2, .2]) mesh(new THREE.TorusGeometry(.1, .009, 12, 48), S('#4a3f38'), x, -.15, TOP + .002, st);
+  const fire = group(-.2, -.15, TOP + .008, st), flames = []; { const outer = new THREE.MeshBasicMaterial({ color: '#ff8a2a', transparent: true, opacity: .75, depthWrite: false, toneMapped: false }), inner = new THREE.MeshBasicMaterial({ color: '#ffd98a', toneMapped: false }), drop = r => { const g = new THREE.LatheGeometry([[0, 0], [.7, .12], [1, .32], [.72, .6], [.3, .85], [0, 1]].map(p => new THREE.Vector2(p[0] * r, p[1])), 12); g.rotateX(Math.PI / 2); return g; };
     for (let i = 0; i < 22; i++) { const a = i / 22 * 6.2832, h = group(.131 * Math.cos(a), .131 * Math.sin(a), -.003, fire); h.rotation.set(-.75 * Math.sin(a), .75 * Math.cos(a), 0); for (const [m, r, s] of [[outer, .0125, 1], [inner, .0068, .6]]) { const q = new THREE.Mesh(drop(r), m); q.scale.z = s; h.add(q); } flames.push(h); } }
   // big soft glow on the stove top, so you can tell it's on from across the room
   const glow = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,150,50,1)'); g.addColorStop(.6, 'rgba(255,130,40,.85)'); g.addColorStop(1, 'rgba(255,110,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return mesh(new THREE.PlaneGeometry(.50, .50), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }), 0, 0, .001, fire); })(); glow.castShadow = glow.receiveShadow = false;
-  const pan = group(-.2, -.11, TOP + .045, st); lathe([[0, 0], [.13, 0], [.15, .035], [.157, .035], [.136, -.008], [0, -.008]], C.dark, pan, 56).position.z = .008; box(.035, .2, .02, C.oak, .215, .06, .035, pan, .009).rotation.z = -1.3;   // points away from him, he'd only knock it
+  const pan = group(-.2, -.15, TOP + .012, st); lathe([[0, 0], [.13, 0], [.145, .025], [.152, .025], [.136, -.007], [0, -.007]], C.dark, pan, 56).position.z = .008; box(.035, .2, .02, C.oak, .215, .06, .029, pan, .009).rotation.z = -1.3;   // points away from him, he'd only knock it
   const kn2 = [-.2, .2].map(x => { const k = group(x, -.30, TOP - .1, st); mesh(new THREE.CylinderGeometry(.034, .038, .035, 32), C.brass, 0, 0, 0, k); box(.09, .02, .022, C.dark, .045, -.022, 0, k, .009); return k; });
   let heat = 0; const burn = (v, t = 0) => { heat = v; fire.visible = v > .02; flames.forEach((h, i) => h.scale.set(1, 1, v * (.062 + .010 * Math.sin(t * 17 + i * 2.1) + .007 * Math.sin(t * 29 + i * 5.3)))); glow.material.opacity = v * (.62 + .05 * Math.sin(t * 13)); };
   const patty = makePatty(), cheese = makeCheese(); props.stove = { group: st, pan, patty, knobs: kn2, on: v => { kn2[0].rotation.set(0, v * 1.57, 0); burn(v); } };
@@ -260,7 +260,7 @@ export function makeKitchen() {
     for (const s in lines) { if (dripped[s]) lines[s].on.upTo(x); else lines[s].on.share(num(q => q.sauce?.[s])); lines[s].off.upTo(x); }
     // the flame grows when the knob turns and shrinks when it's off
     let on = 0; if (food) for (let j = 0; j < 12; j++) on += food[Math.max(0, Math.min(food.length - 1, i - j))].stove ? 1 / 12 : 0; else if (P.knob) on = 2 * Math.asin(Math.min(1, Math.abs(P.knob.quat[Math.min(i, P.knob.quat.length - 1)][2]))) > .8 ? 1 : 0; burn(on, t);
-    const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .82) < .1, hot = num(q => q.hot, 0);
+    const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .78) < .1, hot = num(q => q.hot, 0);
     steam(w, hot * (near ? 1 : .45), Math.max(0, Math.min(1, Math.max(...sides) - 1.15)), t);
     // salt and pepper on the way down, only while some is really landing
     for (const s of [0, 1]) { const g = grains[s], sh = items[s ? 'pepper' : 'salt'].group, more = a?.season && b?.season && [0, 1].some(q => b.season[q][s] > a.season[q][s]); g.count = more ? 16 : 0; if (!more) continue;

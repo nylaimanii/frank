@@ -10,7 +10,7 @@ import numpy as np
 TOP = .36                              # worktop height
 # Frank sits up at the counter (edge at y .635) and his tongue gets to about y .9. Everything he uses is nearer than that.
 PLATE = (2.10, .78, TOP + .008)        # where food lands, middle of the plate
-PAN = (.35, .82, TOP + .053)           # inside of the pan
+PAN = (.35, .78, TOP + .020)           # inside of the pan. low and close: sitting up, his mouth is only just above the worktop
 BOARD_Z = TOP + .03
 LANE = .75                             # y of the groove on the board, food to cut lies in it
 SIDEWAYS = (.7071, 0, .7071, 0)        # lying on its side, slices facing left and right
@@ -62,7 +62,7 @@ FIXED = {
     "counter": [((.5, 1.0, TOP / 2), (2.25, .35, TOP / 2))],
     "board": [((-1.15, .83, TOP + .015), (.30, .18, .015))],
     "bun_board": [((1.60, .76, TOP + .007), (.09, .09, .007))],
-    "stove": [((.55, .93, TOP + .012), (.43, .28, .015))],
+    "stove": [((.55, .93, TOP - .010), (.43, .28, .015))],
     "fridge": [((-2.18, 1.27, .53), (.31, .03, .51)), ((-2.47, 1.01, .53), (.02, .29, .51)), ((-1.89, 1.01, .53), (.02, .29, .51)),
                ((-2.18, 1.01, .0475), (.27, .27, .0275)), ((-2.18, 1.02, .262), (.27, .23, .008)), ((-2.18, 1.02, .452), (.27, .23, .008)),
                ((-2.18, 1.01, .85), (.27, .29, .19))],
@@ -77,7 +77,7 @@ def _ring(x, y, z, r, half, thick=.004, n=16):
     return out
 
 
-FIXED["pan"] = [((PAN[0], PAN[1], PAN[2] - .006), (.095, .095, .006))] + _ring(PAN[0], PAN[1], PAN[2] + .014, .132, .018)
+FIXED["pan"] = [((PAN[0], PAN[1], PAN[2] - .006), (.095, .095, .006))] + _ring(PAN[0], PAN[1], PAN[2] + .009, .132, .014)
 FIXED["pan"] += [((PAN[0], PAN[1], PAN[2] - .006), (.125, .05, .006)), ((PAN[0], PAN[1], PAN[2] - .006), (.05, .125, .006))]
 FIXED["plate"] = [((PLATE[0], PLATE[1], PLATE[2] - .004), (.09, .09, .004))] + _ring(PLATE[0], PLATE[1], PLATE[2] + .003, .118, .007)
 
