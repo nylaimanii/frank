@@ -180,7 +180,9 @@ export function makeKitchen() {
   const kn = group(.15, .17, .042, bd); for (const s of [-1, 1]) box(.014, .024, .045, C.oak, 0, 0, 0, bd, .005).position.set(.15 + s * .078, .17, .046);   // the knife slides along this rod
   { const rod = mesh(new THREE.CylinderGeometry(.0055, .0055, .156, 16), C.brass, .15, .17, .054, bd); rod.rotation.z = Math.PI / 2; }
   { const s = new THREE.Shape(); s.moveTo(.012, -.004); s.lineTo(-.33, -.008); s.quadraticCurveTo(-.342, .012, -.34, .034); s.lineTo(-.02, .04); s.quadraticCurveTo(.018, .036, .012, -.004); const geo = new THREE.ExtrudeGeometry(s, { depth: .005, bevelEnabled: true, bevelSize: .001, bevelThickness: .001, bevelSegments: 2 }); geo.applyMatrix4(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))); mesh(geo, C.steel, -.0025, 0, 0, kn);
-    box(.026, .125, .028, C.dark, 0, -.392, .020, kn, .012); const pin = mesh(new THREE.CylinderGeometry(.006, .006, .042, 16), C.brass, 0, 0, .012, kn); pin.rotation.z = Math.PI / 2; }
+    box(.026, .125, .028, C.dark, 0, -.392, .020, kn, .012); const pin = mesh(new THREE.CylinderGeometry(.006, .006, .042, 16), C.brass, 0, 0, .012, kn); pin.rotation.z = Math.PI / 2;
+    // the pull he hangs from: a leather strap with a wooden bead, same place and size as knife_pull in objects.py
+    box(.013, .007, .105, S('#8a5a3a', { roughness: .8 }), 0, -.43, -.042, kn, .003); const bead = orb(.0165, C.oak, 0, -.43, -.110, kn, 1, 1, 1.35); bead.castShadow = true; }
   const tomato = makeTomato(), lettuce = makeLettuce(); props.board = { group: bd, lettuce: lettuce.group, tomato: tomato.group, knife: kn };
 
   // ---- pickle jar, whole pickles standing in it

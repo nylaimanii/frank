@@ -121,6 +121,9 @@ class Board(unittest.TestCase):
         w = World(["board"]); a = w.angle("knife"); w.run(1); self.assertGreater(w.angle("knife"), .5)
         w.run(.7, self.DOWN); self.assertLess(w.angle("knife"), .05); w.run(1.5); self.assertGreater(w.angle("knife"), .5)
 
+    def test_pulling_down_a_bit_crooked_keeps_the_knife_there(self):
+        w = World(["board"]).run(.5); w.run(.3, lambda w: [("knife", (0, -.43, -.10), (.4, 0, -1.5))]); self.assertLess(w.angle("knife"), .1); self.assertLess(abs(w.angle("knife_slide")), .005)
+
     def test_slices_hold_together_until_cut(self):
         for food in C.CUTS:
             w = World(["board", food], cut=[food], places=lying(food, 1)); last = len(C.CUTS[food]) - 1
@@ -163,7 +166,7 @@ class Board(unittest.TestCase):
         for food in C.CUTS:
             w, b = self.chop(food, 1); n = len(C.CUTS[food]) - 1
             def each(w): b.step(w.d.qpos[None], w.d.qvel[None]); w.d.eq_active[:] = b.on[0] > .5
-            w.run(.8, each=each).run(.4, lambda w: [("knife", (0, -.40, .02), (HAND / 3, 0, 0))], each); self.assertEqual(b.broken()[food][0].sum(), 1, food)
+            w.run(.8, each=each).run(.4, lambda w: [("knife", (0, -.43, -.10), (TONGUE_PULL / 18, 0, 0))], each); self.assertEqual(b.broken()[food][0].sum(), 1, food)
             self.assertGreater(w.angle("knife_slide"), .008); x = w.angle("knife_slide"); w.run(1); self.assertLess(abs(w.angle("knife_slide") - x), .004)   # stays where he leaves it
             for goal in np.linspace(-.045, .045, 10):
                 w.d.qpos[w.at.joints["knife_slide"][0]] = goal; w.run(.8, each=each).run(.6, self.DOWN, each)

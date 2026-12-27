@@ -64,14 +64,17 @@ def stove():
 SLIDE = .05                             # how far the knife slides each way
 def board():
     """Food lies in the groove. The knife is on a hinge at the back with a weak spring, the handle hangs over the edge toward him.
-    The hinge slides sideways too, so he can cut in another spot by moving the knife. Moving the food 14 mm was too fine for a frog."""
+    The hinge slides sideways too, so he can cut in another spot by moving the knife. Moving the food 14 mm was too fine for a frog.
+    A small pull hangs from the handle: he ends up right under it and can't point his tongue straight up. The slide is stiff on purpose,
+    a loose one shot to the end of the rod on any crooked tug."""
     z = BOARD_Z
     rails = "".join(f'<geom type="capsule" fromto="{x0} {LANE + s * .034} {z + .002} {x1} {LANE + s * .034} {z + .002}" size=".008" {SOLID}/>'
                     for s in (-1, 1) for x0, x1 in ((-1.43, -1.012), (-.988, -.87)))
     return _solid("board") + rails + _hinge("knife", 'damping=".02" frictionloss=".01" stiffness=".45" springref="1.0" armature=".002"',
         _box((0, -.18, .016), (.0025, .16, .024), f'name="blade" mass=".03" {SOLID}') +
-        f'<geom name="knife_handle" type="capsule" fromto="0 -.345 .02 0 -.44 .02" size=".014" mass=".02" friction="1.4 .02 .001" {SOLID}/>',
-        f'<joint name="knife_slide" type="slide" axis="1 0 0" range="{-SLIDE} {SLIDE}" limited="true" damping=".4" frictionloss=".12"/>')
+        f'<geom name="knife_handle" type="capsule" fromto="0 -.345 .02 0 -.44 .02" size=".014" mass=".016" friction="1.4 .02 .001" {SOLID}/>'
+        f'<geom name="knife_pull" type="capsule" fromto="0 -.43 .01 0 -.43 -.12" size=".012" mass=".004" friction="1.4 .02 .001" {SOLID}/>',
+        f'<joint name="knife_slide" type="slide" axis="1 0 0" range="{-SLIDE} {SLIDE}" limited="true" damping="4" frictionloss="1"/>')
 
 
 # ---- lesson 9
