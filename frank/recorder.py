@@ -38,8 +38,11 @@ def cook(props, cuts=None):
     return out
 
 
+STEP = None             # the smaller step he is on, from lessons.py. the trainer sets it, so recordings show what he is really practising
+
+
 def play(brain, lesson, seconds=12, seed=0, noise=0.0):
-    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, food=CHOP[seed % 3] if lesson == 7 else None)
+    env = FrankEnv(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, **(dict(food=STEP["asks"][seed % len(STEP["asks"])], small=STEP["level"]) if STEP and lesson == 7 else dict(food=CHOP[seed % 3]) if lesson == 7 else {}))
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
     foods = {f: env.m.body(f).id for f in env.food + env.hinges}
@@ -128,7 +131,7 @@ def _write(name, meta, run):
 
 def _meta(run, lesson, steps, attempt, tag, rid):
     card, total = grade(run, lesson)
-    return dict(id=rid, lesson=lesson, title=BY_ID[lesson]["title"], steps=steps, attempt=attempt, tag=tag,
+    return dict(id=rid, lesson=lesson, title=BY_ID[lesson]["title"], **({"step": STEP["name"]} if STEP and lesson == 7 else {}), steps=steps, attempt=attempt, tag=tag,
                 card=card, total=total, silly=silly(run), end=run["end"], seconds=round(len(run["pos"]) / FPS, 1),
                 made=time.time(), events=run["events"])
 

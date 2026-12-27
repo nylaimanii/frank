@@ -19,3 +19,16 @@ LESSONS = [
     dict(id=12, key="expert", title="chef frank", ready=False),       # full burger, calm score 90+
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
+
+# When a lesson is too hard in one go he learns it in smaller steps. He moves on when he passes a step PASS_STEP of the time on two 200 try quizzes.
+# The last step is always the whole lesson, and only that one can pass it. runs/step.json says where he is, no file = the whole lesson.
+# level: see put_food in env.py. foods: what he practises, and how much of each. asks: what the quiz is about.
+_all = dict(tomato=1, lettuce=1, pickle=1)
+STEPS = {7: {
+    1: dict(name="knife step 1, pickle", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(pickle=1), asks=["pickle"]),
+    2: dict(name="knife step 1, tomato", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(tomato=3, pickle=1), asks=["tomato"]),
+    3: dict(name="knife step 1, lettuce", does="blade up, food in place, he only pushes it all the way through", level=1, foods=dict(lettuce=3, tomato=1, pickle=1), asks=["lettuce"]),
+    4: dict(name="knife step 2", does="food in place, he grabs the knife himself, cuts, lets the blade come up, cuts again", level=2, foods=_all, asks=list(_all)),
+    5: dict(name="knife step 3", does="he puts the food in place, then grabs the knife and cuts", level=3, foods=_all, asks=list(_all)),
+    6: dict(name="knife step 4, the real thing", does="the full real cut from anywhere in the kitchen", level=4, foods=_all, asks=list(_all))}}
+PASS_STEP = .80

@@ -57,14 +57,14 @@ def unturn(q, p):
 class FrankEnv:
     """practice = share of tries that start with food right in front of him. Only the trainer uses it:
     tests and recordings always start from scratch."""
-    def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0., food=None):
+    def __init__(self, n=256, lesson=1, seconds=10, seed=0, threads=None, film=False, practice=0., food=None, small=None):
         self.seen = None
         self.game, self.opening = lesson == 4, lesson in (5, 6)
         self.things = THINGS.get(lesson, [])
         self.cutting = (food or CHOP[0]) if lesson == 7 else None
         self.food = [t for t in self.things if t not in HINGES]      # loose
         self.hinges = [t for t in self.things if t in HINGES]        # swings
-        self.practice = practice
+        self.practice, self.small = practice, small        # small = a smaller step of a hard lesson, None = the whole thing
         if self.cutting:
             ps = cooking.CUTS[self.cutting]; self.food = [f"{self.cutting}_{k}" for k in range(len(ps))]
             self.m = objects.build(["board", self.cutting], cut=[self.cutting], edge=film,
@@ -77,7 +77,7 @@ class FrankEnv:
         else: self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
         self.nq, self.nv = self.m.nq, self.m.nv
         self.n, self.lesson, self.film = n, lesson, film
-        self.T = int(seconds / DT)
+        self.T = int((min(seconds, 10) if small == 1 else seconds) / DT)
         self.rng = np.random.default_rng(seed)
         nt = threads or max(1, (os.cpu_count() or 2) - 1)
         self.ds = [mujoco.MjData(self.m) for _ in range(nt)]
@@ -108,6 +108,7 @@ class FrankEnv:
         self.bonus = np.zeros(n)
         self.eased = np.zeros(n, bool)               # did this try start close to the goal, for practice
         self.opened = np.zeros((n, k), bool)
+        self.level = np.full(n, 4)           # lesson 7: how much of it he has to do himself, see put_food
         self.deep = np.zeros(n)              # lesson 7: how deep he has cut so far, all cuts together
         self.best_open = np.zeros(n)
         shape = {**ITEMS, **FOOD, "fridge_door": dict(type="box", size=DOOR_GRIP[1]), "knob": dict(type="box", size=KNOB_GRIP[1]),
@@ -117,6 +118,9 @@ class FrankEnv:
         self.tall = np.array([shape[f]["size"][-1] for f in self.things])
         self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if ("jar_lid" in self.things or self.cutting) and practice else None
         if self.cutting and practice: self.high = self.high[self.clear()]
+        if self.cutting and small:           # the blade has to start above the food
+            h = np.load(os.path.join(os.path.dirname(__file__), "starts_knife.npy")).astype(float); hz = HINGES["knife"]["at"][2]; far = HINGES["knife"]["at"][1] - self.s0[25]
+            self.holds = h[hz + far * np.tan(h[:, 22]) - .015 > self.s0[24 + 2] + max(c[0] for c in cooking.CUTS[self.cutting])]
         self.jobs = np.array([JOBS.index(t) if t in JOBS else -1 for t in self.things], int)
         self.goal = BY_ID[lesson].get("goal", 1)
         self.reset(np.arange(n))
@@ -194,7 +198,8 @@ class FrankEnv:
 
     def good(self):
         """did he do what the lesson asks"""
-        return self.slices() >= self.need if self.cutting else self.got >= self.goal
+        if self.cutting: return np.where(self.level == 1, self.broken().any(1), self.slices() >= self.need)      # level 1 is only one cut, all the way through
+        return self.got >= self.goal
 
     def open_now(self):
         """how open the thing he's after is. 0 shut or off, 1 open or on"""
@@ -312,8 +317,24 @@ class FrankEnv:
         k = len(i); self.blade.reset(i)
         easy = self.rng.random(k) < self.practice; self.eased[i[easy]] = True
         dx = self.rng.uniform(-.12, .06, k)
+        # a hard lesson in smaller steps, see STEPS in lessons.py. level 1: he already holds the knife, blade up, food lined up, he only pushes it through.
+        # 2: food in place, he grabs the knife himself. 3: he puts the food in place too. 4: everything
+        lv = np.full(k, self.small or 4)
+        if self.practice and self.small and self.small > 1:      # some tries from the earlier steps, so he doesn't forget them
+            lv = np.where(self.rng.random(k) < .25, self.rng.integers(1, self.small, k), lv)
+        low = lv < 4; easy &= ~low; self.eased[i] = low | easy; self.level[i] = lv
         if self.practice:       # practice only: the knife can mostly reach the food as it is. Dragging food without knocking it off the board is hard, that comes a bit at a time
-            dx = np.where(self.rng.random(k) < .75, self.rng.uniform(-.05, .05, k), dx)
+            dx = np.where(~low & (self.rng.random(k) < .75), self.rng.uniform(-.05, .05, k), dx)
+        if low.any():
+            seam = self.rng.integers(0, len(self.half) - 1, k); at = -self.half.sum() + 2 * np.cumsum(self.half)[seam]
+            dx = np.where(lv < 3, -at + self.rng.uniform(-.008, .008, k), dx)
+            j = i[(lv == 2) | (lv == 3)]; yaw = np.pi / 2 + self.rng.uniform(-.4, .4, len(j))
+            self.s[j, 1] = -1.0 + self.rng.uniform(-.15, .15, len(j)); self.s[j, 2] = self.rng.uniform(.1, .35, len(j))
+            self.s[j, 4:8] = np.stack([np.cos(yaw / 2), 0 * yaw, 0 * yaw, np.sin(yaw / 2)], 1)
+            one = np.flatnonzero(lv == 1); j = i[one]        # moments when he really got hold of it himself, see starts_knife.npy
+            if len(j):
+                h = self.holds[self.rng.integers(0, len(self.holds), len(j))]
+                self.s[j, 1:24] = h[:, :23]; self.s[j, 1 + self.nq:23 + self.nq] = h[:, 23:45]; self.s[j, 1 + self.nq + self.nv] = h[:, 45]; dx[one] += h[:, 21]
         if easy.any():          # practice: the next cut is nearly under the blade, and he's stretched up in front of it
             seam = self.rng.integers(0, len(self.half) - 1, k); at = -self.half.sum() + 2 * np.cumsum(self.half)[seam]
             dx = np.where(easy, -at + self.rng.normal(0, np.where(self.rng.random(k) < .7, .003, .02)), dx)      # mostly lined up, so he gets to pull the knife
@@ -563,13 +584,13 @@ class Classroom:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
     REVIEW = {4: [3], 5: [3, 4], 6: [3, 4, 5], 7: [3, 4, 5, 6]}
 
-    def __init__(self, n, lesson, seconds, share=.24, tape=None, extra=None, **kw):
+    def __init__(self, n, lesson, seconds, share=.24, tape=None, extra=None, foods=None, small=None, **kw):
         """extra = {lesson: share of the frogs}, when some old lessons need more practice than others"""
         old = self.REVIEW.get(lesson, [3, 4] if lesson > 6 else [])
         old = {int(l): int(n * s) for l, s in extra.items() if int(l) < lesson} if extra else {l: int(n * share / len(old)) for l in old}
-        today = n - sum(old.values()); foods = CHOP if lesson == 7 else [None]      # today's lesson, split over the foods if there are any
-        size = [len(x) for x in np.array_split(np.arange(today), len(foods))]
-        self.envs = [FrankEnv(k, lesson, seconds, food=f, **kw) for k, f in zip(size, foods)] + [FrankEnv(k, l, BY_ID[l].get("seconds", 10), **kw) for l, k in old.items() if k]
+        today = n - sum(old.values()); foods = foods or (dict.fromkeys(CHOP, 1) if lesson == 7 else {None: 1})      # today's lesson, split over the foods if there are any. foods = {food: share}
+        ends = np.round(np.cumsum([0, *foods.values()]) / sum(foods.values()) * today).astype(int); size = np.diff(ends)
+        self.envs = [FrankEnv(int(k), lesson, seconds, food=f, small=small, **kw) for k, f in zip(size, foods)] + [FrankEnv(k, l, BY_ID[l].get("seconds", 10), **kw) for l, k in old.items() if k]
         self.pool = ThreadPoolExecutor(len(self.envs))    # the rooms run side by side, physics doesn't need python
         self.n, self.main = n, today       # the first `main` frogs do today's lesson
         self.cut = np.cumsum([0] + [e.n for e in self.envs])

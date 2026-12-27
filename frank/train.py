@@ -4,14 +4,14 @@
   python -m frank.train --fresh         new frog, knows nothing (old runs get moved, not deleted)
   python -m frank.train --minutes 10    stop after 10 minutes
 """
-import argparse, json, os, time, traceback
+import argparse, json, os, shutil, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import torch
 from .brain import Brain, grow, ppo
 from .env import Classroom, FrankEnv, CHOP, OBS, ACT
-from .lessons import BY_ID
+from .lessons import BY_ID, STEPS, PASS_STEP
 from . import logbook, recorder
 from .tape import Tape
 from .notify import tell
@@ -29,15 +29,19 @@ EARLY = [10, 30, 60, 100, 150, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000, 
 TWICE = (10, 100, 1000, 3000)       # two different tries of these
 
 
-def test(brain, lesson, n=48, seed=12345):
-    """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping."""
-    if lesson == 7: 
-        with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda f: quiz(brain, lesson, n // 3, seed, f), CHOP)), 0))
+QUIZ = 201                   # tries in a quiz. it was 48 until dec 27, and then 10 points up or down could just be luck
+
+
+def test(brain, lesson, n=48, seed=12345, step=None):
+    """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping. step = a smaller step of the lesson, None = all of it"""
+    if lesson == 7:                      # three rooms side by side, one per food. if the step is about one food, all three have that one
+        p = STEPS[7][step] if step else dict(asks=CHOP, level=None); a = p["asks"]
+        with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda k: quiz(brain, lesson, n // 3, seed + (31 * k if len(a) == 1 else 0), a[k % len(a)], p["level"]), range(3))), 0))
     return quiz(brain, lesson, n, seed)
 
 
-def quiz(brain, lesson, n, seed, food=None):
-    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food)
+def quiz(brain, lesson, n, seed, food=None, small=None):
+    env = FrankEnv(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food, small=small)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
     for _ in range(env.T):
         with torch.no_grad():
@@ -80,6 +84,9 @@ def main():
         began, since = ck.get("began", 0), ck.get("since", 0)     # lesson he started, tries he had by then
         lesson, steps, attempts, passed = ck["lesson"], ck["steps"], ck["attempts"], ck["passed"]
         print(f"welcome back, lesson {lesson}, {steps:,} steps", flush=True)
+        if (RUNS / "go_back.pt").exists():         # put an older brain here to go back to it once. the counts of steps and tries go on, he really did those
+            ck = torch.load(RUNS / "go_back.pt", weights_only=True); grow(ck, brain); brain.load_state_dict(ck["brain"]); opt.load_state_dict(ck["opt"])
+            (RUNS / "go_back.pt").rename(RUNS / "went_back.pt"); print(f"went back to his brain from {ck['steps']:,} steps", flush=True)
     if args.lesson: lesson = args.lesson
     if not BY_ID[lesson]["ready"] and not args.lesson:
         print(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet, so frank is waiting", flush=True); return
@@ -96,10 +103,42 @@ def main():
                                        passed=passed, updated=time.time(), **kw)))
         tmp.rename(RUNS / "status.json")
 
+    def read_step():
+        """which smaller step he's on. None = the whole lesson"""
+        try: d = json.loads((RUNS / "step.json").read_text())
+        except (OSError, ValueError): return None
+        return d["step"] if d["lesson"] == lesson and d["step"] < max(STEPS.get(lesson, {0: 0})) else None      # the last step is the whole lesson
+
+    def note(what, **kw):
+        """everything about steps, best versions and going back, for the log"""
+        with open(RUNS / "steps.jsonl", "a") as f: f.write(json.dumps(dict(what=what, lesson=lesson, step=step, steps=steps, attempts=attempts, t=time.time(), **kw)) + "\n")
+        print(f"  {what} {kw}", flush=True)
+
+    def scores():
+        try: return json.loads((RUNS / "best.json").read_text())
+        except (OSError, ValueError): return {}
+
+    def keep_best(rate):
+        """a new best has to win twice, on two different sets of tries, so luck doesn't count"""
+        nonlocal low
+        key, b = f"L{lesson}_step{step}" if step else f"L{lesson}", scores(); old = b.get(key, {}).get("rate", 0)
+        if rate > old:
+            two = (rate + test(brain, lesson, QUIZ, 777, step)[0]) / 2
+            if two > old:
+                shutil.copy(SAVE, RUNS / "best.tmp"); (RUNS / "best.tmp").rename(RUNS / f"brain_best_{key}.pt")
+                b[key] = dict(rate=round(float(two), 3), steps=steps, attempts=attempts, t=time.time()); (RUNS / "best.json").write_text(json.dumps(b, indent=1)); note("new best", rate=round(float(two), 3), before=old)
+        low = low + 1 if old and rate < old - .10 else 0
+        if low >= 3:              # clearly worse three quizzes in a row: back to the best one, never build on a worse frank
+            ck = torch.load(RUNS / f"brain_best_{key}.pt", weights_only=True); grow(ck, brain); brain.load_state_dict(ck["brain"]); opt.load_state_dict(ck["opt"])
+            low = 0; note("went back to his best", rate=round(float(rate), 3), best=old); save()
+
     def classroom():
         try: extra = json.loads((RUNS / "extra.json").read_text())      # {"5": .25} = a quarter of the frogs practise lesson 5 again
         except (OSError, ValueError): extra = None
-        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra,
+        plan = {}; recorder.STEP = None
+        if lesson in STEPS and (RUNS / "step.json").exists():
+            p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], foods=p["foods"])
+        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra, **plan,
                          tape=None if args.no_tape else lambda env, n: Tape(env, n, attempts))
 
     def day_one():
@@ -109,6 +148,9 @@ def main():
         recorder.save(brain, lesson, steps, attempts, "day_one", noise=.1)
         began, since = lesson, attempts; save()
 
+    step, low, whole, last = read_step(), 0, 0., None
+    try: whole = json.loads((RUNS / "progress.jsonl").read_text().splitlines()[-1])["rate"]        # his last score on the whole lesson
+    except (OSError, ValueError, IndexError, KeyError): pass
     if steps and began != lesson: day_one()
     env = classroom()
     H, G, LAM = 24, .98, .95
@@ -160,23 +202,33 @@ def main():
         if time.time() - last_live > 15 and not args.lapse:
             recorder.live(brain, lesson, steps, attempts, seed=it); last_live = time.time()
         if it % 20 == 0:
-            rate, calm = test(brain, lesson)
-            kept = {}
-            if lesson > 3 and it % 100 == 0:      # does he still know where everything is?
-                kept = dict(kept=round(test(brain, 3)[0], 3)); print(f"  still knows lesson 3: {kept['kept']:.0%}", flush=True)
-            with open(RUNS / "progress.jsonl", "a") as f:
-                f.write(json.dumps(dict(steps=steps, lesson=lesson, rate=round(rate, 3), calm=round(calm, 3),
-                                        attempts=attempts, t=time.time(), **kept)) + "\n")
-            print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
-            save(); status(rate=rate, calm=calm)
-            if "FRANK_RUNS" not in os.environ: logbook.write()
+            save()
             if args.more and steps >= stop_at: print("practised enough, saved", flush=True); return
             if again_please.exists():       # new code is ready. he's just been saved, school.sh starts him right back up
                 again_please.unlink(); print("restarting with the newest code", flush=True); return
+        if it % 60 == 0:
+            if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
+                r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
+                if r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
+                    shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0
+                    (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=step + 1))); step, last = read_step(), None; env = classroom()
+                if it % 180: continue
+            rate, calm = test(brain, lesson, QUIZ); whole = rate
+            kept = {}
+            if lesson > 3 and it % 180 == 0:      # does he still know the old lessons?
+                with ThreadPoolExecutor(4) as pool: old = dict(zip(range(3, lesson), pool.map(lambda l: round(test(brain, l, 100, 4321)[0], 3), range(3, lesson))))
+                kept = dict(kept=old[3], old=old); print("  still knows " + ", ".join(f"lesson {l}: {v:.0%}" for l, v in old.items()), flush=True)
+            with open(RUNS / "progress.jsonl", "a") as f:
+                f.write(json.dumps(dict(steps=steps, lesson=lesson, rate=round(rate, 3), calm=round(calm, 3),
+                                        attempts=attempts, t=time.time(), quiz=QUIZ, **({"step": step} if step else {}), **kept)) + "\n")
+            print(f"lesson {lesson}  {steps/1e6:5.2f}M  passes {rate:4.0%}  calm {calm:4.0%}  {(time.time()-t0)/60:.1f} min", flush=True)
+            save(); status(rate=rate, calm=calm, **(dict(step=step, step_name=STEPS[lesson][step]["name"], step_rate=last) if step else {}))
+            if not step: keep_best(rate)
+            if "FRANK_RUNS" not in os.environ: logbook.write()
             if rate > best + .03: best, best_at, warned = rate, steps, False
-            passing = rate >= BY_ID[lesson]["pass_at"]
-            if passing and lesson > 4:            # 48 tries can be luck (that's how he passed lesson 4), so check on 200 new ones
-                again = test(brain, lesson, 200, seed=777)[0]
+            passing = rate >= BY_ID[lesson]["pass_at"] and not step
+            if passing:            # even 200 tries can be luck, so check on 200 new ones
+                again = test(brain, lesson, QUIZ, seed=777)[0]
                 passing = again >= BY_ID[lesson]["pass_at"]
                 print(f"  second quiz, 200 new tries: {again:.0%}", flush=True)
             if passing:
@@ -184,7 +236,7 @@ def main():
                 if args.lapse: save(); print('passed, time lapse done', flush=True); return
                 passed.append(lesson)
                 tell(f"frank passed lesson {lesson}, {BY_ID[lesson]['title']}. took {attempts:,} tries.", key=f"passed-{lesson}")
-                lesson += 1; best, best_at, warned = 0., steps, False
+                lesson += 1; best, best_at, warned = 0., steps, False; step, low, whole = read_step(), 0, 0.
                 save(); status(rate=0, calm=calm)
                 if not BY_ID[lesson]["ready"]:
                     print(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet", flush=True)

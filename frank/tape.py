@@ -88,7 +88,7 @@ class Tape:
              "seconds": round(2 * k / FPS, 2), "hits": [round(2 * h / FPS, 2) for h in up.tolist()],
              "touch": round(2 * int(touch[0]) / FPS, 2) if len(touch) else None, "open": round(float(a[:, 7].max()), 2), "calm": round(float(a[:, 2].mean()), 2),
              "eased": bool(e.eased[x]), "steps": int(self.steps), "t": round(time.time(), 1), "lesson_start": int(self.first),
-             **({"food": e.cutting, "cuts": bin(int(a[-1, 7])).count("1"), "good": bool(e.good()[x]), "open": None} if e.cutting else {}), "at": at, "size": len(blob), "k": k, "nq": int(e.nq)}
+             **({"food": e.cutting, "cuts": bin(int(a[-1, 7])).count("1"), "level": int(e.level[x]), "good": bool(e.slices()[x] >= e.need), "open": None} if e.cutting else {}), "at": at, "size": len(blob), "k": k, "nq": int(e.nq)}
         with open(self.idx, "a") as f: f.write(json.dumps(m) + "\n")
 
 
