@@ -229,7 +229,7 @@ def main():
             if not step: keep_best(rate)
             if "FRANK_RUNS" not in os.environ: subprocess.Popen([sys.executable, "-m", "frank.logbook"], cwd=ROOT, stdout=subprocess.DEVNULL)      # its own process, so the log always uses the newest code
             if rate > best + .03: best, best_at, warned = rate, steps, False
-            passing = rate >= BY_ID[lesson]["pass_at"] and not step
+            passing = rate >= BY_ID[lesson]["pass_at"] and not step and not (RUNS / f"hold_{lesson}").exists()      # runs/hold_7 = something about lesson 7 isn't real yet, so he can't pass it
             if passing:            # even 200 tries can be luck, so check on 200 new ones
                 again = test(brain, lesson, QUIZ, seed=777)[0]
                 passing = again >= BY_ID[lesson]["pass_at"]
