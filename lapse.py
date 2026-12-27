@@ -29,8 +29,9 @@ def practice(L, second):
     """Every saved practice try of a lesson."""
     out = []
     with open(tape.folder(second) / f"L{L:02d}.bin", "rb") as f:
-        for m in tape.index(L, second):
-            if m["eased"] or m["seconds"] < .3: continue
+        rows = tape.index(L, second); full = max((m["try"] for m in rows if not m["eased"]), default=0)
+        for m in rows:                                                       # tries with an easier start stay out, unless every try from then on has one
+            if m["eased"] and m["try"] < full or m["seconds"] < .3: continue
             f.seek(m["at"])
             try: p, q, a = one(m, zlib.decompress(f.read(m["size"])))
             except (zlib.error, ValueError): continue
