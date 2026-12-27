@@ -251,6 +251,14 @@ class Blade:
         hy, hz = C.HINGES["knife"]["at"][1:]; reach = hy - w[..., 1]; on = (reach > .02) & (reach < .35) & (w[..., 2] > hz + reach * np.tan(a) - self.EDGE / np.cos(a) + .002)
         d = w[..., 0] - x; return np.where(on, -d, -9).max(1), np.where(on, d, -9).max(1)
 
+    def section(self, f, P, x, a):
+        """the tilted edge against the food exactly where the blade is. up: how far each piece reaches above the edge there. meet: the knife angle where the edge just touches it"""
+        K = len(P); w = (C._turn(np.repeat(P[:, 3:], 32, 0), self.rim[f].reshape(-1, 3)).reshape(K, 32, 3) + P[:, None, :3]).reshape(K, 2, 16, 3)
+        p = np.concatenate([w[:, 0], w[:, 1], w[:, 0]], 1); q = np.concatenate([np.roll(w[:, 0], -1, 1), np.roll(w[:, 1], -1, 1), w[:, 1]], 1)
+        dx = q[..., 0] - p[..., 0]; t = (x - p[..., 0]) / np.where(np.abs(dx) < 1e-9, 1e-9, dx); c = p + t[..., None] * (q - p); hy, hz = C.HINGES["knife"]["at"][1:]
+        r = hy - c[..., 1]; on = (t >= 0) & (t <= 1) & (r > .02) & (r < .35); r = np.maximum(r, .02)
+        return np.where(on, c[..., 2] - (hz + r * np.tan(a) - self.EDGE / np.cos(a)), -9).max(1), np.where(on, np.arctan((c[..., 2] - hz + self.EDGE) / r), -9).max(1)
+
     def _keep_out(self, f, e, P, x, a, slide, ad, qvel, skip):
         """the blade is solid, for whatever is beside it. They push each other: the food stops against the blade, or the blade takes it along, heavy against light"""
         left, right = self.past(f, P[e], x, a); inside = (left > -.0025) & (right > -.0025); inside[list(skip)] = False; mem = self.side[f][e]; done = set()
@@ -299,6 +307,11 @@ class Blade:
                     for q in ps:
                         d = ad[q][1]; qvel[e, d] = v
                         if stop: qvel[e, d + 1] = 0; qvel[e, d + 3:d + 6] = 0
+                if ph[e] < 2 and not good and u["cover"][e]:                     # no slice line here, maybe it lies flat or crooked: then the edge meets it nearer to the hinge
+                    up, me = self.section(f, P[e], u["x"][e], a[e]); q = int(up.argmax())
+                    if ph[e] == 0 and self.was[e, f] > -9 and .001 < up[q] < .03:      # it slid over the food and sank in: when up is the shortest way out, it rests on top, it can't sink deeper
+                        lr = self.past(f, P[e], u["x"][e], a[e]); ph[e] = up[q] < min(lr[0][q], lr[1][q]) + .0025; self.over[e, f] &= ph[e] == 0
+                    if up[q] > top - edge: top = edge + up[q]; u["meet"][e] = me[q]; u["piece"][e] = q
                 if ph[e] == 0:
                     if u["cover"][e] and edge < top and self.was[e, f] > top - .003: ph[e] = 1; self.over[e, f] = False      # it came from above
                 if ph[e] == 1:

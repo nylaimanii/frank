@@ -243,6 +243,15 @@ class Board(unittest.TestCase):
                 if b.phase[0, 0] == 1 and abs(u["off"][0]) > b.near(food): low[0] = min(low[0], u["edge"][0] - u["top"][0])
             w.run(.8, lambda w: [("knife", (0, -.43, -.10), (0, 0, -4))], deep); self.assertEqual(b.broken()[food].sum(), 0, food); self.assertGreater(low[0], -.022, food)
 
+    def test_the_tilted_blade_stops_on_food_lying_flat(self):
+        """on its face the food is wide, and the edge meets it nearer to the hinge than its middle. the skin has to hold it there"""
+        c = C.CUTS["tomato"]; w = World(["board", "tomato"], cut=["tomato"], places=lying("tomato", 0)); b = O.Blade(w.m); q = [w.at.free[f"tomato_{k}"][0] for k in range(len(c))]
+        x = np.array([w.d.qpos[i] for i in q]); z = C.BOARD_Z + x.max() + c[x.argmax()][1]
+        for i, v in zip(q, x): w.d.qpos[i] = -1; w.d.qpos[i + 2] = z - v; w.d.qpos[i + 3:i + 7] = (0, 1, 0, 0)
+        top = z - x.min() + c[x.argmin()][1]; hy, hz = C.HINGES["knife"]["at"][1:]; near = hy - w.d.qpos[q[0] + 1] - c[x.argmin()][0]; j = w.at.joints["knife"][0]
+        for lift, held in ((.03, 0), (.006, 0), (-.01, 1)):         # the edge above it, just above it, 1 cm in it
+            w.d.qpos[j] = np.arctan((top + lift - hz + b.EDGE) / near); b.step(w.d.qpos[None], w.d.qvel[None]); self.assertEqual(b.on[0, b.hold].any(), held, lift)
+
     def test_cuts_work_in_the_fast_batch_physics(self):
         """the trainer runs many Franks through rollout. each needs its own cuts"""
         m = O.build(["board", "tomato"], cut=["tomato"], places=lying("tomato", 1)); d = mujoco.MjData(m); s = np.zeros(mujoco.mj_stateSize(m, FULL)); mujoco.mj_getState(m, d, s, FULL)
