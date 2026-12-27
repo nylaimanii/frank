@@ -178,7 +178,7 @@ CHANGES = [
          wrong="With the solid blade he makes the first cut in half a second, then moves sideways with the blade still down, and the food slides out of the knife's reach. He spent about 80% of each try dragging it around, so he hardly practised lifting. Two of our point rules made it worse: he got paid for moving toward the next cut with the blade down, and losing the food cost nothing.",
          tell="We looked at every moment of 630 tries. In about 94% of the losses only the blade was touching the food, and it was still down. When he never lost the food he passed 83 to 100% of the tries.",
          did="In practice a try now ends one second after he loses the food. Losing it costs points, and moving toward the next cut only pays with the blade up. The quiz is exactly the same as before.", kind="how he practises",
-         before="step 2 on the real frank: 27 to 45%, the last two quizzes 42 and 41%", after="step 2 on two copies after about 20 minutes: 57 and 51%, 53 and 50%", worked="yes on both copies, and now it's on the real frank. his own numbers come next"),
+         before="step 2 on the real frank: 27 to 45%, the last two quizzes 42 and 41%", after="step 2 on two copies after about 20 minutes: 57 and 51%, 53 and 50%", worked="yes. on the real frank step 2 went from 41% to between 75 and 80% in 70 minutes, and the full real cut from about 19% to 30% at its best"),
     dict(id="L07-lifttries", lesson=7, title="three smaller fixes that weren't enough alone", at="dec 27, 5:30 to 6:40 am", frog="short runs on copies",
          wrong="He shoves the food away after the first cut.",
          tell="Quizzes of 201 tries.",
@@ -189,6 +189,11 @@ CHANGES = [
          tell="Agent C filmed a try that passed after .08 seconds, and then the patty flew over the counter and landed on the floor.",
          did="Now the patty has to lie upside down in the pan, let go of, and still for a third of a second. The same goes for the cheese on the patty.", kind="fixing a mistake of ours",
          before="on the copy, tipping the patty over 95% and flipping it 94%", after="the same brain with the honest rule: 11% and 0%", worked="yes, the rule is honest now. he has to learn it properly"),
+    dict(id="L07-bite", lesson=7, title="a knife edge that grips the board", at="dec 27, 7:15 am", frog="two copies, same start as the real frank",
+         wrong="The knife slides sideways easily, even while it's pressed onto the board. A real edge bites into the wood.",
+         tell="Quizzes of 201 tries on step 2, for about 20 minutes.",
+         did="Let the edge hold sideways while it's on the board.", kind="the knife",
+         before="the real frank without it, same time: 56 to 64%", after="with it: 54 to 67%", worked="no real difference, not used"),
 ]
 
 TECH = {
