@@ -134,6 +134,11 @@ CHANGES = [
          tell="Where the food was after the first cut: 5 to 8 cm from the middle.",
          did="Points for keeping the food where the knife can reach it.", kind="rewards",
          before="69 to 71% on step 2 without it", after="61 to 64% with it", worked="no, we took it out"),
+    dict(id="L07-stick", lesson=7, title="no points for sticking his tongue to the food", at="dec 27, 1:05 am", frog="a copy of the real frank, one run",
+         wrong="In step 2 his tongue still pulls the food off the board in about a quarter of the tries.",
+         tell="His tongue was the biggest reason for failing in the 100-try counts.",
+         did="Only touching the knife paid. Touching the food paid nothing by itself.", kind="rewards",
+         before="72 to 78% for the real frank without it, last three quizzes", after="67 to 75% with it, five quizzes of 201 tries", worked="no, not used"),
 ]
 
 TECH = {
