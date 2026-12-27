@@ -96,7 +96,9 @@ def main():
         if mine and not mine[0]["wide"]: show += mine; count[p["lesson"]] = count.get(p["lesson"], 0) + 1
     try: laps = [e for e in json.loads((FOOT / "timelapse" / "laps.json").read_text()) if there(e) and (e.get("score") or 0) >= GOOD]       # timelapse.py writes this
     except (OSError, ValueError): laps = []
-    best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); show = best + laps + rest
+    try: cut = [e for e in [json.loads((FOOT / "rough_cut.json").read_text())] if there(e)]       # montage.py writes this
+    except (OSError, ValueError): cut = []
+    best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); show = best + laps + cut + rest
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
     shown = {e["file"] for e in show}; old = [e for f, e in known.items() if f not in shown and (FOOT / f).exists()] + [dict(clean(e), hidden="not watched yet" if e["score"] is None else f"scored {e['score']}") for e in every if there(e) and e["file"] not in shown]

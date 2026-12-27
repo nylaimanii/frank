@@ -70,6 +70,14 @@ def doc(parts):
     return "\n".join(out)
 
 
+def card(parts, cs):
+    """Puts the rough cut on the page, after the time lapses. catalog.py lists it."""
+    foot = ROOT / "footage"; new = foot / "rough_cut.part.mp4"; new.unlink(missing_ok=True); os.link(OUT / "rough_cut.mp4", new); new.replace(foot / "rough_cut.mp4"); t, watch = 0, []
+    for name, c in parts: watch.append(dict(t=round(t, 1), see=name)); t += sum(x["secs"] for x in c)
+    (foot / "rough_cut.json").write_text(json.dumps(dict(file="rough_cut.mp4", moment="rough_cut", run=None, lesson=None, wide=None, angle="wide", group="the rough cut", type="rough cut", title="the rough cut so far", what=f"{len(cs)} clips in story order, from walking to the knife. {tc(t)[:-2]} long.", why="Only clips from this page. No sound, so there's room for your voice.", watch=watch, tries=max(c["e"]["tries"] for c in cs), secs=round(t, 1), extra=False, posed=False, slow=1), indent=1))
+    subprocess.run([sys.executable, "catalog.py", "--write"], cwd=ROOT, stdout=subprocess.DEVNULL)
+
+
 def shotlist(parts):
     t = 0; rows = ["# shotlist", "", "Everything is real training, in real time. Only the time lapses are sped up. Tries are counted from the very first one, across all lessons.", "", "| time | part | try | what happens | file |", "|---|---|---|---|---|"]
     for name, cs in parts:
@@ -81,7 +89,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--list", action="store_true"); ap.add_argument("--tell", action="store_true"); a = ap.parse_args(); parts = story(); cs = [c for _, p in parts for c in p]
     if not cs: sys.exit("no good clips yet")
     if a.list: print(shotlist(parts)); print(doc(parts)); return
-    CLIPS.mkdir(parents=True, exist_ok=True); lock = open(CLIPS / "lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); build("rough_cut", cs); (OUT / "voiceover.md").write_text(doc(parts)); (OUT / "shotlist.md").write_text(shotlist(parts))
+    CLIPS.mkdir(parents=True, exist_ok=True); lock = open(CLIPS / "lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); build("rough_cut", cs); (OUT / "voiceover.md").write_text(doc(parts)); (OUT / "shotlist.md").write_text(shotlist(parts)); card(parts, cs)
     if a.tell: tell_nyla("rough_cut", max(c["e"]["lesson"] for c in cs if not c["e"].get("unfinished")))
     print(f"rough cut built, {tc(sum(c['secs'] for c in cs))}, {len(cs)} clips", flush=True)
 
