@@ -40,7 +40,13 @@ tries = lambda r: max(1, r["attempt"])
 cap = lambda s: s[:1].upper() + s[1:]
 
 
+OPEN = dict(fridge_door="the fridge", jar_lid="the pickle jar")
+
+
 def result(r):
+    if r["lesson"] == 5:                                                    # the try is over as soon as both are open
+        did = [OPEN.get(e.get("what"), "something") for e in r["events"] if e["type"] == "reached"]
+        return f"He opens {', then '.join(did) or 'nothing'}. " + ("That ends the try." if len(did) > 1 else dict(time="He's still going when the time runs out.", out="It ends with him going off the kitchen.", stuck="It ends with him upside down.").get(r["end"], ""))
     got = sum(e["type"] == "reached" for e in r["events"]); g = ("doesn't grab anything" if not got else f"grabs {got} thing{'s' * (got != 1)}") if r["lesson"] == 4 else "doesn't reach a target" if not got else "reaches 1 target" if got == 1 else f"reaches {got} targets"
     return f"He {g}. " + dict(time="He's still going when the time runs out.", out="It ends with him going off the kitchen.", stuck="It ends with him upside down.").get(r["end"], "")
 
@@ -102,7 +108,7 @@ def lesson_set(L, runs, moments):
         hit = [e["t"] for e in r["events"] if e["type"] == "reached"]; bad = [e["t"] for e in r["events"] if e["type"] in ("flipped", "out", "stuck")]
         if len(hit) >= goal and not any(b < hit[goal - 1] for b in bad):
             t = hit[goal - 1]; z = min([t + 1.5, *(b - .1 for b in bad if b > t)]); a = max(0, hit[0] - 2)
-            out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'grabs' if L == 4 else 'reaches'} {goal} {'things' if L == 4 else 'targets'} in a row without falling, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see=f"target number {goal}")]); break
+            out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'opens the fridge and the pickle jar' if L == 5 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'} without falling, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else f"target number {goal}")]); break
     else: missing.append("the first time he gets it")
     if done:
         p = done[-1]; out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
@@ -232,7 +238,8 @@ def main():
     missing, sets, laps = {}, [], []; second = fails.index(lapse=True); lapse_ids = {r["id"] for r in second}
     def lap(name, title, group, L, key, old):
         e = tries_lapse(name, title, group, L, key); f = f"timelapse/{name}_tries.mp4"; was = known.get(f)
-        if e and was and (FOOT / f).exists() and (was.get("frank"), was.get("source")) == (e["frank"], e["source"]) and e["had"] < was["had"] * 1.25 and e["passed"] == was["passed"] and not a.refilm: e = dict(was)      # only redo it when there's a lot more to show, or he passed
+        firsts = lambda x: [(c["first_try"], c["text"]) for c in x.get("timecodes", []) if c["moment"] and c["text"].startswith("first")]
+        if e and was and (FOOT / f).exists() and firsts(was) == firsts(e) and (was.get("frank"), was.get("source")) == (e["frank"], e["source"]) and e["had"] < was["had"] * 1.25 and e["passed"] == was["passed"] and not (a.refilm is not None and a.refilm in f): e = dict(was)      # only redo it when there's a lot more to show, or he passed
         if e and (a.write and not (FOOT / f).exists()): return old()
         return [e] if e else old()                                          # the old kind stays up until there are enough tries
     try: known = json.loads(KEEP.read_text())
@@ -243,6 +250,9 @@ def main():
         name = f"L{L:02d}_{BY_ID[L]['key']}"; title = f"{BY_ID[L]['title']}, first try to newest"
         laps += lap(name, title, BY_ID[L]["title"], L, L, lambda: lapse(name, rs, title, BY_ID[L]["title"], L, 30, 60))
     want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets
+    for e in want:
+        if e["lesson"] == 5 and e["type"] != "time lapse":                  # no targets in this one, just a door and a lid
+            for k in ("title", "what", "why"): e[k] = e[k].replace("He gets to the target, looks happy", "He gets one open, looks happy").replace("right after a target", "right after opening something").replace("reaching the target", "what he has to open").replace("the target", "what he has to open") if e[k] else e[k]
     fresh = set()
     there = lambda e: (FOOT / e["file"]).exists() and (a.refilm is None or a.refilm not in e["file"] or e["file"] in fresh)
     sig = lambda e: [piece(*p).name for p in e["parts"]]; strip = lambda e: {k: v for k, v in e.items() if k not in ("job", "parts", "sig", "plan")}

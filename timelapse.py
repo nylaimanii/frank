@@ -35,7 +35,7 @@ def practice(L, second):
     """Real practice tries, exactly as they happened (frank/tape.py). Leaves out the ones cut short when a lesson starts, and the ones that started close to the goal."""
     ms, keep, goal = [], set(), BY_ID[L].get("goal", 1); helped = any(m["eased"] for m in tape.index(L, second))
     ok = lambda m: not m["eased"] and not (m["end"] == "time" and m["seconds"] < BY_ID[L].get("seconds", 10) - 1 and m["got"] < goal)
-    every = [m for m in tape.index(L, second) if ok(m)]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
+    every = [m for m in tape.index(L, second) if not m["eased"]]; rows = {m["try"]: m for m in tape.pick(L, second=second) if ok(m)}
     # pick() is only a sample, so a "first" has to come from everything that was saved
     for test in (lambda m: m["got"] >= 1, lambda m: m["got"] >= goal, lambda m: m["end"] == "out", lambda m: m["seconds"] >= 6):
         f = next((m for m in every if test(m)), None)
@@ -83,7 +83,7 @@ def back_up(m):
 
 def turning(ms, L):
     """4 to 8 moments: {i, a, z, text}. a to z is the part played at normal speed, with a second after it."""
-    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: "grabs something" if m["lesson"] == 4 else "gets to a target"
+    goal = lambda m: BY_ID[m["lesson"]].get("goal", 1); thing = lambda m: {4: "grabs something", 5: "opens something"}.get(m["lesson"], "gets to a target"); passes = lambda m: "opens both, the fridge and the pickle jar" if m["lesson"] == 5 else None
     first = lambda i: ("first time" if ms[i]["every"] else "first saved try") + (" this lesson" if ms[i]["every"] and ms[i]["lesson"] > 1 and L != "journey" else " this lesson where" if ms[i]["lesson"] > 1 and L != "journey" else "" if ms[i]["every"] else " where") + (", starting from the normal spot," if ms[i].get("helped") else ""); hit = lambda m: [e["t"] for e in m["events"] if e["type"] == "reached"]; bad = lambda m: next((e["t"] for e in m["events"] if e["type"] in ("flipped", "out", "stuck")), None)
     out = []; cut = lambda m, a, z: (max(0., a), min(z + 1, m["seconds"] - .05))
     def add(rank, i, a, z, text): a, z = cut(ms[i], a, z); z = min(max(z, a + 3.5), a + 9, ms[i]["seconds"] - .05); a = max(0, min(a, z - 3.5)); out.append(dict(rank=rank, i=i, a=a, z=z, text=text))
@@ -91,7 +91,7 @@ def turning(ms, L):
     for l in lessons:
         name = f" in {BY_ID[l]['title']}" if L == "journey" else ""
         p = next((i for i in of[l] if passed_at(ms[i], goal(ms[i])) is not None), None)
-        if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if h[goal(ms[p]) - 1] - h[0] < 6.5 else h[goal(ms[p]) - 1] - 6, h[goal(ms[p]) - 1], f"{first(p)} he passes{name}, {goal(ms[p])} in a row" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - h[goal(ms[p]) - 1]:.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - h[goal(ms[p]) - 1] < 2 else ""))
+        if p is not None: h = hit(ms[p]); add(0, p, h[0] - 1.5 if h[goal(ms[p]) - 1] - h[0] < 6.5 else h[goal(ms[p]) - 1] - 6, h[goal(ms[p]) - 1], f"{first(p)} he {passes(ms[p]) or f'passes{name}, {goal(ms[p])} in a row'}" + (f", then he {'tips over' if ms[p]['end'] != 'out' else 'is off the floor'} {bad(ms[p]) - h[goal(ms[p]) - 1]:.1f} seconds later" if bad(ms[p]) is not None and bad(ms[p]) - h[goal(ms[p]) - 1] < 2 else ""))
         if L == "journey": continue
         g = next((i for i in of[l] if hit(ms[i])), None)
         if g is not None and g != p: add(1, g, hit(ms[g])[0] - 2, hit(ms[g])[0], f"{first(g)} he {thing(ms[g])}")
@@ -129,7 +129,7 @@ def turning(ms, L):
             if t is None: continue
             add(3 if q["kind"] == "clicked" else 5, i, t - (2 if worse else 4), t + (.5 if worse else 0), "a try from around this quiz: " * (ms[i]["source"] == "practice") + q["text"].rstrip("."))
     end = next((i for i in range(len(ms) - 1, -1, -1) if outcome(ms[i], goal(ms[i])) == "passed" and ms[i]["end"] == "time" and ms[i]["seconds"] > 4), None)
-    if end is not None: a = max(0, hit(ms[end])[0] - 2); last = dict(rank=-1, i=end, a=a, z=min(ms[end]["seconds"] - .05, a + 10), text=("a good try, start to finish" if a == 0 else "a good try") + f". he gets to {len(hit(ms[end]))} in {ms[end]['seconds']:.0f} seconds")
+    if end is not None: a = max(0, hit(ms[end])[0] - 2); last = dict(rank=-1, i=end, a=a, z=min(ms[end]["seconds"] - .05, a + 10), text=("a good try, start to finish" if a == 0 else "a good try") + f". he {passes(ms[end]) or {4: 'grabs', 5: 'opens'}.get(ms[end]['lesson'], 'gets to') + ' ' + str(len(hit(ms[end])))} in {ms[end]['seconds']:.0f} seconds")
     keep = [last] if end is not None else []
     for m in sorted(out, key=lambda m: m["rank"]):
         if len(keep) < 8 and all(abs(m["i"] - k["i"]) >= (3 if L == "journey" else 4) for k in keep) and (end is None or m["i"] < end): keep.append(m)
