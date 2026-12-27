@@ -1,7 +1,7 @@
 """Keeps an eye on the machine. Runs inside the page server, looks once a minute."""
 import json, shutil, time
 from pathlib import Path
-from .notify import say, tell, clear
+from .notify import say, tell, clear, told
 ROOT = Path(__file__).resolve().parent.parent
 RUNS, FOOTAGE = ROOT / "runs", ROOT / "footage"
 QUIET, BEHIND, DISK = 10, 3600, 10      # looks with no change, seconds, GB
@@ -34,6 +34,16 @@ def to_film():
     return [t or time.time() for k, t in q + [(m["id"], m["made"]) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]] if k not in done]
 
 
+def moved_on(lesson, since):
+    """He was stuck, but since then he passed the lesson or a smaller step, or his score went up."""
+    st = load(RUNS / "status.json") or {}
+    if lesson in st.get("passed", []): return True
+    if any(r.get("what") == "passed the step" and r.get("lesson") == lesson and r["t"] > since for r in rows(RUNS / "steps.jsonl")): return True
+    p = [r for r in rows(RUNS / "progress.jsonl") if r.get("lesson") == lesson and r.get("t")]
+    was = [r for r in p if r["t"] <= since]; was = [r["rate"] for r in was if r["steps"] > was[-1]["steps"] - 8_000_000]
+    return bool(was) and any(r["rate"] > max(was) + .03 for r in p if r["t"] > since)
+
+
 class Watch:
     """Counts looks, not clock time, so a laptop that slept doesn't set off alarms."""
     def __init__(self): self.seen = {}
@@ -55,6 +65,8 @@ class Watch:
         # waiting for the next lesson to be built is not stopped
         busy = bool(st) and lesson_ready(st["lesson"])
         self.alert("trainer", self.quiet("trainer", st and max(st["updated"], mtime(RUNS / "live.json")), busy))
+        for k, t in told().items():
+            if k[:6] in ("stuck ", "stuck-") and k[6:].isdigit() and moved_on(int(k[6:]), t): clear(k)
         waiting = to_film()
         sign = max([mtime(RUNS / "filmed.json")] + [mtime(p) for p in FOOTAGE.rglob("*.mp4")])
         dead = self.quiet("camera", sign, bool(waiting))

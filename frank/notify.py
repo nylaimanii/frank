@@ -192,7 +192,7 @@ def tell(text, needs_you=False, key=None):
     """The old way in. Things she wants texts about get turned into say(), the rest only shows on the page."""
     if m := re.match(r"frank passed lesson (\d+).*?took ([\d,]+) tries", text):
         return say("passed", lesson=int(m[1]), total=int(m[2].replace(",", "")))
-    if m := re.match(r"frank's been stuck on (.+) at (\d+)%", text):
+    if m := re.match(r"frank's (?:been )?stuck on (.+?)(?: at|,) (\d+)%", text):
         from .lessons import LESSONS
         n = next((l["id"] for l in LESSONS if l["title"] == m[1]), None)
         if n: return say("stuck", lesson=n, rate=int(m[2]) / 100)
