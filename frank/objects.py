@@ -136,6 +136,44 @@ class Index:
         return {s: (np.maximum(*(self.angle(qpos, f"{s}_{k}") for k in "ab"))- REST).clip(0, PUSH - REST) / (PUSH - REST) for s in C.SAUCES if f"{s}_a" in self.joints}
 
 
+class Rules:
+    """Real life rules, from nyla: he touches things to use them, one thing at a time, nothing floats or goes through anything.
+    look(d) after a physics step says what's wrong right now, `broken` keeps count. For tests and for checking recordings.
+    A tongue is soft, so it may squish 12 mm into what it holds. Anything else may overlap 6 mm."""
+    SOFT, HARD = .012, .006
+
+    def __init__(self, m):
+        self.m, self.at = m, Index(m); self.name = [m.body(i).name for i in range(m.nbody)]
+        frog = m.body("frank").id; self.his = np.array([self._under(b, frog) for b in range(m.nbody)])
+        self.loose = {m.body(n).id: n for n in self.at.free}; self.tip = m.body("tongue_tip").id
+        self.owner = np.array([next((r for r in self.loose if self._under(b, r)), b) for b in range(m.nbody)])     # a bottle's soft side is the bottle
+        self.broken = {}; self.worst = {}
+
+    def _under(self, b, root):
+        while b > 0:
+            if b == root: return True
+            b = self.m.body_parentid[b]
+        return False
+
+    def look(self, d):
+        bad, touched, by_him = [], set(), {}
+        for c in d.contact:
+            a, b = (int(self.owner[self.m.geom_bodyid[g]]) for g in (c.geom1, c.geom2))
+            if a == b or self.his[a] and self.his[b]: continue
+            if c.dist < .001: touched |= {a, b}
+            for x, y in ((a, b), (b, a)):
+                if self.his[x] and y in self.loose and c.dist < .001: by_him.setdefault(self.name[x], set()).add(self.loose[y])
+            depth, soft = -c.dist, self.tip in (a, b)
+            if depth > (self.SOFT if soft else self.HARD):
+                k = "through: " + " + ".join(sorted((self.name[a] or "room", self.name[b] or "room"))); bad.append(k); self.worst[k] = max(self.worst.get(k, 0), round(float(depth), 4))
+        for b, n in self.loose.items():
+            if b not in touched and d.qacc[self.at.free[n][1] + 2] > -7: bad.append(f"floats: {n}")
+        if d.act[0] > .3 and len(by_him.get("tongue_tip", ())) > 1: bad.append("two at once: " + " + ".join(sorted(by_him["tongue_tip"])))
+        self.touching = by_him
+        for k in bad: self.broken[k] = self.broken.get(k, 0) + 1
+        return bad
+
+
 class Blade:
     """Cuts. A weld between two slices breaks when the edge of the blade comes down through it, one per chop.
     He has to lift the blade over the food again and move the food along before the next one.

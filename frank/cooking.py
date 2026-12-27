@@ -228,7 +228,7 @@ class Food:
             hole = s + _turn(sq, np.tile([0, 0, ITEMS[name]["size"][1]], (self.n, 1)))
             old = (self._last or {}).get(name, s)
             shake = np.clip(np.linalg.norm(s - old, axis=1) / dt / .3, 0, 1)
-            flow = (_up(sq) < .3) * (.3 + .7 * shake) * SHAKE * dt
+            flow = (_up(sq) < .3) * shake * SHAKE * dt         # lying there on its side it gives nothing, he has to shake it
             over = (np.hypot(*(hole - p)[:, :2].T) < .062) & (hole[:, 2] > p[:, 2]) & (np.abs(up) > .7)
             side = np.where(up > 0, 1, 0)                 # it lands on whichever side faces up
             i = np.arange(self.n)
