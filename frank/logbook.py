@@ -35,6 +35,7 @@ def practice_stats():
     m["forget3"], m["forget3b"] = pct(m["forget"]["raw"]["after"][2]), pct(m["forget"]["raw"]["before"][2])
     m["true4"] = pct(m["passed4"][3])
     m["true5"] = f"{m['true5'][0]:.1%}"
+    m["true6"] = pct(m["true6"][0])
     m["grab_a"] = {k: pct(v) if k in ("near", "stuck") else v for k, v in m["grab_a"].items()}
     m["open_a"] = {k: pct(v) if k in ("door", "lid") else v for k, v in m["open_a"].items()}
     for o in [o for o in m if o.startswith("open_") and o != "open_a"]: m[o] = {k: pct(v) if k != "steps" else v for k, v in m[o].items()}

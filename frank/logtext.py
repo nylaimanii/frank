@@ -95,4 +95,7 @@ FACTS = {
     5: ["It took him {tries} tries to open a fridge and a jar. That was {hours} hours for him and {minutes} minutes for us.",
         "His fastest saved practice try opens both in {five[fast]} seconds.",
         "This pass was real. We gave him 400 more tries afterwards and he got {true5}."],
+    6: ["He learned the stove in {tries} tries. The fridge and the jar took him 16,746.",
+        "It was {hours} hours for him and {minutes} minutes for us. We spent longer building it than he spent learning it.",
+        "This one was no luck. On 400 more tries he turns it on {true6} of the time."],
 }
