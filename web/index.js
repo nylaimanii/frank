@@ -325,9 +325,10 @@ function stepChart(st) {          // his score on each smaller step, one stretch
   for (const v of [0, .5, 1]) g.append(S('line', { x1: 44, x2: W, y1: Y(v), y2: Y(v), stroke: '#e6dac6' }), S('text', { x: 0, y: Y(v) + 4 }, v * 100 + '%'));
   g.append(S('line', { x1: 44, x2: W, y1: Y(.8), y2: Y(.8), stroke: '#6e6153', 'stroke-dasharray': '3 5', opacity: .6 }), S('text', { x: 0, y: Y(.8) + 4 }, '80%'));
   const runs = []; for (const q of quiz) { if (runs.at(-1)?.[0].step !== q.step) runs.push([]); runs.at(-1).push(q); }
-  let free = 0; for (const r of runs) {
-    const x = X(r[0].steps), name = (r[0].name ?? 'step ' + r[0].step).replace(/^\w+ step /, ''); if (r !== runs[0]) g.append(S('line', { x1: x, x2: x, y1: 18, y2: 160, stroke: '#dccfba' }));
-    const at = Math.min(x, W - name.length * 7.4); if (at >= free) { g.append(S('text', { x: at, y: 12 }, name)); free = at + name.length * 7.4 + 14; }
+  const short = q => (q.name ?? 'step ' + q.step).replace(/^\w+ step /, '').split(',')[0];
+  let free = W + 14; for (const r of [...runs].reverse()) {      // newest first, so where he is now always has its name
+    const x = X(r[0].steps), name = short(r[0]), i = runs.indexOf(r); if (r !== runs[0]) g.append(S('line', { x1: x, x2: x, y1: 18, y2: 160, stroke: '#dccfba' }));
+    const at = Math.min(x, W - name.length * 7.4); if (!(i && short(runs[i - 1][0]) === name) && at + name.length * 7.4 + 10 <= free) { g.append(S('text', { x: at, y: 12 }, name)); free = at; }
     g.append(S('path', { d: r.map((q, i) => (i ? 'L' : 'M') + X(q.steps).toFixed(1) + ' ' + Y(q.rate).toFixed(1)).join(''), fill: 'none', stroke: '#d8472b', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
     for (const q of r) { const c = S('circle', { cx: X(q.steps), cy: Y(q.rate), r: quiz.length > 80 ? 2 : 4, fill: '#d8472b' }); c.append(S('title', {}, `${q.name}, ${pct(q.rate)}, ${num(q.attempts)} tries`)); g.append(c); }
   }
