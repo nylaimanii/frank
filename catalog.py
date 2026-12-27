@@ -10,6 +10,7 @@ import argparse, fcntl, hashlib, json, shutil, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import fails, montage, timelapse
+from frank import tape
 from frank.lessons import BY_ID, LESSONS
 
 ROOT = Path(__file__).resolve().parent
@@ -130,6 +131,14 @@ def almost(runs, moments):
         return moment(r, f"almost_{round(t * 10)}", "almost", "so close", f"He gets within {gap} of reaching the target, then moves away from it.", "He knows where to go but can't stop there yet.", t - 2.2, t + 1.8, t, [("top", 1, "The gap to the target is easiest to see from above.")], [dict(t=round(min(t, 2.2), 1), see="the gap between him and the target")])
 
 
+def earlier(L, goal, r):
+    """Recordings are only made now and then, so he can have done it in practice before this one. Say so, or it sounds like his first time ever."""
+    saved = tape.index(L)
+    if not saved: return "He may have done it before this in practice that wasn't saved."
+    f = next((m for m in saved if not m["eased"] and (m["good"] if L >= 7 and "good" in m else m["got"] >= goal)), None)
+    return f"This isn't his first time ever. In practice he first did it on try {f['try']:,}." if f and f["try"] < r["attempt"] else "None of the saved practice tries before this got it."
+
+
 def lesson_set(L, runs, moments):
     T, goal = BY_ID[L]["title"], BY_ID[L].get("goal", 1); out, missing = [], []; first = runs[0]; by = {r["id"]: r for r in runs}; done = [r for r in runs if r["tag"] == "passed"]
     out += moment(first, "whole", "progress", "the first try ever" if L == 1 else f"first try at {T}", result(first), "Where this lesson starts. Everything after gets compared to it.", alts=[FACE])
@@ -141,8 +150,8 @@ def lesson_set(L, runs, moments):
         hit = [e["t"] for e in r["events"] if e["type"] == "reached"]; bad = [e["t"] for e in r["events"] if e["type"] in ("flipped", "out", "stuck")]
         if (len(hit) > 0 and knife(r)[1]) if L == 7 else (len(hit) >= goal and not any(b < hit[goal - 1] for b in bad)):
             t = hit[-1] if L == 7 else hit[goal - 1]; z = min([t + 1.5, *(b - .1 for b in bad if b > t)]); a = max(0, hit[0] - 2)
-            out += moment(r, "gets_it", "win", "the first time he gets it", f"He {'opens the fridge and the pickle jar' if L == 5 else 'turns the stove on' if L == 6 else f'finishes cutting the {knife(r)[0]}' if L == 7 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'}{'' if L == 7 else ' without falling'}, which is what this lesson asks for.", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else "the burner comes on" if L == 6 else "the last cut" if L == 7 else f"target number {goal}")]); break
-    else: missing.append("the first time he gets it")
+            out += moment(r, "gets_it", "win", "the first recording of him getting it", f"He {'opens the fridge and the pickle jar' if L == 5 else 'turns the stove on' if L == 6 else f'finishes cutting the {knife(r)[0]}' if L == 7 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'}{'' if L == 7 else ' without falling'}, which is what this lesson asks for. {earlier(L, goal, r)}", "The first recording where he does what the lesson asks.", a, z, None, [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else "the burner comes on" if L == 6 else "the last cut" if L == 7 else f"target number {goal}")]); break
+    else: missing.append("a recording of him getting it")
     if done:
         p = done[-1]; out += does(p); out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
         e = base(p, f"L{L:02d}/L{L:02d}_before_after", "progress", "before and after", f"Try {tries(first):,}, then try {tries(p):,}, from the same spot.", "The whole lesson in a few seconds."); x = min(5, first["seconds"])
