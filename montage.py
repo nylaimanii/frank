@@ -25,8 +25,10 @@ def clip(run, shot, a, z, facts, at=None, slow=1, tall=False, zoom=1):
     a, z = round(max(0, a), 2), round(min(z, run["seconds"] - .05), 2)
     j = dict(id=run["id"], shot=shot, to=z, slow=slow, zoom=zoom, width=1080 if tall else 1920, height=1920 if tall else 1080, **{"from": a})
     if at is not None: j["at"] = at
-    key = hashlib.sha1((json.dumps(j, sort_keys=True) + LOOK + str(run["made"])).encode()).hexdigest()[:16]
-    return dict(job=dict(j, out=str(CLIPS / f"{key}.mp4")), secs=(z - a) * slow, facts=facts, tries=max(1, run["attempt"]), run=run["id"])
+    name = lambda look: CLIPS / f"{hashlib.sha1((json.dumps(j, sort_keys=True) + look + str(run['made'])).encode()).hexdigest()[:16]}.mp4"
+    out, old = name(""), name(LOOK)                                         # frank looking a bit different isn't a reason to film it again
+    if old.exists() and not out.exists(): os.link(old, out)
+    return dict(job=dict(j, out=str(out)), secs=(z - a) * slow, facts=facts, tries=max(1, run["attempt"]), run=run["id"])
 
 
 def used(e):             # a clip the catalog already filmed
@@ -35,7 +37,7 @@ def used(e):             # a clip the catalog already filmed
 
 
 def describe(r):
-    n = sum(e["type"] == "reached" for e in r["events"]); return f"reaches {n} target{'s' * (n != 1)}, " + dict(time="still going when time runs out", out="ends off the kitchen", stuck="ends upside down").get(r["end"], r["end"])
+    import catalog; return catalog.result(r)                                # the same words as in clips.json
 
 
 def angles(run, shots, a=0, z=None, each=5.5):
