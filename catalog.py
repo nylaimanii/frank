@@ -21,7 +21,7 @@ TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with th
 ANGLE = dict(
     wide="whole counter and all of frank, so you can see what he's trying to do", follow="moves with him, so the target and the edge stay in the picture", lock="the camera doesn't move, so all the movement is his",
     low="floor level, because that's where he falls", face="close, for his reaction", top="from above, so you can see the path he takes", orbit="slow arc, to see him from more sides",
-    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are", counter="from the worktop, down at him", shoulder="from behind him, so you see what he's working on", board="right behind the cutting board, so the food is in front and he's behind it", pan="right behind the stove, so the pan is in front and he's behind it")
+    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are", counter="from the worktop, down at him", shoulder="from behind him, so you see what he's working on", tip="right beside the tip of his tongue, so you see what it touches", board="right behind the cutting board, so the food is in front and he's behind it", pan="right behind the stove, so the pan is in front and he's behind it")
 ONE = dict(first_ever="the first try ever", day_one="first try at a new lesson", passed="the run where he passed")
 STEPS = [(1, "get the food out of the fridge", 5), (2, "chop the lettuce, slice the tomato", 7), (3, "open the jar, get a whole pickle out, slice it", 7), (4, "turn on the stove", 6), (5, "salt and pepper on both sides of the patty", 8),
          (6, "cook the patty, flip it, melt the cheese", 8), (7, "toast both buns, cut side down", 9), (8, "ketchup on one bun, mustard on the other", 9), (9, "stack it", 10), (10, "put the burger on the plate", 10)]
@@ -246,6 +246,28 @@ CHEF = [("1_confident", "L07_0024066048", 0, "sets off confident", "He sets off 
         ("fail_no_reaction", None, 0, "a fail with no reaction", "The food goes off the board and he just sits there.")]
 
 
+# A filmed these. (food, run, second of the clip where it's deepest, what it is). measured: the tip of his tongue is under the surface at that moment. the _tip ones are mine: 1.7 s that start .7 s later
+GLITCH = [("cheese", "L04_0010414080", 1.5, "the cheese"), ("jar_lid", "L05_0013344768", 1.8, "the lid of the pickle jar"), ("lettuce", "L04_0011311104", 1.5, "the lettuce"), ("patty", "L04_0009363456", 1.7, "the patty")]
+
+
+def glitch(by):
+    out = []
+    for key, rid, at, thing in GLITCH:
+        for shot in ("wide", "face", "tip"):
+            f = f"glitch_tongue/{key}_{shot}.mp4"; slow = 1 if shot == "wide" else 2; w = shot == "wide"
+            if rid not in by or not (FOOT / f).exists(): continue
+            e = base(by[rid], f[:-4], "progress", f"the tongue glitch, {thing}" + dict(wide="", face=", close", tip=", right at his tongue")[shot], f"The tip of his tongue goes inside {thing} instead of staying on the outside." + ("" if w else " Same moment as the wide, at half speed."), "This was a mistake in how we built his tongue, not something he did on purpose. It was fixed after try 195,772.")
+            e.update(group="the tongue glitch", moment="glitch_" + key, wide=None if w else f"glitch_tongue/{key}_wide.mp4", angle=shot, angle_why=ANGLE[shot], slow=slow, extra=True, secs=round((1.7 if shot == "tip" else 2.6) * slow, 1), watch=[dict(t=round((at - .7 * (shot == "tip")) * slow, 1), see=f"his tongue going into {thing}")]); out.append(e)
+    for when, rid, title, what, why in (("before", "L07_0025350144", "pulling the knife, old tongue", "He pulls the knife down. The tip of his tongue sinks up to 2.8 cm into the handle.", "The before. Put it next to the same thing with the fixed tongue."),
+                                        ("after", "L07_0030474240", "pulling the knife, fixed tongue", "He pulls the knife down. The tip of his tongue stays on the outside of the handle, 0.3 cm in at most.", "The after. Same knife, same food, solid tongue.")):
+        for shot in ("wide", "tip"):
+            f = f"glitch_tongue/knife_{when}_{shot}.mp4"; w = shot == "wide"
+            if rid not in by or not (FOOT / f).exists(): continue
+            e = base(by[rid], f[:-4], "progress", title + ("" if w else ", right at his tongue"), what + ("" if w else " Same seconds as the wide, at half speed."), why)
+            e.update(group="the tongue glitch", moment="glitch_knife_" + when, wide=None if w else f"glitch_tongue/knife_{when}_wide.mp4", angle=shot, angle_why=ANGLE[shot], slow=1 if w else 2, extra=True, secs=1.9 if w else 3.8, watch=[dict(t=1.0 if w else 2.0, see="the tip of his tongue on the handle")]); out.append(e)
+    return out
+
+
 def chef(by):
     out = []
     for name, rid, a, title, what in CHEF:
@@ -350,9 +372,9 @@ def main():
         name = f"L{L:02d}_{BY_ID[L]['key']}"; title = f"{BY_ID[L]['title']}, first try to newest"
         add(lap(name, title, BY_ID[L]["title"], L, L))
     add(lap("journey", "the whole journey so far", "the whole journey", None, "journey"))
-    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets + chef(by)
+    want = laps + intro(next((r for r in reversed(runs) if r["end"] == "time"), runs[0])) + sets + chef(by) + glitch(by)
     for e in want:
-        if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse" and e["group"] != "frank the chef":             # no targets in these, just things to open or turn
+        if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse" and e["group"] not in ("frank the chef", "the tongue glitch"):             # no targets in these, just things to open or turn
             did, goal, after = {5: ("He gets one open", "what he has to open", "right after opening something"), 6: ("He turns the stove on", "the stove knob", "right after turning on the stove"), 7: ("He makes a cut", "the knife", "right after making a cut")}[e["lesson"]]
             for k in ("title", "what", "why"): e[k] = e[k] and e[k].replace("He gets to the target, looks happy", did + ", looks happy").replace("right after a target", after).replace("reaching the target", goal).replace("the target", goal)
     keep = worth_it(runs, moments); want = [e for e in want if (FOOT / e["file"]).exists() or e["posed"] or "job" not in e or (e["moment"] in keep or any(k in e["moment"] for k in ("_gets_it", "_step_", "_almost_", "_cut_"))) and (e["wide"] is None or good(e))]
@@ -371,7 +393,7 @@ def main():
         rank = lambda e: (order.index(e["group"]), e["extra"]); rows = sorted(listed.values(), key=rank); tmp = FOOT / "clips.json.tmp"; tmp.write_text(json.dumps(rows, indent=1)); tmp.rename(FOOT / "clips.json")
         if not a.write: KEEP.write_text(json.dumps(known))
         log_links(runs, listed); story(rows, missing, order); print(f"{len(rows)} clips listed, {sum(not e['extra'] for e in rows)} in the story", flush=True)
-    order = ["the whole journey", "meet frank", "frank the chef", *(l["title"] for l in LESSONS)]
+    order = ["the whole journey", "meet frank", "frank the chef", "the tongue glitch", *(l["title"] for l in LESSONS)]
     if a.write: return write()
     if a.refilm is not None: montage.FORCE = True
     news = lambda: a.refilm is None and sum(1 for _ in open(ROOT / "runs" / "index.jsonl")) > seen       # a new try just came in, so film that first. the watcher starts this again right away

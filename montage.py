@@ -18,7 +18,7 @@ WORKERS = 3
 FORCE = False       # film even if the file is there
 LOOK = hashlib.sha1(b"".join((ROOT / "web" / f).read_bytes() for f in ("camera.js", "stage.js", "frank.js", "acting.js", "kitchen.js", "film.html", "style.css"))).hexdigest()
 SAY = dict(lock="still camera", spot="same frame every time", push="slow push in", crash="still, then a fast zoom", whip="whips over to him", follow="follows him", face="close on his face",
-           low="floor level", wide="whole kitchen", top="from above", orbit="slow arc", pov="what he sees", shoulder="over his shoulder", counter="from the worktop", board="from behind the cutting board", pan="from behind the stove", plate="from behind the plate", fridge="from inside the fridge")
+           low="floor level", wide="whole kitchen", top="from above", orbit="slow arc", pov="what he sees", shoulder="over his shoulder", counter="from the worktop", board="from behind the cutting board", pan="from behind the stove", tip="right at his tongue", plate="from behind the plate", fridge="from inside the fridge")
 
 
 def clip(run, shot, a, z, facts, at=None, slow=1, tall=False, zoom=1):
