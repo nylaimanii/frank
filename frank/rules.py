@@ -24,7 +24,7 @@ class Watch:
         self.loose = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == 0]
         self.swing = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and b not in self.loose and m.body_jntnum[b]]
         self.was = {}; self.last = {}; self.free = collections.Counter(); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
-        self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.spare = mujoco.MjData(m); self.by = collections.Counter(); self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
+        self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.spare = mujoco.MjData(m); self.tail = {}; self.by = collections.Counter(); self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
 
     def name(self, b): return self.m.body(b).name
 
@@ -36,7 +36,7 @@ class Watch:
         """after every env.step. reset = the ones that just started over"""
         e, m, d = self.e, self.m, self.d
         for i in self.only:
-            if i in reset: self.was.pop(i, None); self.pass_.pop(i, None); self.deep.pop(i, None); self.forget(i); continue
+            if i in reset: self.was.pop(i, None); self.pass_.pop(i, None); self.deep.pop(i, None); self.tail.pop(i, None); self.forget(i); continue
             for u, s in enumerate(e.frames[i][1::2]):
                 mujoco.mj_setState(m, d, s, mujoco.mjtState.mjSTATE_FULLPHYSICS)
                 if self.knife: d.eq_active[:] = e.blade.on[i] > .5
@@ -72,6 +72,7 @@ class Watch:
                 else: vel = np.zeros(m.nbody)
                 self.was[i] = pos, ang, vel, d.qvel.copy()
                 if self.knife: self.blade(i, ang, ang[22])
+            self.tail[i] = [s.copy() for s in e.frames[i][-4:]]      # a knock at the very end only shows in the next step
         if self.knife:
             now = e.broken()
             for i, w in np.argwhere(now & ~self.cuts): self.last[i] = self.last[i, w] = int(e.t[i])       # a fresh slice tips over by itself, that's real
@@ -86,8 +87,8 @@ class Watch:
 
     def bumped(self, i, u, b, touched):
         """a knock can be shorter than the moments we look at, so look at the ones in between too"""
-        m, D = self.m, self.spare; F = self.e.frames[i]; end = 2 * u + 2; ok = set(touched) | {self.me}
-        for s in F[max(0, end - 4):end]:
+        m, D = self.m, self.spare; F = [*self.tail.get(i, []), *self.e.frames[i]]; end = len(F) - 6 + 2 * u; ok = set(touched) | {self.me}
+        for s in F[max(0, end - 6):end]:
             mujoco.mj_setState(m, D, s, mujoco.mjtState.mjSTATE_FULLPHYSICS)
             if self.knife: D.eq_active[:] = self.e.blade.on[i] > .5
             mujoco.mj_forward(m, D)

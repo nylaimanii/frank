@@ -305,6 +305,16 @@ CHANGES = [
          tell="His best version, 400 tries of the full real cut per food: tomato 84%, pickle 73%, lettuce 66%. When the lettuce starts out of reach it's 48%.",
          did="45% of today's practice is lettuce now, 30% pickle and 25% tomato. The test still asks all three the same amount.", kind="how he practises",
          before="lettuce 66%, pickle 73%, tomato 84%", after="all three together: 77% on average of 8 quizzes, about 25 minutes later, and 80.6% for a new best version", worked="yes, up from 73%"),
+    dict(id="L08-cheeseworks", short=dict(wrong="The cheese got yanked away in the very first moment.", did="He starts from his own stance now, and sees where the cheese has to go.", before="stuck at 30%", after="91% at laying it on, 63% when he gets it himself", worked="yes, on a copy"), lesson=8, title="the cheese works", at="dec 27, 5:48 pm", frog="a copy, taught by agent B, one run",
+         wrong="The practice started in a stance he never uses himself. His legs snapped back to his own stance in the first moment, and the cheese got yanked 5 to 10 cm up.",
+         tell="Agent B held his legs still by hand, and the same starts worked in 85 to 98%.",
+         did="In the new starts his own brain moves the legs. He begins almost done, and the start moves further back by itself each time he gets good at it. He also sees which way the cheese has to go, how it lies, and if he let go of it.", kind="better starts and senses",
+         before="stuck at 30 to 33% on the second small step, two runs", after="laying it on 91%, bringing it over 85%, getting it himself 63%, still learning. The flip stayed at 84%, the shaker is at 43% in this quiz", worked="yes, one run so far"),
+    dict(id="L08-knob", short=dict(wrong="Our checker thought the stove knob moved by itself.", did="It was his own hands bumping it. We fixed the checker.", before="73% of the flips counted as clean", after="90%", worked="yes"), lesson=8, title="the knob didn't move by itself, he bumped it", at="dec 27, 5:48 pm", frog="the checker for real life rules",
+         wrong="The checker said the stove knob moved by itself in many flips.",
+         tell="Agent B followed two tries closely: his hand hits the knob, just before the moment the checker looked at.",
+         did="The checker looks at the moments just before, too.", kind="fixing the checker",
+         before="grab and flip, 60 tries: 92% right, 73% with nothing broken", after="the same 60 tries: 90% with nothing broken", worked="yes"),
 ]
 
 TECH = {

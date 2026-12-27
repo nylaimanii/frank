@@ -25,7 +25,7 @@ class GrillEnv(FrankEnv):
     def make_model(self, film):
         self.things = ["knob"] + self.LOOSE; self.food, self.hinges = list(self.LOOSE), ["knob"]
         self.fd = C.Food(self.n0); self.job = np.zeros(self.n0, int); self.idle = np.zeros(self.n0, int); self.good_ = np.zeros(self.n0, bool); self.did = np.zeros(self.n0, bool); self.level = np.full(self.n0, 10.)
-        self.lies = np.zeros(self.n0, int); self.away0 = np.zeros(self.n0); self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
+        self.lies = np.zeros(self.n0, int); self.away0 = np.zeros(self.n0); self.way = None; self.says = 0; self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
         return objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))})
 
     # ---- where things are
@@ -119,17 +119,28 @@ class GrillEnv(FrankEnv):
 
     # ---- starting a try
     # smaller steps, see STEPS in lessons.py. each one: which moments he starts from, all of them poses his own body got into
-    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], **{round(6 + k / 10, 1): [f"cheese_{k}"] for k in range(1, 7)}, **{round(6.05 + k / 10, 2): [f"cheese_{k}b"] for k in range(1, 6)}, 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
+    KINDS = {1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], 6: ["cheese_way"], 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
              8: ["salt_near", "flip_near", "cheese_near", "knob"], 9: ["salt_near", "flip_near", "cheese_near", "knob"]}
     ONE = 8                                      # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
 
+    BACK = 76                                    # the cheese's way down: that many moments (.04 s) before letting go is the very start of it
+    def how_far(self, i):
+        """laying the cheese on, learned backwards: when more than 60% of his furthest starts work, they move two moments further back"""
+        if self.way is None: self.way = [], 2, np.full(self.n0, -1)
+        won, back, k0 = self.way; got = [bool(self.did[e]) for e in i if k0[e] >= .6 * back and self.level[e] == 6]; won += got; k0[i] = -1
+        if len(won) >= 60 and got:
+            rate = np.mean(won[-120:]); self.says = self.says + 1
+            if self.says % 25 == 0 or rate > .6: print(f"    cheese: starts up to {back} moments back, the furthest ones work {rate:.0%}", flush=True)
+            if rate > .6 and back < self.BACK: back += 2; won = []
+            self.way = won[-120:], back, k0
+
     def put_food(self, i):
-        k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; f.pose = self.pose()
+        self.how_far(i); k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; f.pose = self.pose()
         self.s[i, 1 + 21] = 0; lv = np.full(k, float(self.small or 10))
         if self.practice and self.small and self.small > 1:
             # with 30% spread over all of them he forgot the salt while he learned the flip, 79 to 23%. half of it now, and as much of each job he knows
             # and mostly the whole jobs, grabbing it himself included: spread over all their small steps, the flip still fell from 86 to 27% while he learned the cheese
-            old = [s for s in self.KINDS if s < self.small]; jobs = [[s for s in j if s in old] for j in ([3, 3, 3, 3, 2, 1], [5, 5, 5, 5, 4.6, 4.4] if self.small > 5 else [s for s in old if 4 < s < 5], [7, 7, 6.8, 6.7, 6.6, 6.4] if self.small > 6.8 else [s for s in old if 6 < s < 7])]; jobs = [j for j in jobs if j]
+            old = [s for s in self.KINDS if s < self.small]; jobs = [[s for s in j if s in old] for j in ([3, 3, 3, 3, 2, 1], [5, 5, 5, 5, 4.6, 4.4] if self.small > 5 else [s for s in old if 4 < s < 5], [7, 7, 6.8, 6.7, 6] if self.small > 6.8 else [s for s in old if 6 < s < 7])]; jobs = [j for j in jobs if j]
             part = np.array([2., 2., 1.])[:len(jobs)] if self.small < 7 else np.ones(len(jobs)); pick = self.rng.choice(len(jobs), k, p=part / part.sum())
             lv = np.where(self.rng.random(k) < (.5 if self.small > 4 else .3), [self.rng.choice(jobs[j]) for j in pick], lv)       # some tries from the earlier steps, so he doesn't forget them
         self.level[i] = lv
@@ -143,7 +154,10 @@ class GrillEnv(FrankEnv):
         r, f, z = self.rng, self.fd, self.poses; self.eased[e] = True
         kind = kind or r.choice(["salt_near", "salt_held", "salt_over", "flip_near", "flip_held", "cheese_near", "cheese_held", "knob"], p=[.17, .12, .14, .14, .15, .1, .1, .08])
         self.mid[e] = 4 if kind.startswith("cheese") else 3 if kind[-1].isdigit() else 0
-        src = z[{"knob": "flip_near"}.get(kind, kind)]; self.s[e] = src[r.integers(len(src))]
+        src = z[{"knob": "flip_near"}.get(kind, kind)]; j = r.integers(len(src))
+        if kind == "cheese_way":                     # practice: from as far back as he can already do it. quizzes: always the whole way
+            K = z["cheese_way_k"]; j = r.choice(np.flatnonzero(K <= self.way[1] if self.practice and self.small == 6 else K >= self.BACK - 6)); self.way[2][e] = K[j]
+        self.s[e] = src[j]
         q = self.s[e, 1:1 + self.nq]; v = self.s[e, 1 + self.nq:1 + self.nq + self.nv]
         some = lambda lo=.75, hi=1.05: r.uniform(lo, hi)
         def on(): q[21] = 1.0; v[20] = 0; f.pan[e] = 1; f.lit[e] = True
@@ -170,6 +184,15 @@ class GrillEnv(FrankEnv):
         return {k: np.round(np.asarray(getattr(self.fd, k)[x], float), 3).tolist() for k in self.KEEP}
 
     # ---- what he sees
+    def see_board(self):
+        """the cheese: where exactly it has to go, how it lies, if it's moving, and whether he already let go of it. before, he couldn't see how high it was over the patty"""
+        o = np.zeros((self.n, 15)); on = self.job == 4
+        if not on.any(): return o
+        c, p, q = self.loose(3), self.loose(2), self.qpos[:, 3:7]; go = p[:, :3] - c[:, :3]; go[:, 2] += .021; gap = self.chase()[3]
+        o[:, 0:3] = np.clip(unturn(q, go), -.2, .2) * 10; o[:, 3] = np.clip(-go[:, 2], -.05, .15) * 15; o[:, 4] = np.clip(gap, -.02, .2) * 5; o[:, 5] = self.on_patty(); o[:, 6] = gap > .008
+        o[:, 7:10] = unturn(q, C._turn(c[:, 3:], np.tile([0., 0, 1], (self.n, 1)))); o[:, 10:13] = np.clip(unturn(q, self.qvel[:, 39:42]), -1, 1); o[:, 13] = np.minimum(self.lies, CALM) / CALM
+        return o * on[:, None]
+
     def see_more(self):
         i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); o = np.zeros((self.n, len(SEES)))
         o[i, self.job] = 1; k = np.where(self.job == 2, 1, 0); c = self.carry()
