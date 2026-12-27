@@ -80,7 +80,7 @@ class FrankEnv:
         else: self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
         self.nq, self.nv = self.m.nq, self.m.nv
         self.n, self.lesson, self.film = n, lesson, film
-        self.T = int((min(seconds, 10) if small in (1, 5, 7) and lesson == 7 else min(seconds, 15) if small and small < 9 and lesson == 8 else seconds) / DT)
+        self.T = int((min(seconds, 10) if small in (1, 5, 7, 9) and lesson == 7 else min(seconds, 15) if small and small < 9 and lesson == 8 else seconds) / DT)
         self.rng = np.random.default_rng(seed)
         nt = threads or max(1, (os.cpu_count() or 2) - 1)
         self.ds = [mujoco.MjData(self.m) for _ in range(nt)]
@@ -123,7 +123,7 @@ class FrankEnv:
         self.high = np.load(os.path.join(os.path.dirname(__file__), "starts_jar.npy")) if ("jar_lid" in self.things or self.cutting) and practice else None
         if self.cutting and practice: self.high = self.high[self.clear()]
         if self.cutting:                      # moments he really got into with food on his tongue. [food] too far for the knife, [food_in] he just got it in place
-            z = np.load(os.path.join(os.path.dirname(__file__), "starts_food.npz")); self.grips, self.puts = z[self.cutting], z[self.cutting + "_in"]
+            z = np.load(os.path.join(os.path.dirname(__file__), "starts_food.npz")); self.grips, self.puts, self.lets = z[self.cutting], z[self.cutting + "_in"], z[self.cutting + "_let"]
         if self.cutting and small:           # the blade has to start above the food
             h = np.load(os.path.join(os.path.dirname(__file__), "starts_knife.npy")).astype(float); hz = HINGES["knife"]["at"][2]; far = HINGES["knife"]["at"][1] - self.s0[25]
             self.holds = h[hz + far * np.tan(h[:, 22]) - .015 > self.s0[24 + 2] + max(c[0] for c in cooking.CUTS[self.cutting])]
@@ -210,7 +210,7 @@ class FrankEnv:
 
     def good(self):
         """did he do what the lesson asks"""
-        if self.cutting: return np.where(self.level == 1, self.broken().any(1), np.where((self.level == 5) | (self.level == 7), self.rest >= 4, self.slices() >= self.need))      # level 1 is only one cut, all the way through. 5 and 7: he got the food in place and it lies there calmly
+        if self.cutting: return np.where(self.level == 1, self.broken().any(1), np.where(np.isin(self.level, (5, 7, 9)), self.rest >= np.where(self.level == 9, 6, 4), self.slices() >= self.need))      # level 1 is only one cut, all the way through. 5 and 7: he got the food in place and it lies there calmly
         return self.got >= self.goal
 
     def open_now(self):
@@ -248,10 +248,10 @@ class FrankEnv:
     def new_target(self, i):
         k = len(i)
         if self.cutting:
-            self.item[i] = np.where((self.look()["far"][i] < 0) & (self.level[i] != 5) & (self.level[i] != 7), 0, 1)      # the knife, unless the food is out of its reach
+            self.item[i] = np.where((self.look()["far"][i] < 0) & ~np.isin(self.level[i], (5, 7, 9)), 0, 1)      # the knife, unless the food is out of its reach
             self.target[i] = self.spot()[i]
             self.held[i] = 0; new = self.t[i] == 0; self.placed[i[new]] = False; self.rest[i[new]] = 0
-            self.stuck_once[i] = (self.item[i] == 1) & (self.level[i] == 5) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
+            self.stuck_once[i] = (self.item[i] == 1) & np.isin(self.level[i], (5, 9)) & (self.chase()[3][i] < .008)      # no points for touching food that's already on his tongue
             self.best_open[i] = self.open_now()[i]
             return
         if self.opening:
@@ -335,9 +335,9 @@ class FrankEnv:
         # 2: food in place, he grabs the knife himself. 3: he puts the food in place too. 4: everything
         lv = np.full(k, self.small or 4)
         if self.practice and self.small and self.small > 1:      # some tries from the earlier steps, so he doesn't forget them
-            lv = np.where(self.rng.random(k) < .25, 1 if self.small == 8 else self.rng.choice([1, 8] + list(range(2, self.small)), k), lv)      # 8: he already holds the knife too, but it has to be all the cuts, lifting the blade in between
+            lv = np.where(self.rng.random(k) < .25, 1 if self.small == 8 else self.rng.choice([1, 8, 2, 3, 5] if self.small == 9 else [1, 8] + list(range(2, self.small)) + [9] * (self.small == 6), k), lv)      # 8: he already holds the knife too, but it has to be all the cuts, lifting the blade in between
         if self.practice and self.small in (None, 3) and not self.near:      # and some tries where only one of the hard parts counts: 5 slide the food in place, 6 let go of it and cut, 7 fetch it
-            lv = np.where(self.rng.random(k) < FETCH, self.rng.integers(5, 8, k), lv)
+            lv = np.where(self.rng.random(k) < FETCH, self.rng.choice([5, 6, 7, 9], k), lv)
         low = (lv < 4) | (lv == 7) | (lv == 8); easy &= lv == 4; self.eased[i] = low | easy; self.level[i] = lv
         if self.practice:       # practice only: the knife can mostly reach the food as it is. Dragging food without knocking it off the board is hard, that comes a bit at a time
             dx = np.where(~low & (self.rng.random(k) < .75), self.rng.uniform(-.05, .05, k), dx)
@@ -369,8 +369,11 @@ class FrankEnv:
         self.s[np.ix_(i, 24 + 7 * np.arange(len(self.half)))] += dx[:, None]
         j = i[lv == 5]; self.eased[j] = True       # the food is out of reach and already on his tongue. moments he really got into, held still for a second, see starts_food.npz
         if len(j): self.s[j, 1:] = self.grips[self.rng.integers(0, len(self.grips), len(j)), 1:]
-        j = i[lv == 6]; self.eased[j] = True       # the same, but he just got it in place
+        j = i[(lv == 6) | (lv == 9)]; self.eased[j] = True       # the same, but he just got it in place
         if len(j): self.s[j, 1:] = self.puts[self.rng.integers(0, len(self.puts), len(j)), 1:]
+        if self.practice:       # practice only: half of them start just after a calm letting go (moments made by hand, not his own), so he finds out that's a good place to be. he held on forever before
+            j = j[self.rng.random(len(j)) < .5]
+            if len(j): self.s[j, 1:] = self.lets[self.rng.integers(0, len(self.lets), len(j)), 1:]
         self.seen = None
 
     def scatter(self, i, yaw):
@@ -514,13 +517,13 @@ class FrankEnv:
             finished = self.opened.all(1)
         if self.cutting:
             see = self.look(); want = np.where(see["far"] < -.005, 0, np.where(see["far"] > 0, 1, self.item))
-            fetch = (self.level == 5) | (self.level == 7); lies = want == 0; want = np.where(fetch, 1, want)       # when only getting the food in place counts, it stays the target until it really lies there
+            fetch = np.isin(self.level, (5, 7, 9)); let = self.level == 9; lies = want == 0; want = np.where(fetch, 1, want)       # when only getting the food in place counts, it stays the target until it really lies there
             swap = np.flatnonzero((want != self.item) & ~hit)
             # it was out of reach, and now it's lying in place, not just swinging past it
             slow = np.exp(-(np.linalg.norm(see["chunk"][:, :3] - self.food0, axis=1) / DT / .2) ** 2)
             new = lies & (slow > .37) & ~self.placed; self.placed |= new
-            self.rest = np.where(self.placed & lies & (slow > .37), self.rest + 1, 0)
-            r += fetch * (PUT * new + .3 * lies * slow + 30 * (self.rest == 4))       # finishing has to be worth more than holding it there
+            free = ~let | (self.sticky < .3) | (self.chase()[3] > .008); self.rest = np.where(self.placed & lies & (slow > .37) & free, self.rest + 1, 0)      # 9: he has to let go of it too, and it stays there
+            r += fetch * (PUT * new * ~let + .3 * lies * slow * np.where(let, 1 - self.sticky, 1) + 30 * (self.rest == np.where(let, 6, 4))) - 2. * let * lies * self.sticky * (self.chase()[3] < .02)       # finishing has to be worth more than holding it there
             stuck = np.linalg.norm(self.tongue()[1] - see["chunk"][:, :3], axis=1) < self.fat + .035
             r -= .4 * self.sticky * ((self.level == 6) & (self.item == 0) & stuck & (self.held == 0))            # it's in place: let go of it, the knife is next
             # knocking the food out of the knife's reach costs more than he can earn by getting it back, or he'd do it on purpose
@@ -530,7 +533,7 @@ class FrankEnv:
             self.target[:] = self.spot()
             gone = (see["chunk"][:, 2] < cooking.TOP - .05) | (np.abs(see["chunk"][:, 0] + 1.1) > .5)      # he threw it off the board
             if self.practice:       # practice only: on the small steps where the food starts in place, a try is over a second after he lost it. He used to spend 80% of his practice dragging it around
-                self.lost_for = np.where((self.item == 1) & ((self.level == 2) | (self.level == 8)), self.lost_for + 1, 0); gone |= self.lost_for > 25; self.lost_for[gone] = 0
+                self.lost_for = np.where((self.item == 1) & np.isin(self.level, (2, 6, 8)), self.lost_for + 1, 0); gone |= self.lost_for > 25; self.lost_for[gone] = 0
             r -= 5 * gone; finished = self.good() | gone; r += 20 * self.good()
         if self.long: finished = self.after(hit, r)
         if self.game:

@@ -194,6 +194,11 @@ CHANGES = [
          tell="Quizzes of 201 tries on step 2, for about 20 minutes.",
          did="Let the edge hold sideways while it's on the board.", kind="the knife",
          before="the real frank without it, same time: 56 to 64%", after="with it: 54 to 67%", worked="no real difference, not used"),
+    dict(id="L07-letgo", lesson=7, title="he never let go of the food", at="dec 27, 8:50 am", frog="copies first, then the real frank",
+         wrong="Once the food was in place he held on to it with his tongue until time ran out. In the quiz he never let go, not once.",
+         tell="His wish to hold on was so strong that practising never made him try anything else. The bit of luck in his practice changed 25 times a second, and letting go takes about ten loose moments in a row. By hand we could let go cleanly in up to 33% of the tries, so it was possible.",
+         did="Letting go is its own small step now: the food is in place, he lets go, and it has to stay there. In practice his stickiness varies in longer stretches, holding on costs points once the food lies right, and half the practice tries start just after letting go. Those moments were made by hand. In the quiz the food is always still on his tongue.", kind="a smaller step and how he practises",
+         before="0% on every quiz, on four copies with other fixes", after="0, 0, 0, 0, 3, 84, 85% on a copy, in about 25 minutes. The next step, let go and cut, was at 17% on its first quiz", worked="yes on the copy, and now it's on the real frank. the copy without the small step stayed at 0%"),
 ]
 
 TECH = {

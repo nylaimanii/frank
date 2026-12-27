@@ -32,6 +32,8 @@ TWICE = (10, 100, 1000, 3000)       # two different tries of these
 QUIZ = 201                   # tries in a quiz. it was 48 until dec 27, and then 10 points up or down could just be luck
 
 
+HOLD = int(os.environ.get("FRANK_HOLD", 10))
+
 def test(brain, lesson, n=48, seed=12345, step=None):
     """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping. step = a smaller step of the lesson, None = all of it"""
     if lesson == 7:                      # three rooms side by side, one per food. if the step is about one food, all three have that one
@@ -164,14 +166,20 @@ def main():
     again_please = RUNS / "restart"            # `touch runs/restart` = please start over with the new code after the next save
     again_please.unlink(missing_ok=True)
     it, best, best_at, warned = 0, 0., steps, False
-    last_live = 0.
+    last_live = 0.; wob = None
     early = [k for k in EARLY if k > attempts - since]
+    loose = None
     while True:
+        if lesson == 7 and step == 4.75 and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
+        loose = step
         O, A, L, R, D, V = [], [], [], [], [], []
         for _ in range(H):
             o = torch.from_numpy(env.obs())
             with torch.no_grad():
                 dist = brain.dist(o); a = dist.sample()
+                if HOLD > 1 and (lesson > 7 or lesson == 7 and (step or 9) >= 4.75):          # the variety in how sticky his tongue is lasts HOLD moments, not one. letting go takes about ten loose moments in a row, he never got there by luck
+                    new = torch.rand(len(o)) < 1 / HOLD; wob = torch.where(new, torch.randn(len(o)), wob) if wob is not None and len(wob) == len(o) else torch.randn(len(o))
+                    a[:, 14] = dist.mean[:, 14] + dist.stddev[:, 14] * wob
                 L.append(dist.log_prob(a).sum(-1)); V.append(brain.value(o))
             r, fail, timeout, _ = env.step(a.numpy())
             r = torch.from_numpy(r.astype(np.float32))
