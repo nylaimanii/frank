@@ -120,6 +120,8 @@ def main():
         try: return json.loads((RUNS / "best.json").read_text())
         except (OSError, ValueError): return {}
 
+    last4 = []
+
     def keep_best(rate):
         """a new best has to win twice, on two different sets of tries, so luck doesn't count"""
         nonlocal low
@@ -129,8 +131,10 @@ def main():
             if two > old:
                 shutil.copy(SAVE, RUNS / "best.tmp"); (RUNS / "best.tmp").rename(RUNS / f"brain_best_{key}.pt")
                 b[key] = dict(rate=round(float(two), 3), steps=steps, attempts=attempts, t=time.time()); (RUNS / "best.json").write_text(json.dumps(b, indent=1)); note("new best", rate=round(float(two), 3), before=old)
-        low = low + 1 if old and rate < old - .10 else 0
-        if low >= 3:              # clearly worse three quizzes in a row: back to the best one, never build on a worse frank
+        last4[:] = [key] + (last4[1:] + [rate])[-4:] if last4 and last4[0] == key else [key, rate]
+        low = low + 1 if old and rate < old - .10 else 0; four = last4[1:]
+        if low >= 3 or old and len(four) == 4 and np.mean(four) < old - .09:              # clearly worse three quizzes in a row, or on average of the last four: back to the best one, never build on a worse frank
+            last4.clear()
             ck = torch.load(RUNS / f"brain_best_{key}.pt", weights_only=True); grow(ck, brain); brain.load_state_dict(ck["brain"]); opt.load_state_dict(ck["opt"])
             low = 0; note("went back to his best", rate=round(float(rate), 3), best=old); save()
 

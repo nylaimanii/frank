@@ -285,16 +285,21 @@ CHANGES = [
          tell="His learning rate was almost at the lowest we allow.",
          did="The copy had to keep at least 15% variety in every move, instead of 8%.", kind="tests on copies",
          before="the real frank averaged 68% in the same time", after="60% on average of 6 quizzes", worked="no"),
-    dict(id="L07-seefood", short=dict(wrong="With the knife in his grip he couldn't see the food at all.", did="Now he sees where it is, how it lies and which way it has to go.", before="71% on average", after="74% on average on a copy, and climbing", worked="looks good, one copy so far"), lesson=7, title="he couldn't see the food while he held the knife", at="dec 27, 3:43 pm", frog="a copy first, then the real frank",
+    dict(id="L07-seefood", short=dict(wrong="With the knife in his grip he couldn't see the food at all.", did="Now he sees where it is, how it lies and which way it has to go.", before="71% on average", after="74% on average on a copy, and climbing", worked="yes on a copy, not yet on the real frank"), lesson=7, title="he couldn't see the food while he held the knife", at="dec 27, 3:43 pm", frog="a copy first, then the real frank",
          wrong="He only saw the thing he was after. With the knife in his grip he didn't see the food, only how far the next cut was to the side. And he never saw that the food was moving, or that it lay off its line. So he sat still next to food that was 1 cm wrong, because from what he saw nothing was wrong. That was our mistake.",
          tell="After more than an hour at about 70%, and four tests that changed how he learns and didn't help, we looked at what he sees in the tries where he gets stuck.",
          did="He now sees where the food is, how it lies, if it moves, and which way it has to go to lie right. His body, the food and the test are the same.", kind="what he sees",
-         before="the real frank: 70.8% on average of 5 quizzes", after="the copy: 73.7% on average of its last 5, after 20 minutes of learning what the new senses mean", worked="looks like it, one run so far. The real frank has it now"),
+         before="the real frank: 70.8% on average of 5 quizzes", after="the copy: 73.7% on average of its last 5, after 20 minutes of learning what the new senses mean", worked="yes on the copy, 76.5% on 603 tries after 35 minutes. The real frank got worse with it at first, see further down"),
     dict(id="L07-fourtests", short=dict(wrong="He stayed at about 70%.", did="Copies tried a wider brain, a faster sense of how a try is going, and averaging his recent brains.", before="71% on the real frank", after="68%, 71% and no difference", worked="no"), lesson=7, title="a wider brain and two other ideas", at="dec 27, 3:43 pm", frog="copies, one run each",
          wrong="He stayed at about 70% on the full real cut.",
          tell="His quizzes went up and down between 63 and 74%.",
          did="One copy got a brain about three times as big. One learned faster how well a try is going. For one we averaged its recent brains into one.", kind="tests on copies",
          before="the real frank: 71% on average in the same 25 minutes", after="wider brain 68%, faster sense 71%. The averaged brain 70% against 70% for the plain one, 603 tries each", worked="no"),
+    dict(id="L07-goback", short=dict(wrong="He got worse for half an hour after he could see the food.", did="He went back to his best version, and going back is quicker now.", before="70% before", after="63% while he was worse, 74% for his best version", worked="not measured yet"), lesson=7, title="he got worse and went back to his best", at="dec 27, 4:17 pm", frog="the real frank",
+         wrong="A copy got better with the new senses, 76.5% on 603 tries. The real frank got worse with the same change: about 63% for half an hour. We don't know why for sure.",
+         tell="His quizzes: 79, 66, 64, 59, 67, 67, 62, 68, 61, 64, 59%.",
+         did="At 4:11 pm he went back to his best version by himself. That was too late, one lucky quiz in between had started the count over. Now the average of his last four quizzes counts too. We quizzed that best version again: 74% on 603 tries. He keeps the new senses and learns them again from there.", kind="undoing what made him worse",
+         before="about 63%", after="not measured yet", worked="not checked yet"),
 ]
 
 TECH = {

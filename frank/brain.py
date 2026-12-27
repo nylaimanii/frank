@@ -5,6 +5,7 @@ import torch
 import torch.nn as nn
 
 
+FLOOR = float(os.environ.get("FRANK_FLOOR", 5e-5))      # the smallest learning rate
 BOUND = float(os.environ.get("FRANK_BOUND", .02))       # 0 = like before dec 27
 
 
@@ -91,6 +92,6 @@ def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=floa
                 kls.append(((ratio - 1) - (nlp - lp[idx])).mean().item())
     kl = sum(kls) / len(kls)
     for g in opt.param_groups:   # keep learning steps a sane size
-        if kl > target_kl * 2: g["lr"] = max(5e-5, g["lr"] / 1.5)
+        if kl > target_kl * 2: g["lr"] = max(FLOOR, g["lr"] / 1.5)
         elif kl < target_kl / 2: g["lr"] = min(1.5e-3, g["lr"] * 1.3)
     return kl
