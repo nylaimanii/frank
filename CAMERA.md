@@ -78,3 +78,4 @@ From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
 - **`shoulder` for the fridge.** The food shows up as the door swings open. It's bad for the stove, his head covers the knob.
 - **Don't use `fridge` for him opening the door.** That camera hides the door, so it looks open before he's opened it.
 - The rough cut uses the 30 second time lapses (`_short`), the lesson videos use the full ones (`_tries`).
+- **`board` for anything he cuts, `pan` for anything he cooks.** They sit still behind the counter: the food is in front and his face is behind it. He's allowed to duck out of the picture, the food is what matters.

@@ -27,7 +27,7 @@ export async function film(p, { id, shot = 'wide', from = 0, to, at, slow = 1, z
   const v = p.viewportSize(); if (v.width !== width || v.height !== height) await p.setViewportSize({ width, height });
   const cut = at == null && to == null ? undefined : { from: Math.max(0, from), to, at }; if (cut) for (const k in cut) if (cut[k] == null) delete cut[k];
   const dur = await p.evaluate(([i, s, z, k]) => window.film.load(i, s, z, k), [id, shot, zoom, cut]), c = await p.evaluate(s => window.film.check(s), shot);
-  if (MOVES.includes(shot) && shot !== 'spot' && (c.lost > .1 || c.hidden > .2)) { console.log(`${shot} would lose him in ${id}, using lock`); await p.evaluate(() => window.film.use('lock')); }
+  if (MOVES.includes(shot) && !['spot', 'board', 'pan'].includes(shot) && (c.lost > .1 || c.hidden > .2)) { console.log(`${shot} would lose him in ${id}, using lock`); await p.evaluate(() => window.film.use('lock')); }
   from = Math.max(0, from); to = Math.min(dur, to ?? dur); const n = Math.max(1, Math.round((to - from) * slow * FPS));
   const dir = file ? path.dirname(file) : path.join(OUT, id.slice(0, 3)); fs.mkdirSync(dir, { recursive: true });
   const out = file ?? path.join(dir, name ?? `${id}_${shot}${slow > 1 ? '_slow' : ''}.mp4`), tmp = out.replace(/\.mp4$/, '.part.mp4');

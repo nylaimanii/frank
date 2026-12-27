@@ -18,7 +18,7 @@ WORKERS = 3
 FORCE = False       # film even if the file is there
 LOOK = hashlib.sha1(b"".join((ROOT / "web" / f).read_bytes() for f in ("camera.js", "stage.js", "frank.js", "acting.js", "kitchen.js", "film.html", "style.css"))).hexdigest()
 SAY = dict(lock="still camera", spot="same frame every time", push="slow push in", crash="still, then a fast zoom", whip="whips over to him", follow="follows him", face="close on his face",
-           low="floor level", wide="whole kitchen", top="from above", orbit="slow arc", pov="what he sees", shoulder="over his shoulder", counter="from the worktop", plate="from behind the plate", fridge="from inside the fridge")
+           low="floor level", wide="whole kitchen", top="from above", orbit="slow arc", pov="what he sees", shoulder="over his shoulder", counter="from the worktop", board="from behind the cutting board", pan="from behind the stove", plate="from behind the plate", fridge="from inside the fridge")
 
 
 def clip(run, shot, a, z, facts, at=None, slow=1, tall=False, zoom=1):
@@ -61,7 +61,7 @@ def lesson_cut(clips, L):
     for e in main:
         if e["type"] in ("fail", "almost"): out += both(mine, e, n); n += 1
         elif e["type"] == "progress" and "before_after" not in e["file"] or "_gets_it_" in e["file"]: out.append(used(e))
-    return out + [used(e) for e in main if e["type"] == "time lapse"] + [c for e in main if e["type"] == "win" and "_gets_it_" not in e["file"] for c in (both(mine, e, 0) if "_step_" in e["file"] else [used(e)])]
+    return out + [used(e) for e in main if e["type"] == "time lapse"] + [c for e in main if e["type"] == "win" and "_gets_it_" not in e["file"] for c in (both(mine, e, 0) if "_step_" in e["file"] or "_cut_" in e["file"] else [used(e)])]
 
 
 def fail_reel(clips, moments):

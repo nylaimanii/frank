@@ -21,7 +21,7 @@ TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with th
 ANGLE = dict(
     wide="whole counter and all of frank, so you can see what he's trying to do", follow="moves with him, so the target and the edge stay in the picture", lock="the camera doesn't move, so all the movement is his",
     low="floor level, because that's where he falls", face="close, for his reaction", top="from above, so you can see the path he takes", orbit="slow arc, to see him from more sides",
-    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are", counter="from the worktop, down at him", shoulder="from behind him, so you see what he's working on")
+    spot="same spot every time, so he's the only thing that changes", push="moves in slowly and ends on his face", crash="stays still for the fall, then goes in close", pov="from where his eyes are", counter="from the worktop, down at him", shoulder="from behind him, so you see what he's working on", board="right behind the cutting board, so the food is in front and he's behind it", pan="right behind the stove, so the pan is in front and he's behind it")
 ONE = dict(first_ever="the first try ever", day_one="first try at a new lesson", passed="the run where he passed")
 STEPS = [(1, "get the food out of the fridge", 5), (2, "chop the lettuce, slice the tomato", 7), (3, "open the jar, get a whole pickle out, slice it", 7), (4, "turn on the stove", 6), (5, "salt and pepper on both sides of the patty", 8),
          (6, "cook the patty, flip it, melt the cheese", 8), (7, "toast both buns, cut side down", 9), (8, "ketchup on one bun, mustard on the other", 9), (9, "stack it", 10), (10, "put the burger on the plate", 10)]
@@ -46,11 +46,12 @@ OPEN = dict(fridge_door="the fridge", jar_lid="the pickle jar", knob="the stove"
 
 
 KNIFE = {}
+REAL_CUTS = lambda run: "chop" in ((run.get("food") or [{}])[-1] or {})      # B's new cutting, where the blade has to go all the way through. older recordings don't have it
 
 
 def knife(r):
-    """Which food was on the board, and did he finish it. The recorder makes his face happy at the end only if he did."""
-    if r["id"] not in KNIFE: run = fails.load(r["id"]); KNIFE[r["id"]] = next((k.rsplit("_", 1)[0] for k in run["props"] if k.endswith("_0")), "food"), r["end"] == "time" and run["feel"][-1] == "happy"
+    """Which food was on the board, did he finish it, and is it the new cutting. The recorder makes his face happy at the end only if he did."""
+    if r["id"] not in KNIFE: run = fails.load(r["id"]); KNIFE[r["id"]] = next((k.rsplit("_", 1)[0] for k in run["props"] if k.endswith("_0")), "food"), r["end"] == "time" and run["feel"][-1] == "happy", REAL_CUTS(run)
     return KNIFE[r["id"]]
 
 
@@ -68,7 +69,7 @@ def result(r):
         did = [OPEN.get(e.get("what"), "something") for e in r["events"] if e["type"] == "reached"]
         return f"He opens {', then '.join(did) or 'nothing'}. " + ("That ends the try." if len(did) > 1 else dict(time="He's still going when the time runs out.", out="It ends with him going off the kitchen.", stuck="It ends with him upside down.").get(r["end"], ""))
     if r["lesson"] == 7:
-        food, good = knife(r); n = sum(e["type"] == "reached" for e in r["events"]); end = r["events"][-1]["t"]
+        food, good, _ = knife(r); n = sum(e["type"] == "reached" for e in r["events"]); end = r["events"][-1]["t"]
         did = f"He makes {n} cut{'s' * (n != 1)} in the {food}. " if n else f"He doesn't cut the {food}. "
         return did + ("That's enough, so the try ends." if good else "It ends with him upside down." if r["end"] == "stuck" else "It ends with him going off the kitchen." if r["end"] == "out" else f"The {food} goes off the board, so the try ends." if end < 29 else "He's still going when the time runs out.")
     if r["lesson"] == 6:
@@ -93,7 +94,7 @@ def moment(r, key, type_, title, what, why, a=0, z=None, at=None, alts=(), watch
     for shot, slow, adds in [("wide", 1, ""), *alts]:
         job = dict(id=r["id"], shot=shot, to=z, slow=slow, **{"from": a}); at is not None and job.update(at=at); wide = shot == "wide"
         out.append(dict(file=f"L{r['lesson']:02d}/{mid}_{'slow' if slow > 1 else shot}.mp4", moment=mid, wide=None if wide else f"L{r['lesson']:02d}/{mid}_wide.mp4", group=BY_ID[r["lesson"]]["title"], type=type_,
-                        title=title if wide else f"{title}, {'slow motion' if slow > 1 else 'his face' if shot == 'face' else 'from the floor' if shot == 'low' else 'over his shoulder' if shot == 'shoulder' else 'from the worktop' if shot == 'counter' else 'from above'}", what=what if wide else what + " Same seconds as the wide.",
+                        title=title if wide else f"{title}, {'slow motion' if slow > 1 else 'his face' if shot == 'face' else 'from the floor' if shot == 'low' else 'over his shoulder' if shot == 'shoulder' else 'from the worktop' if shot == 'counter' else 'close on the food' if shot in ('board', 'pan') else 'from above'}", what=what if wide else what + " Same seconds as the wide.",
                         why=why if wide else adds, watch=[dict(w, t=round(w["t"] * slow, 1)) for w in see], lesson=r["lesson"], tries=tries(r), angle=shot, angle_why="slowed down 4 times, only as a replay after the wide" if slow > 1 else ANGLE[shot],
                         slow=slow, speed=None, posed=False, fact=None, step=None, extra=extra, best=best, secs=round((z - a) * slow, 1), run=r["id"], job=job))
     return out
@@ -105,7 +106,7 @@ FACE, LOW, TOP = ("face", 1, "His reaction."), ("low", 1, "The fall looks big fr
 # things he does with one prop. what -> (key, title, what happens, which burger step it belongs to, alternates)
 DOES = dict(jar_lid=("jar", "opening the pickle jar", "He sticks his tongue to the lid and pulls it off the jar.", "The start of burger step 3. He can open the jar, but he can't get the pickle out yet.", [("low", 1, "You can see his tongue stick to the lid."), ("shoulder", 1, "What he sees while he does it.")]),
             fridge_door=("fridge", "opening the fridge", "He pulls the fridge door open.", "The start of burger step 1. He can open the fridge, but he can't take the food out yet.", [("shoulder", 1, "You can see the food inside when the door swings open."), ("face", 1, "His face right at the handle.")]),
-            knife=("knife", "using the knife", "He pulls the knife down with his tongue and it cuts the food.", "Part of burger step 2 or 3, depending on the food.", [("face", 1, "You can see his tongue on the handle."), ("counter", 1, "From the worktop, looking down at him.")]),
+            knife=("knife", "using the knife", "He pulls the knife down with his tongue and it cuts the food.", "Part of burger step 2 or 3, depending on the food.", [("board", 1, "Right behind the cutting board, so you see the blade, the food and his face.")]),
             knob=("stove", "turning on the stove", "He turns the knob and the burner comes on.", "This is burger step 4.", [("face", 1, "You can see his tongue on the knob, and the fire."), ("counter", 1, "From the worktop, looking down at him.")]))
 
 
@@ -120,6 +121,17 @@ def does(r):
             if e["what"] == "knob": out[-len(alts) - 1]["step"] = 4
     for e in out:
         if e["wide"]: e["angle_why"] = e["why"][:1].lower() + e["why"][1:].rstrip(".")
+    return out
+
+
+def cuts(runs):
+    """The best real cut of each food, wide first, then his face. Best = highest score of the first five tries where he finishes that food."""
+    out = []
+    for food in ("tomato", "lettuce", "pickle"):
+        ok = [r for r in runs if knife(r)[0] == food and knife(r)[1] and knife(r)[2]][:5]
+        if not ok: continue
+        r = max(ok, key=lambda r: r["total"]); t = [e["t"] for e in r["events"] if e["type"] == "reached"][-1]
+        out += moment(r, f"cut_{food}", "win", f"cutting the {food}", f"He pulls the blade down through the {food} with his tongue.", f"The best cut of the {food} so far.", t - 1.5, t + 2, None, [("board", 1, "Right behind the cutting board, so you can see the blade go through.")], [dict(t=round(min(t, 1.5), 1), see="the blade going through")])
     return out
 
 
@@ -167,6 +179,7 @@ def lesson_set(L, runs, moments):
             t = hit[-1] if L == 7 else hit[goal - 1]; z = min([t + 1.5, *(b - .1 for b in bad if b > t)]); a = max(0, hit[0] - 2)
             out += moment(r, "gets_it", "win", "the first recording of him getting it", f"He {'opens the fridge and the pickle jar' if L == 5 else 'turns the stove on' if L == 6 else f'finishes cutting the {knife(r)[0]}' if L == 7 else ('grabs ' if L == 4 else 'reaches ') + str(goal) + (' things' if L == 4 else ' targets') + ' in a row'}{'' if L == 7 else ' without falling'}, which is what this lesson asks for. {earlier(L, goal, r)}", "The first recording where he does what the lesson asks.", a, z, None, [("face", 1, "You can see his tongue on what he's using.")] if L >= 7 else [], [dict(t=round(t - a, 1), see="both are open" if L == 5 else "the burner comes on" if L == 6 else "the last cut" if L == 7 else f"target number {goal}")]); break
     else: missing.append("a recording of him getting it")
+    if L == 7: out += cuts(runs)
     if done:
         p = done[-1]; out += does(p); out += moment(p, "whole", "win", f"good at {T}", f"He passes the lesson. {result(p)}", "Shows he learned it. Long and simple, so it's good to talk over.", alts=[("low", 1, "Closer, to see how he moves now.")] + ([TOP] if L in (2, 3) else []))
         e = base(p, f"L{L:02d}/L{L:02d}_before_after", "progress", "before and after", f"Try {tries(first):,}, then try {tries(p):,}, from the same spot.", "The whole lesson in a few seconds."); x = min(5, first["seconds"])
@@ -342,7 +355,7 @@ def main():
         if e["lesson"] in (5, 6, 7) and e["type"] != "time lapse" and e["group"] != "frank the chef":             # no targets in these, just things to open or turn
             did, goal, after = {5: ("He gets one open", "what he has to open", "right after opening something"), 6: ("He turns the stove on", "the stove knob", "right after turning on the stove"), 7: ("He makes a cut", "the knife", "right after making a cut")}[e["lesson"]]
             for k in ("title", "what", "why"): e[k] = e[k] and e[k].replace("He gets to the target, looks happy", did + ", looks happy").replace("right after a target", after).replace("reaching the target", goal).replace("the target", goal)
-    keep = worth_it(runs, moments); want = [e for e in want if (FOOT / e["file"]).exists() or e["posed"] or "job" not in e or (e["moment"] in keep or any(k in e["moment"] for k in ("_gets_it", "_step_", "_almost_"))) and (e["wide"] is None or good(e))]
+    keep = worth_it(runs, moments); want = [e for e in want if (FOOT / e["file"]).exists() or e["posed"] or "job" not in e or (e["moment"] in keep or any(k in e["moment"] for k in ("_gets_it", "_step_", "_almost_", "_cut_"))) and (e["wide"] is None or good(e))]
     fresh = set(); seen = sum(1 for _ in open(ROOT / "runs" / "index.jsonl"))
     there = lambda e: (FOOT / e["file"]).exists() and (a.refilm is None or a.refilm not in e["file"] or e["file"] in fresh)
     sig = lambda e: [piece(*p).name for p in e["parts"]]; strip = lambda e: {k: v for k, v in e.items() if k not in ("job", "parts", "sig", "plan", "best")}
@@ -392,13 +405,13 @@ def worth_it(runs, moments):
 def good(e):
     """The really good moments, the only ones that get another angle: the best fail of a lesson, his close ups, and the try where he passes."""
     if e["extra"]: return False
-    return e["best"] or "_step_" in e["moment"] and e["angle"] == "face" or e["moment"].endswith("_passed_whole") and e["angle"] == "low" or "_gets_it" in e["moment"]
+    return e["best"] or "_step_" in e["moment"] and e["angle"] in ("face", "board") or e["moment"].endswith("_passed_whole") and e["angle"] == "low" or "_gets_it" in e["moment"] or "_cut_" in e["moment"]
 
 
 def order_of(e, by, runs):
     """Nyla's order: newest tries, best fails, first time he does something new, then the other angles, then everything else."""
     r = by.get(e["run"]); now = runs[-1]["lesson"]; new = r and r["id"] in {x["id"] for x in runs[-12:]}
-    stage = 6 if e["posed"] else 0 if new and e["wide"] is None and e["moment"].endswith("_whole") else 5 if e["extra"] else 4 if e["wide"] else 1 if e["type"] == "fail" else 2 if "_gets_it" in e["moment"] or "_step_" in e["moment"] else 3
+    stage = 6 if e["posed"] else 0 if new and e["wide"] is None and e["moment"].endswith("_whole") else 5 if e["extra"] else 4 if e["wide"] else 1 if e["type"] == "fail" else 2 if any(k in e["moment"] for k in ("_gets_it", "_step_", "_cut_")) else 3
     return stage, e["lesson"] != now, -(r["steps"] if r else 0)
 
 

@@ -2,7 +2,7 @@
 // Sim axes: x along the counter, y toward the back, z up. Front of the kitchen is -y, and we always shoot from there,
 // so left stays left. A "cut" is {from, to, at}: the piece being filmed, and the moment it goes wrong.
 export const SHOTS = ['follow', 'wide', 'face', 'low', 'top', 'orbit', 'pov'];                                  // buttons on the page
-export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'counter', 'plate', 'fridge'];      // the camera crew's own
+export const MOVES = ['lock', 'spot', 'push', 'whip', 'crash', 'shoulder', 'counter', 'plate', 'fridge', 'board', 'pan'];      // the camera crew's own
 
 // the intro. the only posed thing we film: how he sits at the end of a run he passed, standing still, facing front, and the camera drifts a little.
 // [what to look at, where the camera is from there, how much fits top to bottom]. all in his own directions: forward, his left, up
@@ -100,6 +100,8 @@ case 'wide': return this.aspect < 1 ? { pos: [p[0] * .9, -4.5, 1.75], at: [p[0] 
       case 'shoulder': { const o = this.front(this.back[i][0] + 14, .85, .42), f = norm([-o[0], -o[1], 0]); return { pos: add(p, o), at: add(p, [f[0] * .22, f[1] * .22, .1]), fov: 40 }; }   // from behind him, onto whatever he's working on
       case 'counter': return { pos: [clamp(p[0] + .35, -1.6, 2.6), .67, .62], at: add(p, [0, 0, .02]), fov: 44 };   // from the worktop, down at him
       case 'plate': { const d = norm([PLATE[0] - p[0], Math.max(.25, PLATE[1] - p[1]), 0]), e = [PLATE[0] + d[0] * .52, Math.min(1.6, PLATE[1] + d[1] * .52), .66], a = add(p, [0, 0, .05]); return { pos: e, at: a, fov: clamp(this.tight(e, a, .9, 1), 14, 44) }; }
+      case 'board': return { pos: [-.5, 1.28, .74], at: [-.99, .66, .4], fov: 40 };                  // bolted down behind the cutting board: the food, the blade, and his face behind them
+      case 'pan': return { pos: [.86, 1.28, .74], at: [.37, .66, .4], fov: 40 };                      // the same, behind the stove
       case 'fridge': return { pos: [-2.18, 1.12, .36], at: [clamp(p[0], -2.3, -2.05), .2, .17], fov: 58, set: 'fridge' };   // only works while he's right in front of it
       default: {                                                                                   // follow: keeps the target in the picture too
         const d = sub(g, p), r = Math.min(1, Math.hypot(d[0], d[1])); return { pos: [p[0] * .95 + .1 + d[0] * .12, p[1] - 1.75 - .45 * r, .56], at: [p[0] + clamp(d[0] * .3, -.45, .45) * (this.aspect < 1 ? .3 : 1), p[1] + .1 + clamp(d[1] * .15, -.2, .2), .14], fov: 34 };
@@ -115,7 +117,7 @@ case 'wide': return this.aspect < 1 ? { pos: [p[0] * .9, -4.5, 1.75], at: [p[0] 
     if (this.tracks[shot]) return this.tracks[shot];
     let a = Array.from({ length: this.n }, (_, i) => { const c = this.raw(shot, i); return { ...c, pos: this.clear(c.pos, c.set) }; });
     if (shot === 'wide' && this.aspect >= 1) a = a.map(() => this.kitchen());
-    const fixed = ['lock', 'spot', 'whip', 'crash', 'push', 'wide'].includes(shot) || shot.startsWith('pose_');
+    const fixed = ['board', 'pan', 'lock', 'spot', 'whip', 'crash', 'push', 'wide'].includes(shot) || shot.startsWith('pose_');
     if (!fixed) { const s = smooth(a.map(c => c.pos), .15); a = a.map((c, i) => ({ ...c, pos: this.clear(s[i], c.set) })); }
     return this.tracks[shot] = a;
   }
