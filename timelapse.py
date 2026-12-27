@@ -136,16 +136,27 @@ def turning(ms, L):
     return sorted(keep, key=lambda m: m["i"]), (end if end is not None else len(ms) - 1)
 
 
-def timeline(ms, L):
+def brief(marks, n, ms):
+    """The short version for the rough cut: the biggest n moments and the last good try, a few seconds of each."""
+    pick = sorted([m for m in marks if m["rank"] >= 0], key=lambda m: m["rank"])[:n]; out = []
+    for m in marks:
+        if m["rank"] < 0: z = ms[m["i"]]["seconds"] - .05; out.append(dict(m, a=max(0, z - 5), z=z, text="the last 5 seconds of " * (z > 5) + m["text"].replace(", start to finish", "")))
+        elif any(m is x for x in pick): out.append(dict(m, a=max(m["a"], m["z"] - 5)))
+    return out
+
+
+def timeline(ms, L, short=False):
     """Every frame of the video as [which try, second in that try], plus the timecodes."""
-    marks, end = turning(ms, L); ms = ms[:end + 1]; at = {m["i"]: m for m in marks}; order = sorted(at); hold = sum(m["z"] - m["a"] for m in marks)
+    marks, end = turning(ms, L); LEAD, TAIL = (4, 2) if short else (globals()["LEAD"], globals()["TAIL"])
+    if short: marks = brief(marks, 4 if L == "journey" else 2, ms)
+    ms = ms[:end + 1]; at = {m["i"]: m for m in marks}; order = sorted(at); hold = sum(m["z"] - m["a"] for m in marks)
     def closeness(i):                                                       # 0 = flying, 1 = right next to a moment
         ahead = min((j - i for j in order if j > i), default=99); behind = min((i - j for j in order if j < i), default=99); k = max(0, 1 - (ahead - 1) / LEAD, 1 - (behind - 1) / TAIL); return k * k * (3 - 2 * k)
     near = {i: closeness(i) for i in range(len(ms)) if i not in at}; slow = [i for i, k in near.items() if k > 0]; fly = [i for i, k in near.items() if k == 0]
-    longest = LIMIT.get(L, 112); quick = .1                                  # a split second: 3 frames, up to 8 when there aren't many tries to show
+    longest = (45 if L == "journey" else 31) if short else LIMIT.get(L, 112); quick = .1                                  # a split second: 3 frames, up to 8 when there aren't many tries to show
     shown = lambda k: quick + (.55 - quick) * k; left = lambda: longest - hold - 1.2 * len(marks) - sum(shown(near[i]) for i in slow)
-    while quick < .27 and hold + 1.2 * len(marks) + sum(shown(k) for k in near.values()) < 75: quick += 1 / FPS
-    budget = left(); room = max(20, int(budget / shown(0)))
+    while not short and quick < .27 and hold + 1.2 * len(marks) + sum(shown(k) for k in near.values()) < 75: quick += 1 / FPS
+    budget = left(); room = max(12, int(budget / shown(0)))
     if len(fly) > room: fly = [fly[round(j * (len(fly) - 1) / (room - 1))] for j in range(room)]
     use = sorted([*fly, *slow, *order]); frames, codes, ids = [], [], []; speed = lambda k: math.exp(math.log(FLY) + (math.log(NEAR) - math.log(FLY)) * k); v = speed(near.get(use[0], 1)); group = None
     def flush():
@@ -190,8 +201,8 @@ def write_codes(f, title, p):
     f.write_text("\n".join([f"# {title}", "", f"Who: {who}. What: {what}. {len(p['ids'])} different tries.", "", *(f"- {l}" for l in lines(p["codes"]))]) + "\n")
 
 
-def best(L):
-    s = tries(L); return timeline(s, L) if s else None
+def best(L, short=False):
+    s = tries(L); return timeline(s, L, short) if s else None
 
 
 def _open(i):
@@ -211,6 +222,6 @@ def tidy(ids):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(); ap.add_argument("--list", required=True); a = ap.parse_args(); L = a.list if a.list == "journey" else int(a.list); p = best(L)
+    ap = argparse.ArgumentParser(); ap.add_argument("--list", required=True); ap.add_argument("--short", action="store_true"); a = ap.parse_args(); L = a.list if a.list == "journey" else int(a.list); p = best(L, a.short)
     if not p: print("not enough tries yet")
     else: print(f"{len(p['frames']) / FPS:.0f} s, {len(p['ids'])} tries, {p['frank']} frank, {p['source']}, {p['moments']} moments"); print("\n".join(lines(p["codes"])))

@@ -131,8 +131,9 @@ def main():
     # the story: his first try, meet him, each lesson then a quiet shot to talk over, the whole journey sped up, the first try again, the burger
     story = [used(e) for e in opening] + get(lambda e: e["posed"])
     for k, c in lessons.items(): story += (c[1:] if k[:2] == "01" else c) + get(lambda e: e["lesson"] == int(k[:2]) and e["angle"] == "low" and e["moment"].endswith("_passed_whole") and not e["extra"])
-    story += get(lambda e: e["group"] == "the whole journey") + [used(e) for e in opening] + fb
-    cuts["rough_cut"] = story
+    story += get(lambda e: e["group"] == "the whole journey" and not e["extra"]) + [used(e) for e in opening] + fb
+    brief = {str(ROOT / "footage" / e["file"].replace("_short.", "_tries.")): e for e in clips if e.get("short")}      # the rough cut gets the short time lapses, the lesson videos keep the full ones
+    cuts["rough_cut"] = story = [used(brief[c["job"]["out"]]) if c["job"]["out"] in brief else c for c in story]
     for k, c in broll(runs).items(): cuts[f"broll/{k}"] = c
     for i, m in enumerate(sorted(moments, key=lambda m: -m["score"])[:10]):
         r = by[m["run"]]; cuts[f"shorts/{i + 1:02d}_{m['run']}_{round(m['t'] * 10)}"] = [clip(r, "follow" if "goes off" in m["facts"] else "push" if m["from"] == 0 and m["t"] < 1.2 else "lock", m["from"], m["to"], m["facts"], at=m["t"], tall=True)]

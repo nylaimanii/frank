@@ -194,13 +194,14 @@ def asked(by):
         e.update(file=f"L{r['lesson']:02d}/{r['id']}_{j['shot']}{'_slow' if slow > 1 else ''}.mp4", wide=f"L{r['lesson']:02d}/{r['id']}_whole_wide.mp4", extra=True, title=f"try {tries(r):,}, {j['shot']}{', slow motion' if slow > 1 else ''}"); e.pop("job"); yield e
 
 
-def tries_lapse(name, title, group, L, key):
+def tries_lapse(name, title, group, L, key, short=False):
     """The real time lapse (timelapse.py), or nothing if there aren't enough tries yet."""
-    p = timelapse.best(key)
+    p = timelapse.best(key, short)
     if not p: return None
     n = len(p["ids"]); e = dict(file=f"timelapse/{name}_tries.mp4", moment=f"{name}_tries", wide=None, group=group, type="time lapse", title=title, lesson=L, tries=p["last"], angle="wide", angle_why="the camera is locked in one spot, so he's the only thing that changes", slow=1, speed="12x, slows to 6x, normal speed for the turning points", posed=False, fact=None, step=None, extra=False, run=None,
                     what=f"{n} different tries flying by, from try {p['first']:,} to try {p['last']:,}. It slows down for {p['moments']} turning points and plays those at normal speed." + ("" if p["frank"] == "first" else " This is a second frank who learned from zero the same way, not the real one."),
                     why="Shows him getting better without anyone explaining it.", watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], secs=round(len(p["frames"]) / 30, 1), frank=p["frank"], timecodes=p["codes"], had=p["had"], source=p["source"], passed=key != "journey" and timelapse.finished(key, p["frank"] == "second"))
+    if short: e.update(file=f"timelapse/{name}_short.mp4", moment=f"{name}_short", title=title + ", short", why="The short one, for the rough cut. The full one has every turning point.", extra=True, short=True)
     e["plan"] = p; return e
 
 
@@ -236,12 +237,13 @@ def main():
     if not runs: return
     lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); by = {r["id"]: r for r in runs}; moments = {r["id"]: fails.find(fails.load(r["id"])) for r in runs}
     missing, sets, laps = {}, [], []; second = fails.index(lapse=True); lapse_ids = {r["id"] for r in second}
+    firsts = lambda x: [(c["first_try"], c["text"]) for c in x.get("timecodes", []) if c["moment"] and c["text"].startswith("first")]
+    def same(e, was):                                                       # only redo it when there's a lot more to show, he passed, or a "first" changed
+        return was and (FOOT / e["file"]).exists() and firsts(was) == firsts(e) and (was.get("frank"), was.get("source")) == (e["frank"], e["source"]) and e["had"] < was["had"] * 1.25 and e["passed"] == was["passed"] and not (a.refilm is not None and a.refilm in e["file"])
     def lap(name, title, group, L, key, old):
-        e = tries_lapse(name, title, group, L, key); f = f"timelapse/{name}_tries.mp4"; was = known.get(f)
-        firsts = lambda x: [(c["first_try"], c["text"]) for c in x.get("timecodes", []) if c["moment"] and c["text"].startswith("first")]
-        if e and was and (FOOT / f).exists() and firsts(was) == firsts(e) and (was.get("frank"), was.get("source")) == (e["frank"], e["source"]) and e["had"] < was["had"] * 1.25 and e["passed"] == was["passed"] and not (a.refilm is not None and a.refilm in f): e = dict(was)      # only redo it when there's a lot more to show, or he passed
-        if e and (a.write and not (FOOT / f).exists()): return old()
-        return [e] if e else old()                                          # the old kind stays up until there are enough tries
+        full, short = (tries_lapse(name, title, group, L, key, s) for s in (False, True))
+        if not full or (a.write and not (FOOT / full["file"]).exists()): return old()      # the old kind stays up until there are enough tries
+        return [dict(known[e["file"]]) if same(e, known.get(e["file"])) else e for e in (full, short) if not (a.write and not (FOOT / e["file"]).exists())]
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
     laps += lap("journey", "the whole journey so far", "the whole journey", None, "journey", lambda: lapse("journey", runs, "the whole journey so far", "the whole journey", None, 60, 90))
