@@ -79,6 +79,17 @@ CHANGES = [
          did="Hung a small pull from the handle, at tongue height. Then made the knife harder to slide, because it shot to the end of the rod whenever he pulled a bit crooked.", kind="the kitchen",
          before="holding the knife {k7[held_before]} of the time", after="{k7[held_after]} of the time, but lined up with the next cut in only {k7[aligned]} of it, before the stiffer slide. With both changes and the same amount of practice: {k7[eq_copy]} finished, against {k7[eq_live]} without, 390 tries each",
          worked="yes. we waited until both had practised equally, because the real frank was improving without it too"),
+    dict(id="L07-switch", lesson=7, title="the real frank gets the new knife", at="dec 26, 9:51 pm, after try {switch[try]:,}", frog="the real frank",
+         wrong="Two things about the old knife. The handle rested so high that he ended up right under it, where his tongue can't point. And it slid so easily that any crooked pull sent it to the end of the rod.",
+         tell="We measured his mouth and tongue on failed tries, and watched where the knife was while he held it.",
+         did="A small pull now hangs from the handle at tongue height, and the knife slides less easily. He still has to walk there, grab it and pull the blade through the food with his own body. Nothing cuts by itself.", kind="the kitchen",
+         before="{switch[old]} of 390 tries with the old knife", after="{switch[first]} right after the switch, because he had never used it. {switch[after]} about 5 frank hours later. Lettuce went from {switch[lettuce_old]} to {switch[lettuce_after]}",
+         worked="yes"),
+    dict(id="L07-count", lesson=7, title="where {breaks[tries]} knife tries go wrong", at="dec 26, about 9:55 pm", frog="a copy of the real frank, right at the knife switch",
+         wrong="We wanted to know why he fails before changing anything else.",
+         tell="{breaks[tries]} tries from a normal start. {breaks[done]} worked. The rest broke at: getting to the knife {breaks[reach]}, holding it {breaks[hold]}, pushing through {breaks[push]}, lining it up {breaks[line]}, food never close enough to the knife {breaks[range]}.",
+         did="Nothing yet, this was only counting. It showed the biggest reason underneath: {breaks[off]} of the failed tries ended with the food off the board, and his sticky tongue was on the food in all {breaks[stuck]}. In {breaks[wrong]} of those he was supposed to be going for the knife. Now we're testing fixes on copies.", kind="finding out why",
+         before="not a change", after="not a change", worked="yes, now we know what to fix"),
 ]
 
 TECH = {
