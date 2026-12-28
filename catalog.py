@@ -12,6 +12,7 @@ footage/clips_hidden.json   everything else we ever filmed. nothing is deleted
 import argparse, fcntl, json
 from pathlib import Path
 import fails, montage
+from frank.jobs import NAMES as JOB_NAMES
 from frank.lessons import BY_ID, LESSONS
 
 ROOT = Path(__file__).resolve().parent
@@ -19,6 +20,7 @@ FOOT = ROOT / "footage"
 KEEP, PICKS = FOOT / ".catalog.json", FOOT / "picks.json"
 GOOD, MOST = 8, 10                  # lowest score that goes up, most clips per lesson
 TOP = "the 10 best moments"
+PASSED = "he passed it: {}"             # these go above everything, nyla wants to see a job the night it passes
 BIG = "lapse_L07"                   # nyla wants this one above everything
 TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt)
 CUT_TRY = 235297                    # last try with the old cutting, where the food came apart before the blade was all the way through
@@ -77,21 +79,29 @@ def copies():
     return out
 
 
+def jobs():
+    """Tries by the one brain that passed a job, by itself. jobpass.py records them. No try number: it isn't practice."""
+    out = {}
+    for f in sorted((ROOT / "runs" / "jobs").glob("*_[0-9][0-9].json")): m = json.loads(f.read_text())["meta"]; out[m["id"]] = dict(m, attempt=0, steps=TONGUE_FIX + 1)
+    return out
+
+
 def rows(p, r):
     """The main clip and the full wide of one pick."""
-    name = f"picks/L{p['lesson']:02d}_{"copy" if r.get("copy") else format(r["attempt"], "06d")}_{p['name']}"; at = p["at"]; secs = round(p["to"] - p["from"], 1); out = []
-    for shot, file, wide in (("near", f"{name}.mp4", None), ("wide", f"{name}_full.mp4", f"{name}.mp4")):
-        job = dict(id=r["id"], shot=shot, at=at, to=p["to"], slow=1, width=1920, height=1080, out=str(FOOT / file), **{"from": p["from"]})
+    name = f"picks/L{p['lesson']:02d}_{"copy" if r.get("copy") else r["job"] if r.get("job") else format(r["attempt"], "06d")}_{p['name']}"; at = p["at"]; secs = round(p["to"] - p["from"], 1); out = []
+    for shot, file, wide, slow in [("near", f"{name}.mp4", None, 1), ("wide", f"{name}_full.mp4", f"{name}.mp4", 1)] + ([("near", f"{name}_slow.mp4", f"{name}.mp4", 4)] if p.get("slowmo") else []):
+        a, b = p["slowmo"] if slow > 1 else (p["from"], p["to"]); secs = round((b - a) * slow, 1)
+        job = dict(id=r["id"], shot=shot, at=at, to=b, slow=slow, width=1920, height=1080, out=str(FOOT / file), **{"from": a})
         if shot == "near" and p.get("cam"): job["cam"] = p["cam"]
-        out.append(dict(file=file, moment=p["name"], wide=wide, group=TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", whole kitchen"), what=p["what"], why=p["why"],
-                        watch=[dict(t=round(at - p["from"], 1), see="the moment")], lesson=p["lesson"], tries=None if r.get("copy") else tries(r), copy=bool(r.get("copy")), angle="wide" if not wide else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
-                        slow=1, speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 and not r.get("copy") else None, job=job))
+        out.append(dict(file=file, moment=p["name"], wide=wide, group=PASSED.format(JOB_NAMES[r["job"]]) if r.get("job") else TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", slow mo" if slow > 1 else ", whole kitchen"), what=p["what"], why=p["why"],
+                        watch=[dict(t=round((at - a) * slow, 1), see="the moment")], lesson=p["lesson"], tries=None if r.get("copy") or r.get("job") else tries(r), copy=bool(r.get("copy")), angle="wide" if not wide or slow > 1 else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
+                        slow=slow, job_passed=r.get("job"), speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 and not r.get("copy") else None, job=job))
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--write", action="store_true"); ap.add_argument("--best", action="store_true"); ap.add_argument("--refilm", metavar="NAME"); a = ap.parse_args()
-    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); runs = fails.index(); by = {r["id"]: r for r in runs} | copies(); montage.CLIPS.mkdir(parents=True, exist_ok=True)
+    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); runs = fails.index(); by = {r["id"]: r for r in runs} | copies() | jobs(); montage.CLIPS.mkdir(parents=True, exist_ok=True)
     picks = [p for p in json.loads(PICKS.read_text()) if p["run"] in by]; picks.sort(key=lambda p: (not p.get("best"), p.get("best") or 0, -p["lesson"])); every = [e for p in picks for e in rows(p, by[p["run"]])]
     todo = [e for e in every if (not a.best or e["best"]) and (not (FOOT / e["file"]).exists() or a.refilm and a.refilm in e["file"])]
     if todo and not a.write:
@@ -99,6 +109,7 @@ def main():
     # the page
     there = lambda e: (FOOT / e["file"]).exists(); clean = lambda e: {k: v for k, v in e.items() if k != "job"}; count = {}; show = []
     for p in sorted(picks, key=lambda p: (not p.get("best"), p.get("best") or 0, p["lesson"], p["kind"] != "first", -(p.get("score") or 0))):
+        if by[p["run"]].get("job"): continue
         if p.get("off") or (p.get("score") or 0) < GOOD or count.get(p["lesson"], 0) >= MOST: continue
         mine = [clean(e) for e in rows(p, by[p["run"]]) if there(e)]
         if mine and not mine[0]["wide"]: show += mine; count[p["lesson"]] = count.get(p["lesson"], 0) + 1
@@ -106,17 +117,19 @@ def main():
     except (OSError, ValueError): laps = []
     try: cut = [e for e in [json.loads((FOOT / "rough_cut.json").read_text())] if there(e)]       # montage.py writes this
     except (OSError, ValueError): cut = []
-    best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); big = [dict(e, group="the big one") for e in laps if e["moment"] == BIG]; show = big + best + [e for e in laps if e["moment"] != BIG] + cut + rest
+    done = {j: max(r["made"] for r in by.values() if r.get("job") == j) for j in {r["job"] for r in by.values() if r.get("job")}}      # the jobs he passed go above everything, the newest first, 3 clips each
+    new = [clean(e) for j in sorted(done, key=done.get, reverse=True) for p in sorted([p for p in picks if by[p["run"]].get("job") == j and not p.get("off") and (p.get("score") or 0) >= GOOD], key=lambda p: -p["score"])[:3] for e in rows(p, by[p["run"]]) if there(e)]
+    best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); big = [dict(e, group="the big one") for e in laps if e["moment"] == BIG]; show = new + big + best + [e for e in laps if e["moment"] != BIG] + cut + rest
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
     shown = {e["file"] for e in show}; old = [e for f, e in known.items() if f not in shown and (FOOT / f).exists()] + [dict(clean(e), hidden="not watched yet" if e["score"] is None else e["off"] if e.get("off") else f"scored {e['score']}") for e in every if there(e) and e["file"] not in shown]
     for f, d in ((FOOT / "clips.json", show), (FOOT / "clips_hidden.json", old)): t = f.with_suffix(".tmp"); t.write_text(json.dumps(d, indent=1)); t.replace(f)
-    log_links(runs, {e["file"]: e for e in old + show}); story(best, laps, rest); print(f"{sum(not e.get('wide') for e in show)} clips on the page, {len(old)} files hidden, {sum(p.get('score') is None for p in picks)} picks waiting to be watched", flush=True)
+    log_links(runs, {e["file"]: e for e in old + show}); story(best, laps, new + rest); print(f"{sum(not e.get('wide') for e in show)} clips on the page, {len(old)} files hidden, {sum(p.get('score') is None for p in picks)} picks waiting to be watched", flush=True)
 
 
 def story(best, laps, rest):
     out = ["# the story, in order", "", "Everything is real training, at real speed. Only the time lapses are sped up. Tries are counted from his very first one, across all lessons. Files are in footage/, and every clip has a whole kitchen version with _full in its name.", ""]
-    def line(e): return [f"- **{e['title']}** ({e['type']}, {'a practice copy, not the real frank' if e.get('copy') else 'try ' + format(e['tries'], ',')}, {e['secs']:.0f} s) `{e['file']}`", f"  - what: {e['what']}", f"  - why it's here: {e['why']}", f"  - the moment is at {e['watch'][0]['t']:.1f} s"]
+    def line(e): return [f"- **{e['title']}** ({e['type']}, {'a practice copy, not the real frank' if e.get('copy') else 'the brain for this job, by itself' if e.get('job_passed') else 'try ' + format(e['tries'], ',')}, {e['secs']:.0f} s) `{e['file']}`", f"  - what: {e['what']}", f"  - why it's here: {e['why']}", f"  - the moment is at {e['watch'][0]['t']:.1f} s"]
     out += [f"## {TOP}", ""] + [l for e in best if not e["wide"] for l in line(e)] + [""]
     if laps:
         import timelapse; out += ["## time lapses", ""] + [l for e in laps for l in [f"- **{e['title']}** ({e['secs']:.0f} s) `{e['file']}`", *(f"  - {x}" for x in timelapse.lines(e["timecodes"]))]] + [""]

@@ -107,3 +107,10 @@ From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
 The trainer restarted at 5:20 am on Dec 27 with the blade fix (`e628d6a`). The first saved try after that is 704,198. Before it, the knife could slide sideways through food. When he makes good cuts again, use wins from after 704,198 and let them replace 437,807. The first good one is 712,746, it took the place of 278,998.
 
 **Where a clip may end.** Recordings made before the recorder fix (commit 8032305, and the trainer restart after it) go on for 1.8 s after a finished try with his brain switched off. In those, end the clip at the `time` event, and never show a fall or a drop that comes after it.
+
+**When a job passes (nyla's rule, dec 27): the same night, every time.**
+1. `python jobpass.py --todo` says which frozen jobs aren't on the page. `python jobpass.py JOB` records 20 tries in a row with exactly that brain, by itself. Once only, never again until it looks good.
+2. Pick the best 3 by eye with `peek.mjs`: right, nothing broken, he does all of it himself, and you see his face, his tongue and the food. Behind the pan is `az -170 el 38`.
+3. In `picks.json`: `run: "jobs/JOB_07"`, `from`, `to` (the end of the try), `slowmo: [from, to]` around the moment. The `why` says it's that job's brain by itself, how many of the 20 it got, and how the try starts.
+4. `catalog.py` films a wide, the whole kitchen and a slow mo. Watch them, score them, `catalog.py --write`, look at the page, then `say("video", what="flipping the patty")` texts her. Then write `runs/jobs/JOB_on_the_page.txt`.
+No try number on these, they aren't practice.

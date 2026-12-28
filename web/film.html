@@ -8,8 +8,8 @@ window.film = { stage: s,
   async load(id, shot, zoom = 1, cut) {
     s.size(innerWidth, innerHeight);
     const q = await fetch('/runs/' + id + '.json'); if (!q.ok) throw new Error('no run called ' + id);
-    let r = await q.json(); const posed = shot.startsWith('pose_'); if (posed) r = poseRun(r);   // posed: no try number, because it isn't a try. a practice copy isn't the real frank, so his try number stays off too
-    s.load(r, cut); s.marker.visible = !posed; document.querySelector('.tries').textContent = posed || r.meta.tag === 'practice copy' ? '' : Math.max(1, r.meta.attempt).toLocaleString('en-US');
+    let r = await q.json(); const posed = shot.startsWith('pose_'); if (posed) r = poseRun(r);   // posed: no try number, because it isn't a try. a practice copy isn't the real frank, so his try number stays off too. a brain showing the one job it passed (jobpass.py) isn't practising, so those tries have no number either
+    s.load(r, cut); s.marker.visible = !posed; document.querySelector('.tries').textContent = posed || r.meta.tag === 'practice copy' || r.meta.job ? '' : Math.max(1, r.meta.attempt).toLocaleString('en-US');
     await document.fonts.load('600 20px Fraunces'); s.shot = shot; s.zoom = zoom; s.seek(cut?.from ?? 0);
     return s.dur; },
   pick: () => s.cams.pick,
