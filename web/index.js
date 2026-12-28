@@ -159,7 +159,7 @@ function story() {             // one card per moment: the wide, with its other 
   const wides = all.filter(main), by = new Map(wides.map(c => [c.file, c])), groups = new Map(), lost = [], last = 'not finished yet';
   const real = c => typeof c.secs === 'number' ? c.secs / (c.slow || 1) : c.secs, same = (a, b) => a === b || Math.abs(a - b) < .15;
   for (const c of all) if (!main(c)) { const w = by.get(c.wide) ?? (c.wide ? null : wides.find(w => w.run && w.run === c.run && !lapse(w) && same(real(w), real(c)))); w ? wides.filter(x => x.file === w.file).forEach(x => x.alts.push(c)) : lost.push(c); }
-  for (const c of wides) { if (by.has(full(c))) { by.get(full(c)).alts.push(c); continue; } if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? c.unfinished ? last : 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
+  for (const c of wides) { if (by.has(full(c))) { by.get(full(c)).alts.push(c); continue; } if (c.posed && c.wide && by.has(c.wide)) { by.get(c.wide).alts.push(c); continue; } const g = lapse(c) ? c.unfinished ? last : c.group ?? 'time lapses' : c.group; groups.set(g, [...(groups.get(g) ?? []), c]); }
   if (groups.has(last)) { const x = groups.get(last); groups.delete(last); groups.set(last, x); }
   if (lost.length) groups.set('no wide yet', lost);
   if (!groups.size) return [keep('none', () => el('p', '', 'the best clips are being picked'))];
