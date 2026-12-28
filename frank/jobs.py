@@ -42,6 +42,13 @@ def team():
     except (OSError, ValueError, AttributeError): return {}
 
 
+def doubted():
+    """Jobs with a frozen brain that got under 80% on starts it had never seen. E marks their clips, see UNSURE in catalog.py."""
+    try: d = json.loads((RUNS.parent / "footage" / "clips.json").read_text()); d = d if isinstance(d, list) else d.get("clips", [])
+    except (OSError, ValueError, AttributeError): return set()
+    return {c["job_passed"] for c in d if isinstance(c, dict) and c.get("job_passed") and "hasn't passed it yet" in (c.get("group") or "")}
+
+
 def passed(recs, st):
     """{job: when he passed it}. A job only counts while its brain is frozen: two quizzes over 80% and no broken rules, see train.py.
     When a rule gets harder A unfreezes it, and then he has to pass it again."""
@@ -49,6 +56,7 @@ def passed(recs, st):
     for r in recs:
         if r.get("what") == "passed the job" and job_of(r) not in ("patty", "burger") and job_of(r) not in now: out[job_of(r)] = r["t"]
     out |= {j: x.get("t", 0.) for j, x in now.items() if x.get("frozen")}
+    for j in doubted(): out.pop(j, None)
     for l in st.get("passed", []):
         for j in WITHIN.get(l, []): out.setdefault(j, 0.)
     return out
@@ -74,7 +82,7 @@ def look(now=None, recs=None, st=None):
     back = max((r["t"] for r in qs if r["job"] != job), default=0)
     if job not in passed(recs, st) and job != "patty": mine = [r for r in mine if r["t"] > back]
     done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, undone=[j for j, x in team().items() if not x.get("frozen") and j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, undone=[j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
