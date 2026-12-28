@@ -101,6 +101,7 @@ export function act(run, past = {}) {
   // tipping over for a blink isn't falling, and nobody stays pleased with himself for half a minute of nothing
   for (let i = 0; i < n;) { const m = mood[i]; let j = i; while (j < n && mood[j] === m) j++; if (m === 'dizzy' && i && j < n && (j - i) * dt < .24) for (let k = i; k < j; k++) { mood[k] = mood[i - 1]; much[k] = much[i - 1]; } i = j; }
   for (let i = 0, had = 0, gap = 0; i < n; i++) { if (mood[i] === 'smug') { gap = 0; had += dt; if (had > 2.6) mood[i] = 'focus'; } else if ((gap += dt) > 5) had = 0; }
+  for (let i = 0; i < n;) { const m = mood[i]; let j = i; while (j < n && mood[j] === m) j++; if (m === 'smug' && i && j < n && (j - i) * dt < .3) for (let k = i; k < j; k++) mood[k] = 'focus'; i = j; }      // a smile that short is a twitch
   // from the front of the kitchen, is he showing us his back?
   const behind = t => { const [w, x, y, z] = run.quat[at(t)][0], p = run.pos[at(t)][0], a = Math.atan2(-4.5 - p[1], -p[0]) - Math.atan2(2 * (x * y + w * z), 1 - 2 * (y * y + z * z)); return Math.cos(a) < -.35; };
   const looks = new Float32Array(n);      // how far he turns to the camera on top of a mood. 1 is all the way, half shows us his profile
