@@ -185,8 +185,8 @@ def main():
             o = torch.from_numpy(env.obs())
             with torch.no_grad():
                 dist = brain.dist(o)
-                if QUIET and lesson > 7:       # some of them practise nearly without the random wobble, like in a quiz. otherwise the wobble does the shaking for him and he never learns to do it himself
-                    calm = torch.ones(len(o), 1); calm[:int(env.main * QUIET)] = .06; dist = torch.distributions.Normal(dist.mean, dist.stddev * calm)
+                if QUIET and lesson > 7:       # some of them practise with a quarter of the random wobble. with all of it the wobble does the shaking for him. with 6% he stood still and never found out that shaking is better
+                    calm = torch.ones(len(o), 1); calm[:int(env.main * QUIET)] = .25; dist = torch.distributions.Normal(dist.mean, dist.stddev * calm)
                 a = dist.sample()
                 if HOLD > 1 and (lesson > 7 or lesson == 7 and (step or 9) >= 4.75):          # the variety in how sticky his tongue is lasts HOLD moments, not one. letting go takes about ten loose moments in a row, he never got there by luck
                     new = torch.rand(len(o)) < 1 / HOLD; wob = torch.where(new, torch.randn(len(o)), wob) if wob is not None and len(wob) == len(o) else torch.randn(len(o))
