@@ -57,7 +57,7 @@ class GrillEnv(FrankEnv):
         i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); under = 1 - top
         s, low, high = f.season[i, top], f.patty[i, under], f.patty[i, top]; cheese = self.on_patty()
         late = high >= .6                                      # the top is cooked, so he already flipped it
-        pepper = (self.level > 8.8) & ~late          # on the first side the pepper comes first: it stands on the outside, so nothing is in the way of his tongue. he gets to the flip in 443 of 1,200 tries instead of 256
+        pepper = (self.level >= 8.8) & ~late          # on the first side the pepper comes first: it stands on the outside, so nothing is in the way of his tongue. he gets to the flip in 443 of 1,200 tries instead of 256
         job = np.select([pepper & (s[:, 1] < SEASONED), s[:, 0] < SEASONED, s[:, 1] < SEASONED, ~f.stove & ((low < COOKED) | (f.melt < MELTED)), late & (low >= .4) & ~cheese,
                          low < COOKED, ~late, f.melt < MELTED], [2, 1, 2, 0, 4, 5, 3, 5], 5)
         ok = lambda v: ((v >= .6) & (v <= 1.4)).reshape(self.n, -1).all(1)
