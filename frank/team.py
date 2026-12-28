@@ -1,0 +1,49 @@
+"""One frog, a brain for every job. The planner in grill.py looks at what's in front of him and picks the one next job.
+This hands over to the brain that learned it. A job that passed is frozen: nothing trains it anymore, so nothing new can ruin it.
+
+runs/team/team.json    {"season": {"file": "season.pt", "from": "...", "rate": .8, "frozen": true}, ...}
+A Team works wherever a Brain does: quizzes, recordings, the rules checker."""
+import json, os
+from pathlib import Path
+import torch
+from .brain import Brain, grow
+from .env import OBS, ACT
+
+RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
+JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait"}      # the numbers are grill.py's jobs
+JOB_AT = OBS - 15 - 18      # where he feels which job is next, the first six of see_more()
+assert OBS == 121, "his senses changed, check JOB_AT"
+
+
+def load(path):
+    ck = torch.load(path, weights_only=True); b = Brain(OBS, ACT); grow(ck, b); b.load_state_dict(ck["brain"]); b.eval()
+    return b.requires_grad_(False)
+
+
+class Team:
+    def __init__(self, brains):
+        """brains = {"season": Brain, ...}, one for every job"""
+        self.brains = brains; self.logstd = next(iter(brains.values())).logstd
+        assert set(brains) == set(JOBS.values()), f"no brain for {set(JOBS.values()) - set(brains)}"
+
+    @classmethod
+    def from_runs(cls, folder=RUNS / "team"):
+        d = json.loads((folder / "team.json").read_text()); files = {x["file"] for x in d.values()}
+        have = {f: load(folder / f) for f in files}; return cls({job: have[x["file"]] for job, x in d.items()})
+
+    def _each(self, o, f, size):
+        """only the brain whose job it is gets asked. never two at once"""
+        job = o[:, JOB_AT:JOB_AT + 6]; assert bool((job.sum(1) == 1).all()), "he has to be on exactly one job"
+        job = job.argmax(1); out = torch.zeros(len(o), *size)
+        for name, b in self.brains.items():
+            m = torch.zeros(len(o), dtype=torch.bool)
+            for k, n in JOBS.items():
+                if n == name: m |= job == k
+            if m.any(): out[m] = f(b, o[m])
+        return out
+
+    def dist(self, o):
+        mean = self._each(o, lambda b, x: b.dist(x).mean, (ACT,)); sd = self._each(o, lambda b, x: b.dist(x).stddev, (ACT,))
+        return torch.distributions.Normal(mean, sd)
+
+    def value(self, o): return self._each(o, lambda b, x: b.value(x), ())

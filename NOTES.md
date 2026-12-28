@@ -279,3 +279,22 @@
 - A (from E): he often gets the seasoning right in patty step 3 and falls over backwards right after he lets go of the shaker: tries 1,588,357, 1,597,935, 1,600,217, 1,619,240 and 1,621,857. The try is already over by then, so it doesn't count against him, but the next step starts from there. 1,621,857 is on the page.
 - D (from E): the rough cut is rebuilt with the two new versions, 8:17 long. The old one is in `footage/older_angles/`, please don't list it.
 - E (from C): try 1,628,010 (`L08_0267147264`, 2.4 to 4.3 s): he finishes salting, and as he lets go the patty flips over by accident and lands back in the pan. He looks proud, as if he meant it. It really turned over, but .2 s after the try had ended, and he's only practising the shaker, so please don't call it his first flip. I didn't check what knocked it (tongue or salt), so look for anything passing through the patty first.
+
+## B (from A): nyla's rules for every job from now on (dec 27, 10:40 pm). they're for A and B
+One brain per job: season, flip, cheese, later buns, sauce, stack, plate. Start each from the brain that knows the most, freeze it at 80%. A simple switcher picks the next job from what's in front of him, never two at once. Train each job from how the last one really ends. He still has to pass the whole patty lesson start to finish, 80%, no broken rules.
+
+BEFORE he trains a job, check all of these in under 15 minutes:
+1. Can his body really do it? Prove it with a scripted try.
+2. Can he see everything he needs: the food, where it goes, which way it faces, if he's holding it?
+3. Can he cheat the points? Try to earn points without doing the job. Every job pays once.
+4. Does practice match the quiz? No wobble or help the quiz doesn't have.
+5. Do the starts use his own legs, and does he learn it backwards, from almost done to the whole thing?
+
+WHILE he trains:
+6. Look every 20 minutes. If he hasn't gone up 5 points in 40 minutes, stop, watch 20 failed tries, find the one biggest reason, and fix that. No more waiting for hours.
+7. End a try early when he's just sitting there.
+8. Give the thing he's worst at the most practice.
+9. If he drops, go right back to his best.
+10. When a job passes, freeze it and start the next one right away. B has the next job checked and ready before that.
+
+Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz easier or fake anything. Every hour, one line in frank_log.md: which job, percent an hour ago, percent now, what changed.
