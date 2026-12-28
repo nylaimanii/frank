@@ -23,7 +23,7 @@ TOP = "the 10 best moments"
 AGAIN = "he has to do this again: {}"      # the rule got harder and the pass was taken back
 NOT_YET = "almost, he hasn't passed it yet: {}"; UNSURE = set()      # frozen, but it got under 80% on starts it had never seen. take a job out of UNSURE when it passes on those
 PASSED = "he passed it: {}"             # these go above everything, nyla wants to see a job the night it passes
-WHOLE = "a whole patty, start to finish (not passed yet)"      # every job in one try, a different brain for each job. jobpass.py whole
+WHOLE = "he passed it: a whole patty, start to finish"      # every job in one try, a different brain for each job. jobpass.py whole
 WHOLE_OLD = "a whole patty, the old recipe: two shakers, both sides (not passed)"      # nyla made the recipe simpler on dec 28. the clips stay up, under their own name
 BIG = "lapse_L07"                   # nyla wants this one above everything
 TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt)

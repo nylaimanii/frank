@@ -1,7 +1,7 @@
 """A job passed: 20 real tries with exactly the brain that passed it, so nyla can see it the same night.
 
   python jobpass.py flip            record 20 tries in a row into runs/jobs/ (flip_01.json to flip_20.json), and print how every one went
-  python jobpass.py whole           the whole patty from the real beginning, all his brains taking turns: records until 3 good ones, however many tries that takes
+  python jobpass.py whole           the whole patty from the real beginning, all his brains taking turns: records until 3 good ones, however many tries that takes, and at least 20
   python jobpass.py whole --again   the recipe changed: the old tries get another name and stay on the page as the old recipe, then record new ones
   python jobpass.py --todo          jobs with a frozen brain that aren't on the page yet
 
@@ -62,8 +62,8 @@ def sha(file):
     f = Path(file); return hashlib.sha256(b"".join(x.read_bytes() for x in (sorted(f.iterdir()) if f.is_dir() else [f]))).hexdigest()[:12]
 
 
-def whole(good=3, most=300, again=False):
-    """The whole patty hasn't passed, so no 20 in a row here: tries one after another until some are good. The number of tries it took is part of the clip, so every one is kept and counted."""
+def whole(good=3, least=N, most=300, again=False):
+    """The whole patty hasn't passed, so tries one after another until 3 are good, and always at least 20, so the rate next to them means something. The number of tries it took is part of the clip, so every one is kept and counted."""
     import multiprocessing as mp
     log = OUT / "whole_tries.json"
     if again and log.exists(): keep_old("whole")
@@ -74,7 +74,7 @@ def whole(good=3, most=300, again=False):
         for m in pool.imap(one, [("whole", k, str(mine)) for k in range(1, most + 1)]):          # in order, so the count is honest
             (again if any(same(m["id"], x["id"]) for x in ms) else ms).append(m); log.with_suffix(".part").write_text(json.dumps(dict(job="whole", code=code, team=team, tries=ms, repeats=again), indent=1))
             print(m["id"], "DID IT" if m["good"] else "didn't", m["end"], m["events"][-1]["t"], [(e.get("what"), e["t"]) for e in m["events"] if e["type"] == "reached"], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", "stove on by", [(x["t"], x["by"]) for x in m["stove"] if x["on"]], flush=True)
-            if sum(x["good"] and not x["broken"] for x in ms) >= good: break
+            if sum(x["good"] and not x["broken"] for x in ms) >= good and len(ms) >= least: break
         pool.terminate()
     log.with_suffix(".part").rename(log)
     print(f"{sum(m['good'] for m in ms)} of {len(ms)} different tries, {sum(m['good'] and not m['broken'] for m in ms)} with nothing broken, {len(again)} repeats, {time.time() - t:.0f} s")
