@@ -70,9 +70,9 @@ def look(now=None, recs=None, st=None):
     # every other quiz is the whole patty, start to finish. those only matter once that's what he's on
     if job == "patty" and not st.get("step"): qs = [r for r in qs if r["job"] != "patty"] + [dict(r, job="patty", step=None, name=None) for r in rows(RUNS / "progress.jsonl") if r.get("lesson") == 8 and r.get("t") and r["t"] <= now and (r["t"] >= max(passed(recs, st).values(), default=now))]
     qs = sorted(qs, key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
-    # he passed it, the rule got harder, and now he does it again: his old scores were an easier job, so start counting when he came back to it
+    # he did another job in between: he starts again from another brain, often with a harder rule, so his old scores don't compare. start counting when he came back to it
     back = max((r["t"] for r in qs if r["job"] != job), default=0)
-    if job not in passed(recs, st) and any(r.get("what") == "passed the job" and job_of(r) == job and r["t"] < back for r in recs): mine = [r for r in mine if r["t"] > back]
+    if job not in passed(recs, st) and job != "patty": mine = [r for r in mine if r["t"] > back]
     done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
     out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, undone=[j for j, x in team().items() if not x.get("frozen") and j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
