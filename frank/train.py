@@ -313,7 +313,7 @@ def main():
                     return
                 day_one(); last_rec = time.time(); early = list(EARLY)
                 env = classroom()
-            elif steps - best_at > 8_000_000 and not warned:
+            elif steps - best_at > 8_000_000 and not warned and lesson not in JOBS_IN:          # with one brain per job the whole recipe passes with 3 clean ones on camera, and this number says nothing about being stuck: it told nyla he was stuck on the buns after he had passed them
                 warned = True
                 tell(f"frank's stuck on {BY_ID[lesson]['title']}, {best:.0%} right. check box A.", True, key=f"stuck-{lesson}")
         if time.time() - last_rec > args.record_every * 60:
