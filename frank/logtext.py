@@ -520,6 +520,16 @@ CHANGES = [
          tell="It took him about five minutes. He could already flip, he had just never begun like that.",
          did="Practice from real situations. The quiz uses 237 others he never practises from. In the whole order it helps a little: 184 of 600 patties from the middle, 172 before.", kind="practice from real life",
          before="60% of 237 real starts", after="78% of the same 237 exactly as they are, 79 to 87% with every start nudged", worked="yes"),
+    dict(id="L08-side-real", short=dict(wrong="The cheese from the side only got 72% from real situations.", did="He practised from 600 real ones.", before="72%", after="80%", worked="yes"), lesson=8, title="the cheese from the side, passed again", at="dec 28, 9:15 am", frog="the real frank",
+         wrong="Its first pass was on only 42 different starts and didn't hold.",
+         tell="About 20 minutes. The same thing that fixed the flip: practice from where he really is.",
+         did="600 real situations to practise from, and 400 others that are only for the quiz.", kind="practice from real life",
+         before="72% of 400 real starts he never practised", after="79% of the same 400 exactly as they are, 79 to 82% with every start nudged", worked="yes, right at the bar"),
+    dict(id="L08-shaker-flat", short=dict(wrong="Putting the shaker down is stuck just under the bar.", did="Tiny steps, learning only from wins, and four times the frogs.", before="78%", after="78%", worked="no"), lesson=8, title="stuck at 78", at="dec 28, 9:23 am", frog="the real frank and copies",
+         wrong="From real situations he went from about 74 to 78% and then stayed there for 50 minutes.",
+         tell="When he fails, he mostly lets go a bit too fast and a bit too high, and the shaker slides to the back. Agent B measured it. From the same start he sometimes wins and sometimes loses, on tiny differences.",
+         did="Three ideas on copies. Tiny learning steps, which had worked on this job before: 78%. The same start 8 times, learning only from what his winning tries did differently: 78 to 79% after 26,000 tries. Four times as many frogs for every learning step: 78%. It's paused, his best brain for it is kept.", kind="tests on copies",
+         before="78% of 500 real starts", after="78 to 79%", worked="no"),
 ]
 
 TECH = {
