@@ -123,12 +123,16 @@ class Cooking(unittest.TestCase):
         shake(5, DOWN); self.assertEqual(f.season[0, 1, 0], 2)
 
     def test_sauce(self):
+        """shaken out like the salt: tipped over and moving. standing, or tipped and still, nothing comes out"""
         f = Food(); bun = at(0, .8, TOP + .012)
-        for t in np.linspace(-1, 1, 150):
-            x, y = t * .045, .8 + np.sin(t * 13) * .035
-            f.step(.04, {"bottom": bun, "ketchup": at(x, y, .60, DOWN)}, squeeze={"ketchup": [1]})
+        for q, way in ((UP, 1), (DOWN, 0)):
+            f = Food()
+            for t in np.linspace(-1, 1, 40): f.step(.04, {"bottom": bun, "ketchup": at(t * .045 * way, .8, .60, q)})
+            self.assertEqual(f.sauce[0, 0], 0); self.assertEqual(f.mess[0], 0)
+        for t in np.linspace(-1, 1, 150): f.step(.04, {"bottom": bun, "ketchup": at(t * .045, .8 + np.sin(t * 13) * .035, .60, DOWN)})
         self.assertGreater(f.sauce[0, 0], .8); self.assertEqual(f.mess[0], 0); self.assertEqual(f.frame()["drip"][0][1], "bottom")
-        f.step(.04, {"bottom": bun, "ketchup": at(.5, .8, .6, DOWN)}, squeeze={"ketchup": [1]})
+        for x in (.5, .51): f.step(.04, {"bottom": bun, "ketchup": at(x, .8, .6, DOWN)})
+        for x in (.52, .53): f.step(.04, {"bottom": bun, "ketchup": at(x, .8, .6, DOWN)})
         self.assertGreater(f.mess[0], 0); self.assertEqual(f.frame()["drip"][0][1], "")
 
     def test_many_at_once(self):

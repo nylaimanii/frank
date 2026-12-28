@@ -620,6 +620,11 @@ CHANGES = [
          tell="Agent C saw it. Nyla's idea was to let the walking brain take over after 8 seconds. That didn't change anything: buns 182 and 180 of 600, patty 384 and 397 of 600. So we kept it out and tried his practice wobble instead.",
          did="When neither he nor the thing he's after has moved for 4 seconds, he gets one second of the same wobble he has when he practises. His own brain stays in charge.", kind="a change in the switcher",
          before="buns 172 of 600 whole tries", after="205 of the same 600. In the test before that 289 and 323, and the patty 384 and 395", worked="yes, a little"),
+    dict(id="L10-start", short=dict(wrong="Pressing a bottle never worked well.", did="He shakes the ketchup and the mustard like the salt.", before="", after="40% with no practice", worked="yes"), lesson=10, title="the sauce", at="dec 28, 5 pm", frog="the switcher with all his brains",
+         wrong="The old plan was to push a bottle over and press on it. That worked about half the time, and then the bottle lay on the bun.",
+         tell="Agent B's idea: a small bottle that works like the shaker. Pick it up, tip it, shake, put it down. He never practised this, his seasoning brains do it.",
+         did="Ketchup on the bottom half, then mustard on the top half. Honest notes: he makes a big mess, often half of it lands on the counter. The bottles lie on their side afterwards. In this lesson the buns aren't toasted and already lie next to their bottles, cut side up.", kind="a new lesson, no new practice",
+         before="never done", after="161 of 400 whole tries, ketchup alone 66%, mustard alone 66%", worked="yes"),
 ]
 
 TECH = {

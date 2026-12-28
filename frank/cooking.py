@@ -38,8 +38,8 @@ ITEMS = {
     "pickle":   _i("capsule", (.017, .036), .03, (-.35, .71, TOP + .067)),
     "pickle_b": _i("capsule", (.017, .036), .03, (-.376, .755, TOP + .067)),
     "pickle_c": _i("capsule", (.017, .036), .03, (-.324, .755, TOP + .067)),
-    "ketchup": _i("cylinder", (.036, .08), .10, (1.22, .685, TOP + .08), TURNED),
-    "mustard": _i("cylinder", (.036, .08), .10, (1.38, .685, TOP + .08), TURNED),
+    "ketchup": _i("cylinder", (.026, .06), .07, (1.22, .685, TOP + .06)),
+    "mustard": _i("cylinder", (.026, .06), .07, (1.38, .685, TOP + .06)),
     "salt":    _i("cylinder", (.026, .038), .05, (-.06, .72, TOP + .038)),
     "pepper":  _i("cylinder", (.026, .038), .05, (.03, .72, TOP + .038)),
     "jar_lid": _i("cylinder", (.07, .013), .03, (-.35, .92, TOP + .174)),      # lesson 5 trains with this one, don't move it
@@ -189,9 +189,9 @@ class Food:
         for c in self.chop.values():
             for k, a in c.items(): a[i] = -1 if k == "inside" else 0
         for k in np.atleast_1d(i): self.drips[k] = []; self.juice[k] = []
-        self._last = None
+        self._last = None; self._bottle = None
 
-    _last = None
+    _last, _bottle = None, None
 
     def _where(self, name):
         """middle of a food, whole or in pieces"""
@@ -199,9 +199,9 @@ class Food:
         ps = [self.pose[f"{name}_{i}"][0] for i in range(len(CUTS.get(name, ()))) if f"{name}_{i}" in self.pose]
         return np.mean(ps, 0) if ps else None
 
-    def step(self, dt, pose, knob=None, squeeze=None, cuts=None):
+    def step(self, dt, pose, knob=None, cuts=None):
         """pose: {name: (pos (n,3), quat (n,4))} for whatever is in the room. knob: angle (n,).
-        squeeze: {"ketchup": (n,) 0..1}. cuts: {"tomato": (n, welds) True where the weld is broken}."""
+        cuts: {"tomato": (n, welds) True where the weld is broken}."""
         self.pose = pose
         self.drips = [[] for _ in range(self.n)]
         if knob is not None: self.stove = np.asarray(knob) > .8
@@ -223,7 +223,7 @@ class Food:
                 p, q = pose[name]; cut_down = _up(q) * (-1, 1)[k] > .8
                 on = self._in_pan(p, ITEMS[name]["size"][1]) & cut_down
                 self._cook(self.toast, np.full(self.n, k), on * fire * HEAT * dt / TOAST)
-        for k, v in (squeeze or {}).items(): self._sauce(dt, k, np.asarray(v, float))
+        for k in SAUCES: self._sauce(dt, k)
         self.juice = [[] for _ in range(self.n)]; was = {k: v.copy() for k, v in self.cuts.items()}
         for k, v in (cuts or {}).items(): self.cuts[k] |= np.asarray(v, bool)
         if "knife" in pose:
@@ -266,12 +266,13 @@ class Food:
             self.season[i, side, k] = np.minimum(2, self.season[i, side, k] + over * flow)
         self._last = now
 
-    def _sauce(self, dt, name, press):
+    def _sauce(self, dt, name):
+        """like the shaker: he tips the bottle over and shakes it. standing, or just lying there, nothing comes out"""
         k = SAUCES.index(name)
         if name not in self.pose: return
-        b, bq = self.pose[name]
+        b, bq = self.pose[name]; old = self._bottle or {}; fast = np.linalg.norm(b - old.get(name, b), axis=1) / dt; self._bottle = {**old, name: b.copy()}
         tip = b + _turn(bq, np.tile([0, 0, ITEMS[name]["size"][1]], (self.n, 1)))
-        flows = (press > .2) & (_up(bq) < .5)                 # tipped over at all. it squirts out a bit, not straight down
+        flows = (_up(bq) < .3) & (fast > .1) & (fast < 5)
         way = _turn(bq, np.tile([0., 0, 1], (self.n, 1))); way[:, 2] = 0; tip = tip + .02 * way
         hit = np.zeros(self.n, bool); at = np.zeros((self.n, 3))
         if SAUCE_ON[k] in self.pose:

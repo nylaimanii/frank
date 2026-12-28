@@ -187,7 +187,7 @@ const m4 = new THREE.Matrix4(), SIDE = [.7071, 0, .7071, 0], UPR = [1, 0, 0, 0];
 // where loose things are when nobody is moving them: [x, y, z, quat]
 const HOME = {
   bottom: [1.58, .76, TOP + .026], top: [1.73, .76, TOP + .037], jar: [-.35, .92, TOP], pickle: [-.35, .89, TOP + .067], pickle_b: [-.376, .935, TOP + .067], pickle_c: [-.324, .935, TOP + .067],
-  ketchup: [1.22, .685, TOP + .08], mustard: [1.38, .685, TOP + .08], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
+  ketchup: [1.22, .685, TOP + .06], mustard: [1.38, .685, TOP + .06], salt: [-.06, .72, TOP + .038], pepper: [.03, .72, TOP + .038], jar_lid: [-.35, .92, TOP + .174],
   tomato: [-1.13, .75, TOP + .082], lettuce: [-1.30, .75, TOP + .101], patty: [.35, .78, TOP + .034], cheese: null,
 };
 const FRIDGE = { tomato: [-2.05, .90, .12, SIDE], lettuce: [-2.29, .90, .14, SIDE], patty: [-2.29, .88, .284], cheese: [-2.06, .88, .277] };
@@ -257,7 +257,7 @@ export function makeKitchen() {
   // ---- ketchup, mustard, salt, pepper, buns
   // four flat sides with round corners, so it lies still. the two soft ones are the ones that squeeze
   const flat = (a, z) => 1 + (((Math.abs(Math.cos(a)) ** 5 + Math.abs(Math.sin(a)) ** 5) ** -.2) - 1) * Math.min(1, Math.max(0, (.034 - z) / .016));
-  const bottle = m => { const b = new THREE.Group(); lathe([[0, -.08], [.033, -.08], [.036, -.073], [.036, .018], [.023, .040], [.009, .046], [.0035, .08], [0, .08]], m, b, 64, flat); lathe([[.0366, -.049], [.0366, -.011]], S('#fffaf0'), b, 64, flat); const g = new THREE.Group(); g.add(b); return { group: g, soft: b }; };
+  const bottle = m => { const b = new THREE.Group(); lathe([[0, -.08], [.033, -.08], [.036, -.073], [.036, .018], [.023, .040], [.009, .046], [.0035, .08], [0, .08]], m, b, 64, flat); lathe([[.0366, -.049], [.0366, -.011]], S('#fffaf0'), b, 64, flat); const g = new THREE.Group(); g.add(b); b.scale.set(.72, .72, .75); return { group: g, soft: b }; };      // 12 cm high, so he can shake it like the shaker
   const shaker = (body, cap, hole) => { const b = new THREE.Group(); lathe([[0, -.038], [.023, -.038], [.026, -.033], [.0245, 0], [.021, .017], [0, .017]], body, b); lathe([[.0225, .015], [.0225, .023], [.019, .032], [.010, .0375], [0, .038]], cap, b); for (let i = 0; i < 5; i++) { const a = i * 1.2566; orb(.0021, hole, i ? .009 * Math.cos(a) : 0, i ? .009 * Math.sin(a) : 0, i ? .0375 : .038, b, 1, 1, .4); } return b; };
   const items = {
     tomato, lettuce, patty, cheese, bottom: makeBun(false), top: makeBun(true), pickle: pickles[0], pickle_b: pickles[1], pickle_c: pickles[2], jar: { group: jr }, jar_lid: { group: lid },
@@ -298,11 +298,12 @@ export function makeKitchen() {
       else if (it.parts?.some((p, i) => P[`${name}_${i}`])) { put(it.group, [0, 0, 0]); it.parts.forEach((p, i) => { const d = P[`${name}_${i}`]; p.visible = !!d; if (d) loose.push([p, d]); }); }
     }
     both = !P.pepper && (!!P.salt || (run.meta?.lesson ?? 0) >= 9); plain.visible = !both; mixed.visible = both; if (both) items.pepper.group.visible = false;      // one shaker for salt and pepper. older runs keep their two
+    items.salt.group.visible = !(run.meta?.lesson === 10 && !P.salt);      // the shaker isn't in the sauce room, and what isn't there isn't drawn, or the mustard goes right through it
     pan.rotation.z = (run.meta?.lesson ?? 0) >= 9 ? 1.2 : 0;      // the buns lie right of the pan, so its handle points to the back. the handle is only drawn, nothing may go through it
     jr.scale.z = P.jar ? 1 : 1.27;       // the loose jar from objects.py is shorter than the one that stands still
     door.quaternion.identity(); kn.quaternion.identity(); kn2.forEach(k => k.quaternion.identity());
     for (const [name, o] of [['fridge_door', door], ['knife', kn], ['knob', kn2[0]]]) if (P[name]) hung.push([o, P[name]]);
-    for (const s in lines) { items[s].soft.scale.x = 1; const p = ['a', 'b'].map(k => P[`${s}_${k}`]).filter(Boolean); if (p.length && P[s]) pads.push([items[s].soft, p, P[s]]); }
+    for (const s in lines) { items[s].soft.scale.x = .72; const p = ['a', 'b'].map(k => P[`${s}_${k}`]).filter(Boolean); if (p.length && P[s]) pads.push([items[s].soft, p, P[s]]); }
     for (const s in lines) {
       const on = [], off = []; food?.forEach((q, i) => q.drip?.forEach(([w, where, x, y, z]) => { if (w === s) where ? on.push([i, x, y, s === 'ketchup' ? .0135 : -.0245]) : off.push([i, x, y, (z ?? 0) + .003]); }));
       dripped[s] = on.length + off.length > 0; lines[s].on.fill(dripped[s] ? on : squiggle(s === 'ketchup' ? .0135 : -.0245, s === 'ketchup' ? 0 : 1.4)); lines[s].off.fill(off);

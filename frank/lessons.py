@@ -14,9 +14,10 @@ LESSONS = [
     dict(id=7, key="cut", title="knife skills", ready=True, pass_at=0.80, goal=2, seconds=30),         # chop lettuce, slice tomato, slice a whole pickle
     dict(id=8, key="grill", title="patty and cheese", ready=True, pass_at=0.80, goal=9, seconds=150),   # salt and pepper from one shaker on one side, cook on a low heat, flip, melt
     dict(id=9, key="buns", title="toasting the buns", ready=True, pass_at=0.80, goal=9, seconds=100),     # stove on, each half into the pan cut side down, and out again
-    dict(id=10, key="stack", title="stack and plate", ready=False),
-    dict(id=11, key="full", title="the whole burger", ready=False),         # only passes if every step is done and it ends up on the plate
-    dict(id=12, key="expert", title="chef frank", ready=False),       # full burger, calm score 90+
+    dict(id=10, key="sauce", title="the sauce", ready=True, pass_at=0.80, goal=9, seconds=60),     # ketchup on the bottom half, mustard on the top half. he shakes a bottle like the salt
+    dict(id=11, key="stack", title="stack and plate", ready=False),
+    dict(id=12, key="full", title="the whole burger", ready=False),         # only passes if every step is done and it ends up on the plate
+    dict(id=13, key="expert", title="chef frank", ready=False),       # full burger, calm score 90+
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
 
@@ -49,7 +50,10 @@ STEPS = {7: {
         (10, "10", "the real thing", "salt and pepper on one side, stove on, cook, flip, cheese, melt. he may try a job again")]},
     9: {k: dict(name=n, does=d, level=k if k < 10 else None) for k, n, d in [
         (9.1, "bun into the pan", "he picks up a bun half and lays it in the pan, cut side down"), (9.2, "bun out of the pan", "it's toasted, he takes it out before it burns"),
-        (10, "both buns toasted", "stove on, both halves in, toasted and out again. he may try a job again")]}}
+        (10, "both buns toasted", "stove on, both halves in, toasted and out again. he may try a job again")]},
+    10: {k: dict(name=n, does=d, level=k if k < 11 else None) for k, n, d in [
+        (10.1, "ketchup on the bottom bun", "he picks up the ketchup, shakes it over the bun and puts it down again"), (10.2, "mustard on the top bun", "the same with the mustard"),
+        (11, "sauce on both", "ketchup, then mustard. he may try a job again")]}}
 PASS_STEP = .80
 
 

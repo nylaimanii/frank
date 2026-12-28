@@ -37,8 +37,8 @@ HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
 JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "stove": 8.7, "first": 8.8, "side": 8.4}
-JOBS_IN = {8: JOB_STEP, 9: {"bun_in": 9.1, "bun_out": 9.2}}; JOB_STEP = {**JOB_STEP, **JOBS_IN[9]}      # which jobs are new in which lesson. the buns also use his stove, waiting and walking brains      # first: seasoning when he has just walked up. the biggest hole in the whole lesson, so it goes before the last one. dec 28: the second side is gone, he seasons one side
-def job_of(step): return "bun_in" if step == 9.1 else "bun_out" if step == 9.2 else "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else "first" if step == 8.8 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOBS_IN = {8: JOB_STEP, 9: {"bun_in": 9.1, "bun_out": 9.2}, 10: {"ketchup": 10.1, "mustard": 10.2}}; JOB_STEP = {**JOB_STEP, **JOBS_IN[9], **JOBS_IN[10]}      # which jobs are new in which lesson. the buns also use his stove, waiting and walking brains      # first: seasoning when he has just walked up. the biggest hole in the whole lesson, so it goes before the last one. dec 28: the second side is gone, he seasons one side
+def job_of(step): return "ketchup" if step == 10.1 else "mustard" if step == 10.2 else "bun_in" if step == 9.1 else "bun_out" if step == 9.2 else "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else "first" if step == 8.8 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}

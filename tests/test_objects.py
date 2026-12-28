@@ -313,37 +313,14 @@ class Loose(unittest.TestCase):
             q[a:a + 7] = [-.05, .75, .52 + .012 * (k % 2), .7071, 0, .7071, 0]; f.step(.04, at.pose(q[None]))
         self.assertTrue(.6 < f.season[0, 1, 0] < 1.4)
 
-    def test_bottle_squeezes_on_its_side(self):
-        for n in C.SAUCES:
-            w = World([n], places={}); a = w.at.free[n][0]; w.d.qpos[a:a + 7] = [1.3, .75, C.TOP + .05,    .7071, 0, -.7071, 0]    # lying down, one soft side up
-            w.run(.5); self.assertLess(w.at.squeeze(w.d.qpos[None])[n][0], .2)                                          # its own weight isn't a squeeze
-            pad = max("ab", key=lambda k: w.d.geom_xpos[w.m.body(f"{n}_{k}").geomadr[0]][2]); x = {"a": .046, "b": -.046}[pad]
-            w.run(.4, lambda w: [(f"{n}_{pad}", (x, 0, -.02), (0, 0, -2.))]); self.assertGreater(w.at.squeeze(w.d.qpos[None])[n][0], .9)
-            w.run(.6); self.assertLess(w.at.squeeze(w.d.qpos[None])[n][0], .2)
-
-    def test_pushed_over_and_pressed_it_sauces_the_bun_behind_it(self):
-        """the way he does it: knock it over away from him, then press the soft side that's now on top"""
-        for s, bun in zip(C.SAUCES, C.SAUCE_ON):
-            q = (1, 0, 0, 0) if bun == "bottom" else (0, 1, 0, 0); w = World([s, bun], places={bun: ((*C.SAUCE_SPOT[bun], C.TOP + C.ITEMS[bun]["size"][1] + .001), q)}); f = C.Food(); k = [0]
-            def each(w):
-                k[0] += 1
-                if k[0] % 8 == 0: f.step(.04, w.at.pose(w.d.qpos[None]), squeeze=w.at.squeeze(w.d.qpos[None]))
-            w.run(.3, each=each).run(.25, lambda w: [(s, (0, 0, .05), (0, .6, 0))], each).run(1, each=each); self.assertLess(w.up(s), .5, s); self.assertEqual(f.sauce.max(), 0)
-            pad = max("ab", key=lambda p: w.d.geom_xpos[w.m.body(f"{s}_{p}").geomadr[0]][2]); x = {"a": .046, "b": -.046}[pad]
-            press = lambda w: w.d.xmat[w.m.body(s).id].reshape(3, 3) @ [-2. * np.sign(x), 0, 0]
-            w.run(.3, lambda w: [(f"{s}_{pad}", (x, 0, -.02), press(w))], each); self.assertGreater(f.sauce[0, C.SAUCES.index(s)], .05, s)
-
-    def test_nothing_comes_out_unsqueezed(self):
-        w = World(["ketchup"]); f = C.Food(); a = w.at.free["ketchup"][0]; q = w.d.qpos.copy(); q[a + 3:a + 7] = [0, 1, 0, 0]
-        f.step(.04, w.at.pose(q[None]), squeeze=w.at.squeeze(q[None])); self.assertEqual(f.mess[0], 0)
-
-
-    def test_gone(self):
-        """the pepper left the kitchen: same numbers in the state, but a shaker goes right through its place, his tongue can't get it, and it stays put"""
-        names = ["stove", "salt", "pepper", "patty", "cheese"]; m, n = O.build(names, gone=["pepper"]), O.build(names); self.assertEqual((m.nq, m.nv, m.nbody), (n.nq, n.nv, n.nbody)); self.assertEqual(O.scene(names), O.scene(names, gone=()))
-        at = O.Index(m).free; d = mujoco.MjData(m); p, v = at["pepper"]; a, b = at["salt"]; d.qvel[v:v + 6] = [.3, 0, 0, 0, 0, 5]; d.qpos[a:a + 3] = d.qpos[p:p + 3]; d.ctrl[:] = 0; d.ctrl[m.actuator("tongue_stick").id] = 1; start = d.qpos[p:p + 3].copy(); g = m.geom("pepper").id
-        for _ in range(1000): mujoco.mj_step(m, d); self.assertFalse(any(g in (c.geom1, c.geom2) for c in d.contact[:d.ncon]))
-        self.assertLess(np.linalg.norm(d.qpos[p:p + 3] - start), .05); self.assertLess(np.abs(d.qvel[v:v + 6]).max(), .01)
+    def test_sauce_room(self):
+        """the ketchup first, then the mustard, and only when enough is on it and the bottle is down again"""
+        from frank.sauce import SauceEnv, STAND, BUNS
+        e = SauceEnv(1, 10, 20, seed=0, threads=1); f = e.fd; self.assertEqual((int(e.w[0]), int(e.job[0])), (0, 1)); self.assertFalse(e.fin().any())
+        f.sauced[:, 0] = True; self.assertEqual(e.fin()[0].tolist(), [True, False]); a = 1 + 22; z = e.s[0, a + 2]; e.s[0, a + 2] = .6; self.assertFalse(e.fin()[0, 0]); e.s[0, a + 2] = z      # still in the air
+        e.new_target(np.arange(1)); self.assertEqual(int(e.w[0]), 1); f.sauced[:, 1] = True; e.mix(); e.lies[:] = 9; e.plan(); self.assertTrue(e.good_[0]); self.assertFalse(e.did[0])
+        m = SauceEnv(1, 10, 20, seed=0, threads=1, small=10.2); self.assertEqual(int(m.w[0]), 1); self.assertGreater(m.fd.sauce[0, 0], .9)
+        for k in range(4): self.assertGreater(np.abs(e.real(k)[0, 0] - .55), .43 + .06)          # nothing lies on the edge of the stove, it would tip
 
 
 class Buns(unittest.TestCase):
