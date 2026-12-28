@@ -62,7 +62,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
             a = brain.dist(o).mean
             if noise: a = a + noise * torch.randn(a.shape, generator=g)
         a = a.numpy()
-        if over: a = a * 0
+        if over in ("out", "stuck"): a = a * 0       # after a finished try his brain stays on. switched off he went limp and tipped over backwards in about half of the videos, though he had done it right
         tgt = env.target[0].copy()
         what = env.things[env.item[0]] if env.things else "spot"
         _, _, timeout, info = env.step(a)

@@ -350,6 +350,11 @@ CHANGES = [
          tell="Failed tries earned far more than passed ones. Agent B counted: the stove got paid more than once in 74 of 300 tries, up to 45 times in one.",
          did="Every job counts once per try, salt and pepper once per side. Only new progress pays, and a patty on the floor ends the try. There's a clip of the trick, and it's marked as a practice copy.", kind="closing a loophole",
          before="up to 45 payments for the stove in one try", after="one at most. All the steps he already knew score exactly the same with the same brain", worked="yes"),
+    dict(id="L08-limp", short=dict(wrong="In the videos he fell over backwards after seasoning.", did="Our recorder switched his brain off when a try was over. Now it stays on.", before="fell in 42% of the tries", after="1%", worked="yes"), lesson=8, title="he didn't fall over, we switched him off", at="dec 27, 10:46 pm", frog="the real frank and a copy",
+         wrong="In a lot of clips he finished seasoning and then fell over backwards.",
+         tell="Nyla saw it in the videos. His quizzes never showed it. The recorder turned all his muscles off for the last 1.8 seconds of each clip, and after seasoning he's leaning back, so he tipped over.",
+         did="After a finished try his brain stays on, so he goes on by himself.", kind="fixing the recorder",
+         before="with his brain off, 240 finished tries: he fell over in 42% (a copy 52%)", after="with his brain on: 1% for both", worked="yes"),
 ]
 
 TECH = {
