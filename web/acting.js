@@ -311,7 +311,7 @@ export function act(run, past = {}) {
   // ---- the hat is a loose fit
   const hx = T.hx = new Float32Array(n), ht = T.ht = new Float32Array(n);
   for (let i = 1, x = 0, y = 0, vx = 0, vy = 0; i < n; i++) {
-    const j = clamp(i, 3, n - 4), A = [0, 1, 2].map(k => (run.pos[j + 3][0][k] - 2 * run.pos[j][0][k] + run.pos[j - 3][0][k]) * fps * fps / 9), l = unrot(run.quat[i][0], A);
+    const j = clamp(i, 3, n - 4), A = [0, 1, 2].map(k => n < 7 ? 0 : (run.pos[j + 3][0][k] - 2 * run.pos[j][0][k] + run.pos[j - 3][0][k]) * fps * fps / 9), l = unrot(run.quat[i][0], A);
     vx += (-190 * x - 13 * vx - clamp(l[0], -14, 14) * 3.2) * dt; vy += (-190 * y - 13 * vy - clamp(l[1], -14, 14) * 3.2) * dt; x += vx * dt; y += vy * dt;
     hx[i] = clamp(x, -.3, .3); ht[i] = clamp(y, -.3, .3);
   }
