@@ -610,6 +610,11 @@ CHANGES = [
          tell="Bun in passed at 3:04 pm, 14 minutes after he started, and bun out at 3:26 pm. In E's bigger check with 240 tries they got about 75 and 79%, so our 80% tests were a little lucky. They stay passed.",
          did="A copy practised bun out while the real Frank did bun in. Then he went on from the copy's brain.", kind="practice",
          before="bun in 61%, bun out 19%, both halves in a row 1 of 200", after="75 to 85% and 79%, both halves in a row 136 of 400", worked="yes, both passed"),
+    dict(id="L09-passed", short=dict(wrong="", did="Six clean tries out of 20 on camera.", before="1 of 200", after="6 of 20", worked="passed"), lesson=9, title="the buns passed", at="dec 28, 3:40 pm", frog="the switcher with all his brains",
+         wrong="Before any practice he got both halves toasted and out of the pan once in 200 tries.",
+         tell="In all 6 clean ones his tongue turned the stove on first. In 5 of them his arm or hand bumped it off again, and he turned it back on.",
+         did="Agent E filmed 20 tries in a row and counted every one. Our own count without a camera: 136 of 400, about 34%. Where he still fails: mostly the top half on its way into the pan, or a bun on the floor. The buns start next to the stove, already lying cut side down.", kind="passed by the rule of 3 clean ones",
+         before="1 of 200 whole tries", after="6 of 20 on camera", worked="yes, passed"),
 ]
 
 TECH = {
