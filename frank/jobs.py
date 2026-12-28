@@ -1,15 +1,15 @@
 """The progress watcher. Which job he's on, his percent, an hour ago, and what's left till the burger.
 
-A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and the ones A added in between: putdown (the shaker back on the counter), stove (the knob, on and off), wait (while the patty cooks), season2 (the other side), side (the cheese when it's off to his side). Each quiz in runs/steps.jsonl belongs to one.
+A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and the ones A added in between: putdown (the shaker back on the counter), stove (the knob, on and off), wait (while the patty cooks), season2 (the other side), first (seasoning from how he really walks up), side (the cheese when it's off to his side). Each quiz in runs/steps.jsonl belongs to one.
 If a line there says which `job` it is, that counts. Otherwise it follows from the lesson and the step.
 He's flat while no quiz is 5 points better than the last time he went up. Only time he's really training counts."""
 import json, os, re, time
 from pathlib import Path
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = ["season", "putdown", "stove", "wait", "flip", "season2", "cheese", "side", "buns", "sauce", "stack", "plate"]
-NAMES = dict(season="seasoning the patty", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on and off", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
+JOBS = ["season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side", "buns", "sauce", "stack", "plate"]
+NAMES = dict(season="seasoning the patty", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on and off", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
              stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
-WITHIN = {8: ["season", "putdown", "stove", "wait", "flip", "season2", "cheese", "side"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
+WITHIN = {8: ["season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
 NOTE, TEXT = 40 * 60, 2 * 3600
 
