@@ -37,11 +37,9 @@ def passed(recs, st):
     for l in st.get("passed", []):
         for j in WITHIN.get(l, []): out[j] = 0.
     for r in recs:
-        if r.get("what") == "passed the job" and r.get("job") in JOBS: out[r["job"]] = r["t"]
-        # without a `job` on the line, his last step of a job is what passes it
-        if r.get("what") == "passed the step" and not r.get("job") and r["lesson"] == 8 and (j := {3: "season", 5: "flip", 7: "cheese"}.get(r["step"])): out[j] = r["t"]
-    f = RUNS / "team" / "team.json"
-    try: out |= {j: out.get(j) or f.stat().st_mtime for j, x in json.loads(f.read_text()).items() if j in JOBS and x.get("frozen")}
+        if r.get("what") == "passed the job" and job_of(r) in JOBS: out[job_of(r)] = r["t"]
+    # a job only counts once its brain is frozen: two quizzes over 80% and no broken rules, see train.py
+    try: out |= {j: out.get(j) or x.get("t", 0.) for j, x in json.loads((RUNS / "team" / "team.json").read_text()).items() if j in JOBS and x.get("frozen")}
     except (OSError, ValueError, AttributeError): pass
     return out
 
