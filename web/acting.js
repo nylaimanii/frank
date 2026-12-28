@@ -75,7 +75,7 @@ export function act(run, past = {}) {
   for (let i = 0; i < n; i++) calm[i] = (run.calm?.[Math.max(i, first)] ?? 50) / 100;      // the score starts at 100 before he's done anything
   for (let i = 0, lo = 0; i < n; i++) { lo = calm[i]; for (let j = Math.max(0, i - 2 * fps); j < i; j += 5) lo = Math.min(lo, calm[j]); easy[i] = i < first ? 0 : step(.7, .86, lo); }
   // the more he has really learned, the less any of it bothers him
-  const chill = (past.fails ?? 0) >= 4 && (run.meta?.lesson ?? 0) < 11 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
+  const chill = (past.fails ?? 0) >= 4 && (run.meta?.lesson ?? 0) < 12 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
   for (let i = 0; i < n; i++) easy[i] = Math.max(easy[i], chill * step(.3, .5, calm[i]));
   const hits = ev.filter(e => e.type === 'reached').map(e => e.t), flips = ev.filter(e => e.type === 'flipped').map(e => e.t), end = ev.find(e => ['out', 'stuck', 'time'].includes(e.type));
   const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.meta?.good !== false && run.feel[at(end.t)] === 'happy' && (run.meta?.good === true || run.feel[n - 1] === 'happy');      // right when it ends. fixing it afterwards doesn't count, and bumping it afterwards doesn't undo it
@@ -118,7 +118,7 @@ export function act(run, past = {}) {
     else if (how === 'away') put(t + .35, to, 'away');
     else { const gone = how === 'caught' && to - t > 1.5 ? Math.min(to - .36, t + 2.4) : to; put(t + .35, gone, 'stare'); slowly.push([t + .35, t + (to - t < 2 ? .75 : 1)]); if (gone < to) { put(gone, Math.min(to, gone + 1.3), 'away'); slowly.push([gone, gone - .35]); } else beats.push(t + 1.3); }
   };
-  const pro = (run.meta?.lesson ?? 0) >= 11;      // the whole burger. he knows he's good now: the stove doesn't scare him, and most of what works is just another day at work
+  const pro = (run.meta?.lesson ?? 0) >= 12;      // the whole burger. he knows he's good now: the stove doesn't scare him, and most of what works is just another day at work
   const again = !pro && (past.fails ?? 0) >= 4 && [0, 2].includes(turn % 5);      // he keeps failing this one, and today it gets to him
 
   // every try starts with total confidence
