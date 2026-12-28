@@ -343,7 +343,7 @@ async function poll() {
   const st = data.status, on = st && (data.now ?? Date.now() / 1000) - Math.max(st.updated, data.live ?? 0) < 120, ready = data.lessons.find(l => l.id === st?.lesson)?.ready;
   const e = (data.step_line ?? []).at(-1), done = e?.what === 'passed the step' && e.lesson === st?.lesson && e.step === st?.step;
   const score = r => r == null ? 'no quiz yet' : Math.round(r * 100) + '%';
-  $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || 0)}` : ready ? 'resting' : `next up: ${st.title}`;
+  $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || (data.progress.some(q => q.lesson === st.lesson) ? 0 : null))}` : ready ? 'resting' : `next up: ${st.title}`;
   $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
