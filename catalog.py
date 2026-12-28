@@ -19,6 +19,7 @@ FOOT = ROOT / "footage"
 KEEP, PICKS = FOOT / ".catalog.json", FOOT / "picks.json"
 GOOD, MOST = 8, 10                  # lowest score that goes up, most clips per lesson
 TOP = "the 10 best moments"
+BIG = "lapse_L07"                   # nyla wants this one above everything
 TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt)
 CUT_TRY = 235297                    # last try with the old cutting, where the food came apart before the blade was all the way through
 
@@ -77,7 +78,7 @@ def rows(p, r):
         if shot == "near" and p.get("cam"): job["cam"] = p["cam"]
         out.append(dict(file=file, moment=p["name"], wide=wide, group=TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", whole kitchen"), what=p["what"], why=p["why"],
                         watch=[dict(t=round(at - p["from"], 1), see="the moment")], lesson=p["lesson"], tries=tries(r), angle="wide" if not wide else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
-                        slow=1, speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 else None, job=job))
+                        slow=1, speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 else None, job=job))
     return out
 
 
@@ -91,17 +92,17 @@ def main():
     # the page
     there = lambda e: (FOOT / e["file"]).exists(); clean = lambda e: {k: v for k, v in e.items() if k != "job"}; count = {}; show = []
     for p in sorted(picks, key=lambda p: (not p.get("best"), p.get("best") or 0, p["lesson"], p["kind"] != "first", -(p.get("score") or 0))):
-        if (p.get("score") or 0) < GOOD or count.get(p["lesson"], 0) >= MOST: continue
+        if p.get("off") or (p.get("score") or 0) < GOOD or count.get(p["lesson"], 0) >= MOST: continue
         mine = [clean(e) for e in rows(p, by[p["run"]]) if there(e)]
         if mine and not mine[0]["wide"]: show += mine; count[p["lesson"]] = count.get(p["lesson"], 0) + 1
     try: laps = [e for e in json.loads((FOOT / "timelapse" / "laps.json").read_text()) if there(e) and (e.get("score") or 0) >= GOOD]       # timelapse.py writes this
     except (OSError, ValueError): laps = []
     try: cut = [e for e in [json.loads((FOOT / "rough_cut.json").read_text())] if there(e)]       # montage.py writes this
     except (OSError, ValueError): cut = []
-    best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); show = best + laps + cut + rest
+    best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); big = [dict(e, group="the big one") for e in laps if e["moment"] == BIG]; show = big + best + [e for e in laps if e["moment"] != BIG] + cut + rest
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
-    shown = {e["file"] for e in show}; old = [e for f, e in known.items() if f not in shown and (FOOT / f).exists()] + [dict(clean(e), hidden="not watched yet" if e["score"] is None else f"scored {e['score']}") for e in every if there(e) and e["file"] not in shown]
+    shown = {e["file"] for e in show}; old = [e for f, e in known.items() if f not in shown and (FOOT / f).exists()] + [dict(clean(e), hidden="not watched yet" if e["score"] is None else e["off"] if e.get("off") else f"scored {e['score']}") for e in every if there(e) and e["file"] not in shown]
     for f, d in ((FOOT / "clips.json", show), (FOOT / "clips_hidden.json", old)): t = f.with_suffix(".tmp"); t.write_text(json.dumps(d, indent=1)); t.replace(f)
     log_links(runs, {e["file"]: e for e in old + show}); story(best, laps, rest); print(f"{sum(not e.get('wide') for e in show)} clips on the page, {len(old)} files hidden, {sum(p.get('score') is None for p in picks)} picks waiting to be watched", flush=True)
 

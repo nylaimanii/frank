@@ -25,14 +25,25 @@ def one(m, raw):
     a = np.frombuffer(raw[cut:], np.float16).reshape(k, 8).astype(float); return q[:, :3], q[:, 3:7] / np.maximum(np.linalg.norm(q[:, 3:7], axis=1, keepdims=True), 1e-6), a
 
 
-def practice(L, second):
-    """Every saved practice try of a lesson."""
+KNIFE_FULL = 1227638                          # from here on he practises the whole knife test, starting from the floor
+HELD = (5, 6, 9)                             # knife steps where the food is already on his tongue when it starts
+MANY = 12000                                 # more than this don't fit in memory, so every few of them, evenly
+
+
+def knife_rows():
+    """The knife tries that can go in: from the floor at first and at the end, next to the knife in the small steps between."""
+    rows = [m for m in tape.index(7) if m["seconds"] >= .3 and m.get("level") not in HELD]; full = max((m["try"] for m in rows if not m["eased"] and not m.get("level")), default=0)
+    return [m for m in rows if not m["eased"] or full <= m["try"] <= KNIFE_FULL]
+
+
+def practice(L, second, keep=()):
+    """Every saved practice try of a lesson. keep = tries that must be in there."""
     out = []
     with open(tape.folder(second) / f"L{L:02d}.bin", "rb") as f:
-        rows = tape.index(L, second); full = max((m["try"] for m in rows if not m["eased"] and not m.get("level")), default=0)
+        rows = knife_rows() if L == 7 else tape.index(L, second); full = max((m["try"] for m in rows if not m["eased"] and not m.get("level")), default=0)
+        if len(rows) > MANY: n = len(rows) / MANY; pick = {int(i * n) for i in range(MANY)}; rows = [m for i, m in enumerate(rows) if i in pick or m["try"] in keep]
         for m in rows:                                                       # tries with an easier start stay out, unless every try from then on has one
-            if m["eased"] and m["try"] < full or m["seconds"] < .3: continue
-            if L == 7 and m.get("level") in (5, 6): continue                 # knife steps 3c and 3d: the food is already on his tongue when it starts
+            if L != 7 and m["eased"] and m["try"] < full or m["seconds"] < .3: continue
             f.seek(m["at"])
             try: p, q, a = one(m, zlib.decompress(f.read(m["size"])))
             except (zlib.error, ValueError): continue
@@ -52,7 +63,7 @@ def recorded(L, second):
 
 
 CAMS = {1: dict(pos=[.3, -2.3, .6], at=[.3, 0, .12], fov=33), 2: dict(pos=[-.8, -2.9, .8], at=[-.6, -.4, .1], fov=31), 3: dict(pos=[.1, -2.8, .75], at=[.1, .1, .15], fov=27), 4: dict(pos=[0, -2.5, .8], at=[0, -.15, .1], fov=31),
-        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-.24, 1.26, 1.22], at=[-1.0, .35, .35], fov=44), "journey": dict(pos=[1.0, 1.25, 1.25], at=[-.3, .08, .15], fov=49, far=2.65)}
+        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-1.65, 1.14, 1.29], at=[-0.91, 0.4, 0.35], fov=31, face=.25), "journey": dict(pos=[1.0, 1.25, 1.25], at=[-.3, .08, .15], fov=49, far=2.65)}
 
 
 def look(m, cam):

@@ -57,6 +57,7 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 - how often he falls or gets it while it flies by is drawn at the true rate for that part. the true numbers are in the timecodes
 - no glitchy tries, none where he's off screen, blocked or far away
 - not passed yet means `unfinished`, and it goes at the bottom
+- lesson 7 films from behind the counter on the fridge side, so his face, tongue, the knife and the food all show. tries where he faces away are left out, about 10 tries of the same food come in a row so it doesn't flicker, and steps where the food starts on his tongue (3c, 3d, 3e) are left out
 - one frank per time lapse, never both. the timecodes say which one
 - `timelapse.py 5 --draft`, watch it, `--film`, watch it again, `--score 8`. don't make the journey at the same time as 5 or 6
 - none for lesson 3: he got it in about 600 tries, so there's nothing to see change

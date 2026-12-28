@@ -13,6 +13,7 @@ from frank.lessons import LESSONS
 ROOT = Path(__file__).resolve().parent
 OUT, CLIPS = ROOT / "video", ROOT / "video" / ".clips"
 WORKERS = 3
+UP_TO = 7           # the last lesson in the cut
 FORCE = False       # film even if the file is there
 
 
@@ -20,13 +21,12 @@ def used(e): return dict(job=dict(out=str(ROOT / "footage" / e["file"])), secs=e
 
 
 def story():
-    """Per lesson: what he does, in order of tries, then the time lapse, then the try where he passes. The whole journey closes it."""
+    """Per lesson: what he does, in order of tries, then the time lapse, then the try where he passes. It ends on the pass of the last lesson."""
     E = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if not e["wide"] and (ROOT / "footage" / e["file"]).exists()]; laps = {e["moment"]: e for e in E if e["type"] == "time lapse"}; parts = []
-    for l in LESSONS:
+    for l in LESSONS[:UP_TO]:
         mine = sorted([e for e in E if e["lesson"] == l["id"] and e["type"] != "time lapse"], key=lambda e: (e["tries"], e.get("from") or 0)); lap = laps.get(f"lapse_L{l['id']:02d}")
-        done = [e for e in mine if (e["run"] or "").endswith("_passed")][-1:]; row = [e for e in mine if e not in done] + ([lap] if lap else []) + done
+        done = [e for e in mine if (e["run"] or "").endswith("_passed") or e["moment"] == "knife_pass"][-1:]; row = [e for e in mine if e not in done] + ([lap] if lap else []) + done
         if row: parts.append((l["title"], [used(e) for e in row]))
-    if "lapse_journey" in laps: parts.append(("the whole way so far", [used(laps["lapse_journey"])]))
     return parts
 
 
