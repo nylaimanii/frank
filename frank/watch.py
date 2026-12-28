@@ -83,13 +83,13 @@ class Watch:
         j = j or jobs.look()
         if not j: return
         for job, t in j["passed"].items():
-            if time.time() - t < 3600: say("job", job=job, left=j["left"])
+            if time.time() - t < 3600: say("job", job=job, left=j["left"], called=jobs.nice(job, rows(RUNS / "steps.jsonl")))
         key = f"flat {j['job']} {int(j.get('since') or 0)}"
         clear(*[k for k in told() if k.startswith("flat ") and k != key])
         if n := int(j["flat"] // jobs.NOTE):
             with _told() as d: new = d.get("_flat note") != [key, n]; d["_flat note"] = [key, n]
             if new: jobs.tell_a(j)
-        if j["flat"] >= jobs.TEXT: say("flat", job=j["job"], rate=j["best"], since=j["since"])
+        if j["flat"] >= jobs.TEXT: say("flat", job=j["job"], rate=j["best"], since=j["since"], called=j["name"])
 
     def forever(self, lesson_ready):
         while True:

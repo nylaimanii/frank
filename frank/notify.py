@@ -182,14 +182,14 @@ def _log(text, needs_you, key):
 JOB_WORDS = dict(season="seasoning", putdown="putting the shaker down", flip="the flip", cheese="the cheese", buns="the buns", sauce="the sauce", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
 
 
-def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None):
+def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None, called=None):
     """Texts her, once per thing. Returns True if it went out."""
     f = {}
     if lesson in WORDS: f["can"], f["on"] = WORDS[lesson]
     if total and kind == "passed" and (n := lesson_tries(lesson, total)): f["n"] = f"{n:,}"
     if rate is not None: f["pct"] = f"{rate:.0%}"
     if what: f["what"] = what
-    if job: f["job"] = JOB_WORDS[job]
+    if job: f["job"] = JOB_WORDS.get(job) or (called if called and len(called.split()) < 5 else job)      # long names don't fit in 15 words
     if left is not None: f["left"] = f"{left} job" + "s" * (left != 1)
     key = " ".join(str(x) for x in (kind, lesson, what, job, since and int(since)) if x is not None)
     with _told() as d:

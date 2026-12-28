@@ -269,7 +269,7 @@ function script(l) {              // one lesson. the words are redrawn when they
     k.at = c.file; k.v.src = vid(c.file) + (go ? '' : '#t=0.1'); if (go) k.v.play().catch(() => { }); show();
   };
   const show = () => {
-    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? ` Only this job, not the whole lesson.${/started out in a practice copy/.test(c.why ?? '') ? ' He started learning it in a practice copy and finished it himself.' : /practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}` : 'no clip yet'; k.v.hidden = !c;
+    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? ` Only this job, not the whole lesson.${/started out in a practice copy/.test(c.why ?? '') ? ' He started learning it in a practice copy and finished it himself.' : /practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}${/mistake in our physics/.test(c.why ?? '') ? ' It was a mistake in our physics, not a trick of his. It is fixed now.' : ''}` : 'no clip yet'; k.v.hidden = !c;
     k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
   };
   const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what, c.made]));

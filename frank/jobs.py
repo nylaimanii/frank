@@ -3,7 +3,7 @@
 A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and one A added: putdown, the shaker back on the counter. Each quiz in runs/steps.jsonl belongs to one.
 If a line there says which `job` it is, that counts. Otherwise it follows from the lesson and the step.
 He's flat while no quiz is 5 points better than the last time he went up. Only time he's really training counts."""
-import json, os, time
+import json, os, re, time
 from pathlib import Path
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
 JOBS = ["season", "putdown", "flip", "cheese", "buns", "sauce", "stack", "plate"]
@@ -24,8 +24,14 @@ def rows(p):
     return out
 
 
+def nice(job, recs):
+    """What to call it. A job A adds later gets the name of its step."""
+    step = next((r["name"] for r in reversed(recs) if r.get("job") == job and r.get("name")), None)
+    return NAMES.get(job) or (re.sub(r"^\w+ step \w+, ", "", step) if step else job)
+
+
 def job_of(r):
-    if r.get("job") in NAMES: return r["job"]
+    if r.get("job"): return r["job"]
     l, s = r.get("lesson"), r.get("step") or 99
     if l == 8: return "putdown" if s == 8.2 else "season" if s < 4 else "flip" if s < 6 else "cheese" if s < 8 else "patty"
     return {9: "buns", 10: "stack"}.get(l) if l < 11 else "burger"
@@ -37,9 +43,9 @@ def passed(recs, st):
     for l in st.get("passed", []):
         for j in WITHIN.get(l, []): out[j] = 0.
     for r in recs:
-        if r.get("what") == "passed the job" and job_of(r) in JOBS: out[job_of(r)] = r["t"]
+        if r.get("what") == "passed the job" and job_of(r) not in ("patty", "burger"): out[job_of(r)] = r["t"]
     # a job only counts once its brain is frozen: two quizzes over 80% and no broken rules, see train.py
-    try: out |= {j: out.get(j) or x.get("t", 0.) for j, x in json.loads((RUNS / "team" / "team.json").read_text()).items() if j in JOBS and x.get("frozen")}
+    try: out |= {j: out.get(j) or x.get("t", 0.) for j, x in json.loads((RUNS / "team" / "team.json").read_text()).items() if x.get("frozen")}
     except (OSError, ValueError, AttributeError): pass
     return out
 
@@ -60,12 +66,13 @@ def look(now=None, recs=None, st=None):
     # every other quiz is the whole patty, start to finish. those only matter once that's what he's on
     if job == "patty" and not st.get("step"): qs = [r for r in qs if r["job"] != "patty"] + [dict(r, job="patty", step=None, name=None) for r in rows(RUNS / "progress.jsonl") if r.get("lesson") == 8 and r.get("t") and r["t"] <= now and (r["t"] >= max(passed(recs, st).values(), default=now))]
     qs = sorted(qs, key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
-    done = passed(recs, st); out = dict(job=job, name=NAMES[job], left=sum(j not in done for j in JOBS), passed=done, now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
+    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
     old = next((r for r in reversed(qs) if r["t"] <= now - 3600), None)
-    if old: out["ago"] = dict(rate=old["rate"], job=NAMES.get(old["job"]) if old["job"] != job else None, same=old["job"] == job and old.get("step") == out["step"])
+    if old: out["ago"] = dict(rate=old["rate"], job=nice(old["job"], recs) if old["job"] != job else None, same=old["job"] == job and old.get("step") == out["step"])
     best, since, flat, before = {}, None, 0, None
     for r in mine:
         if before: flat += min(r["t"] - before, GAP)
