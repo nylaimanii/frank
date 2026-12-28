@@ -357,6 +357,16 @@ class Buns(unittest.TestCase):
         pan(0); f.toast[0, 0] = .7; self.assertEqual(job(), (4, 0, 1)); side(0); self.assertEqual(job(), (4, 1, 0)); pan(1); self.assertEqual(job()[0], 5); f.toast[0, 1] = 1; self.assertEqual(job(), (4, 1, 1)); e.busy_with[:] = -1; e.plan(); self.assertFalse(e.good_[0])
         side(1); e.plan(); self.assertTrue(e.good_[0]); f.toast[0, 0] = 1.5; e.plan(); self.assertFalse(e.good_[0])
 
+    def test_tongue_through_a_bun(self):
+        """a tongue inside a bun is seen, one that only touches it isn't. and the tongue feels every light thing the firm way"""
+        import mujoco
+        from frank.buns import BunEnv
+        e = BunEnv(1, 9, 20, seed=0, threads=1); s = e.s[0]; s[1 + 20] = .2; _, mouth, tip, _, _ = e.chase(); way = (tip - mouth)[0] / np.linalg.norm(tip - mouth)
+        for k in (0, 1):
+            a = 1 + 36 + 7 * k; keep = s[a:a + 7].copy(); s[a:a + 3] = mouth[0] + way * .12; self.assertTrue(e.through()[0]); s[a:a + 3] = tip[0] + way * .09; self.assertFalse(e.through()[0]); s[a:a + 7] = keep
+        pairs = {frozenset(e.m.geom(int(g)).name for g in (e.m.pair_geom1[i], e.m.pair_geom2[i])) for i in range(e.m.npair)}
+        for b in ("bottom", "top"): self.assertIn(frozenset(("tongue_tip", b)), pairs)
+
 
 ITEMS_LIFT = ["bottom", "top", "ketchup", "mustard", "salt", "pepper", "cheese", "patty"]
 if __name__ == "__main__": unittest.main()

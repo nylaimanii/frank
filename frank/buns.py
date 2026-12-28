@@ -51,6 +51,15 @@ class BunEnv(GrillEnv):
     def on_patty(self): return np.where(self.way_ == 1, self.mine(self.out_), self.mine(self.pan_))
     def toast(self): return self.fd.toast[np.arange(self.n), self.w]
 
+    def through(self):
+        """his tongue is inside a bun, more than 8 mm deep. can't happen in real life, so it doesn't count and ends the try"""
+        _, mouth, tip, _, _ = self.chase(); bad = np.zeros(self.n, bool)
+        for k in (0, 1):
+            p = self.real(2 + k)
+            for f in np.linspace(0, 1, 24):
+                z = unturn(p[:, 3:7], mouth + (tip - mouth) * f - p[:, :3]); bad |= (np.hypot(z[:, 0], z[:, 1]) < ITEMS[BUNS[k]]["size"][0] - .008) & (np.abs(z[:, 2]) < HALF[k] - .008)
+        return bad
+
     # ---- the planner
     def next(self):
         """(job, which bun, in or out) from what's in front of him, not from what he did before. so a job that failed just comes again"""
@@ -85,13 +94,13 @@ class BunEnv(GrillEnv):
 
     def after(self, hit, r):
         """follow the plan, and end the try when it's done or can't be saved: something on the floor, or burnt"""
-        self.did |= hit & (self.level <= self.ONE)
+        bad = self.through(); self.good_ &= ~bad; self.did |= hit & (self.level <= self.ONE) & ~bad
         change = np.flatnonzero((self.plan() != self.job) & ~hit)
         if len(change): idle = self.idle[change].copy(); self.new_target(change); self.idle[change] = idle
         self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]; self.carry0 = np.linalg.norm(self.carry(), axis=1); self.idle += 1; self.sat = np.zeros(self.n, bool)
         lost = np.any([self.real(k)[:, 2] < C.TOP - .1 for k in (0, 2, 3)], 0); burnt = (self.fd.toast > 1.4).any(1)
-        r -= DROP * (lost | burnt); r += 40 * self.good_
-        return self.good_ | self.did | lost | burnt | ((self.idle > STALL / DT) & (self.practice > 0))
+        r -= DROP * (lost | burnt | bad); r += 40 * self.good_
+        return self.good_ | self.did | lost | burnt | bad | ((self.idle > STALL / DT) & (self.practice > 0))
 
     # ---- how a try starts
     KEEP = ("pan", "stove", "toast", "lit")
