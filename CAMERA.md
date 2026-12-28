@@ -113,7 +113,7 @@ The trainer restarted at 5:20 am on Dec 27 with the blade fix (`e628d6a`). The f
 Waiting has one more check: `jobpass.py wait` prints how far the patty went up and sideways. Only film tries where it stays down. If he plays with the patty in many of the good ones, tell A before anything goes on the page.
 
 1. `python jobpass.py --todo` says which frozen jobs aren't on the page. `python jobpass.py JOB` records 20 tries in a row with exactly that brain, by itself. Once only, never again until it looks good.
-2. Pick the best 3 by eye with `peek.mjs`: right, nothing broken, he does all of it himself, and you see his face, his tongue and the food. Behind the pan is `az -170 el 38`.
+2. Pick the best 3 by eye with `peek.mjs`: right, nothing broken, he does all of it himself, and you see his face, his tongue and the food. Behind the pan is `az -170 el 38`. The stove job is different: the knob is on the front of the counter, so from behind the pan he's hidden. Film that one from the side, `az 90 el 20`: face, tongue, knob, patty and fire. Some angles jump to a camera behind his back (-95 to -120, 95 to 120 when `el` is under 41), always look first.
 3. In `picks.json`: `run: "jobs/JOB_07"`, `from`, `to` (the end of the try), `slowmo: [from, to]` around the moment. The `why` says it's that job's brain by itself, how many of the 20 it got, and how the try starts.
 4. `catalog.py` films a wide, the whole kitchen and a slow mo. Watch them, score them, `catalog.py --write`, look at the page, then `say("video", what="flipping the patty")` texts her. Then write `runs/jobs/JOB_on_the_page.txt`.
 No try number on these, they aren't practice.
