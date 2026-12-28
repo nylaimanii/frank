@@ -5,6 +5,7 @@ runs/team/team.json    {"season": {"file": "season.pt", "from": "...", "rate": .
 A Team works wherever a Brain does: quizzes, recordings, the rules checker."""
 import json, os
 from pathlib import Path
+import numpy as np
 import torch
 from .brain import Brain, grow
 from .env import OBS, ACT
@@ -58,8 +59,28 @@ class Team:
         job = torch.where(((job == 1) | (job == 2) & (o[:, TO + 2] > .5)) & far, 8, job)          # the pepper too, he comes for that one first      # 7: salt or pepper, but the patty is flipped already. the shaker is further away and to the side then
         return job
 
+    STUCK, SECOND, STILL = 100, 25, .03          # he hasn't moved, and neither has the thing he's after, for 4 s: then 1 s with the same wobble he has in practice
+    again = None
+    def notice(self, o):
+        """nyla, dec 28: a real second try when he freezes. he often stood in the same pose until the time was up (agent C). he notices it from what he feels: his place, which way he faces, where the thing is.
+        giving him to the walking brain didn't help (buns 182 and 180 of 600, patty 384 and 397). wobbling did a bit (buns 289 and 323, patty 384 and 395)"""
+        now = torch.cat([o[:, 49:53], o[:, 63:66] / 2], 1); wait = o[:, JOB_AT + 5] > .5
+        if self.again is None or len(self.again) != len(o): self.again = torch.zeros(len(o)); self.same = torch.zeros(len(o)); self.where = now.clone(); self.last = now.clone(); self.retries = torch.zeros(len(o))
+        new = (now[:, :4] - self.last[:, :4]).abs().max(1).values > .3; self.last = now.clone()          # a new try has started
+        moved = ((now - self.where).abs().max(1).values > self.STILL) | wait | new; self.where = torch.where(moved[:, None], now, self.where); self.same = torch.where(moved, 0., self.same + 1); self.again = torch.where(new, 0., (self.again - 1).clamp(min=0))
+        go = (self.same >= self.STUCK) & (self.again == 0); self.again = torch.where(go, float(self.SECOND), self.again); self.same = torch.where(go, 0., self.same); self.retries += go
+
+    @staticmethod
+    def wobble(o, k):
+        """looks random, but comes only from what he feels, so a filmed try can be played back exactly"""
+        r = lambda q: torch.frac(torch.sin(o.double() @ torch.sin(torch.arange(1, o.shape[1] + 1).double()[:, None] * (q + torch.arange(1, k + 1).double()))) * 43758.5453).abs().clamp(1e-9, 1 - 1e-9)
+        return (torch.sqrt(-2 * torch.log(r(.37))) * torch.cos(2 * np.pi * r(7.13))).float()
+
     def dist(self, o):
         mean = self._each(o, lambda b, x: b.dist(x).mean, (ACT,)); sd = self._each(o, lambda b, x: b.dist(x).stddev, (ACT,))
+        if self.STUCK:
+            self.notice(o); m = self.again > 0
+            if m.any(): mean[m] = mean[m] + sd[m] * self.wobble(o[m], ACT)
         return torch.distributions.Normal(mean, sd)
 
     def value(self, o): return self._each(o, lambda b, x: b.value(x), ())

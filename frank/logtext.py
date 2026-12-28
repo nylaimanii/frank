@@ -615,6 +615,11 @@ CHANGES = [
          tell="In all 6 clean ones his tongue turned the stove on first. In 5 of them his arm or hand bumped it off again, and he turned it back on.",
          did="Agent E filmed 20 tries in a row and counted every one. Our own count without a camera: 136 of 400, about 34%. Where he still fails: mostly the top half on its way into the pan, or a bun on the floor. The buns start next to the stove, already lying cut side down.", kind="passed by the rule of 3 clean ones",
          before="1 of 200 whole tries", after="6 of 20 on camera", worked="yes, passed"),
+    dict(id="L09-second-try", short=dict(wrong="He froze in the same pose until the time was up.", did="After 4 s without moving, he wobbles for 1 s like in practice.", before="29%", after="34%", worked="a little"), lesson=9, title="a real second try", at="dec 28, 4:40 pm", frog="the switcher with all his brains",
+         wrong="In 5 of 14 failed bun tries he stood still with his tongue out for over a minute.",
+         tell="Agent C saw it. Nyla's idea was to let the walking brain take over after 8 seconds. That didn't change anything: buns 182 and 180 of 600, patty 384 and 397 of 600. So we kept it out and tried his practice wobble instead.",
+         did="When neither he nor the thing he's after has moved for 4 seconds, he gets one second of the same wobble he has when he practises. His own brain stays in charge.", kind="a change in the switcher",
+         before="buns 172 of 600 whole tries", after="205 of the same 600. In the test before that 289 and 323, and the patty 384 and 395", worked="yes, a little"),
 ]
 
 TECH = {
