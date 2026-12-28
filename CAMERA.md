@@ -109,6 +109,9 @@ The trainer restarted at 5:20 am on Dec 27 with the blade fix (`e628d6a`). The f
 **Where a clip may end.** Recordings made before the recorder fix (commit 8032305, and the trainer restart after it) go on for 1.8 s after a finished try with his brain switched off. In those, end the clip at the `time` event, and never show a fall or a drop that comes after it.
 
 **When a job passes (nyla's rule, dec 27): the same night, every time.**
+
+Waiting has one more check: `jobpass.py wait` prints how far the patty went up and sideways. Only film tries where it stays down. If he plays with the patty in many of the good ones, tell A before anything goes on the page.
+
 1. `python jobpass.py --todo` says which frozen jobs aren't on the page. `python jobpass.py JOB` records 20 tries in a row with exactly that brain, by itself. Once only, never again until it looks good.
 2. Pick the best 3 by eye with `peek.mjs`: right, nothing broken, he does all of it himself, and you see his face, his tongue and the food. Behind the pan is `az -170 el 38`.
 3. In `picks.json`: `run: "jobs/JOB_07"`, `from`, `to` (the end of the try), `slowmo: [from, to]` around the moment. The `why` says it's that job's brain by itself, how many of the 20 it got, and how the try starts.

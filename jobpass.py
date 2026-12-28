@@ -30,7 +30,14 @@ def one(a):
     recorder.Env = watched
     run = recorder.play(load(file), lesson, BY_ID[lesson].get("seconds", 10), SEED + k)
     m = recorder._meta(run, lesson, 0, 0, "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update(job=job, good=run["good"], broken=seen["w"].found, brain=hashlib.sha256(Path(file).read_bytes()).hexdigest()[:12], seed=SEED + k)
+    if job == "wait": m["patty_up"], m["patty_moved"] = patty_moved(run, m["events"][-1]["t"])
     recorder._write(f"jobs/{job}_{k:02d}", m, run); return m
+
+
+def patty_moved(run, end):
+    """How far the patty went up and sideways before the try was over, in cm. A wait where he plays with the patty is not a wait, whatever the quiz says (from B)."""
+    p = run["props"]["patty"]["pos"][:max(1, int(end * run.get("fps", 50)))]; a = p[0]
+    return round(max(float(x[2] - a[2]) for x in p) * 100, 1), round(max(((x[0] - a[0]) ** 2 + (x[1] - a[1]) ** 2) ** .5 for x in p) * 100, 1)
 
 
 def main():
@@ -41,7 +48,7 @@ def main():
     d.mkdir(parents=True, exist_ok=True); mine = d / f"{job}_brain.pt"; mine.write_bytes((TEAM / x["file"]).read_bytes()); t = time.time()
     ms = [one((job, k, str(mine))) for k in range(1, N + 1)]
     log.write_text(json.dumps(dict(job=job, team=x, tries=ms), indent=1))
-    for m in ms: print(m["id"], "did it" if m["good"] else "didn't", "end", m["end"], [(e["type"], e["t"]) for e in m["events"]], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", flush=True)
+    for m in ms: print(m["id"], "did it" if m["good"] else "didn't", "end", m["end"], [(e["type"], e["t"]) for e in m["events"]], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", f"PATTY up {m['patty_up']} cm, moved {m['patty_moved']} cm" if "patty_up" in m else "", flush=True)
     print(f"{sum(m['good'] for m in ms)} of {N}, {sum(m['good'] and not m['broken'] for m in ms)} with nothing broken, {time.time() - t:.0f} s")
 
 
