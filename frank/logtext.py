@@ -334,7 +334,7 @@ CHANGES = [
          wrong="After 35 minutes of patty the knife had slowly dropped from 80 to 66%. Our quick check of 100 tries had said 76%, that was a lucky set. Agent B noticed it.",
          tell="600 tries with the passed brain and 600 with the new one, same starts for both.",
          did="We kept his brain from when he passed the knife. When he reviews an old lesson, doing it differently from back then costs a little. It's his own skill, nobody wrote those moves. The other copy got more knife practice instead.", kind="not forgetting",
-         before="knife 66%, both copies", after="after 7 minutes: 80% with his old brain as the example, 66% with more practice. Both passed two patty steps in that time. One run each", worked="yes, on a copy"),
+         before="knife 66%, both copies", after="after 7 minutes: 80% with his old brain as the example, 66% with more practice. Both passed two patty steps in that time. On the real frank the knife came back to 78%, but picking up the shaker fell from 77% to about 20%: the example held him to his old way of grabbing. A copy with a much gentler version kept both, knife 80% and shaker 77%. The real frank has the gentle one now, not measured yet", worked="yes, once it was gentler"),
 ]
 
 TECH = {

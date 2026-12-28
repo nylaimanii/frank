@@ -5,7 +5,7 @@ import torch
 import torch.nn as nn
 
 
-REMEMBER = float(os.environ.get("FRANK_REMEMBER", .1))
+REMEMBER = float(os.environ.get("FRANK_REMEMBER", .02))      # .1 kept the knife too, but then he couldn't learn to pick up the shaker
 FLOOR = float(os.environ.get("FRANK_FLOOR", 5e-5))      # the smallest learning rate
 BOUND = float(os.environ.get("FRANK_BOUND", .02))       # 0 = like before dec 27
 
