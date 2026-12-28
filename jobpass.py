@@ -40,6 +40,12 @@ def patty_moved(run, end):
     return round(max(float(x[2] - a[2]) for x in p) * 100, 1), round(max(((x[0] - a[0]) ** 2 + (x[1] - a[1]) ** 2) ** .5 for x in p) * 100, 1)
 
 
+def same(a, b):
+    """The same try twice. Some starts are in the bank more than once and he has no noise here, so he does exactly the same thing again. That's one try, not two."""
+    import numpy as np; A, B = [json.loads((ROOT / "runs" / f"{x}.json").read_text())["props"] for x in (a, b)]
+    return all(len(A[n]["pos"]) == len(B[n]["pos"]) and np.abs(np.array(A[n]["pos"]) - np.array(B[n]["pos"])).max() < .002 for n in A)
+
+
 def keep_old(job):
     """The pass was taken back and now he passed again: the old 20 tries get another name, nothing is deleted, and the picks keep pointing at them."""
     n = next(i for i in range(1, 99) if not (OUT / f"{job}_old{i}_tries.json").exists()); new = f"{job}_old{n}_"
@@ -60,10 +66,12 @@ def main():
     if (OUT / f"{job}_taken_back.txt").exists(): keep_old(job)
     d = OUT; log = d / f"{job}_tries.json"; assert not log.exists(), "already recorded. never record again until it looks good, 20 tries are 20 tries"
     d.mkdir(parents=True, exist_ok=True); mine = d / f"{job}_brain.pt"; mine.write_bytes((TEAM / x["file"]).read_bytes()); t = time.time()
-    ms = [one((job, k, str(mine))) for k in range(1, N + 1)]
-    log.write_text(json.dumps(dict(job=job, team=x, tries=ms), indent=1))
+    ms, again, k = [], [], 0
+    while len(ms) < N and k < 3 * N:      # until there are 20 different ones. a repeat never counts, good or bad
+        k += 1; m = one((job, k, str(mine))); (again if any(same(m["id"], x["id"]) for x in ms) else ms).append(m)
+    log.write_text(json.dumps(dict(job=job, team=x, tries=ms, repeats=again), indent=1))
     for m in ms: print(m["id"], "did it" if m["good"] else "didn't", "end", m["end"], [(e["type"], e["t"]) for e in m["events"]], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", f"PATTY up {m['patty_up']} cm, moved {m['patty_moved']} cm" if "patty_up" in m else "", flush=True)
-    print(f"{sum(m['good'] for m in ms)} of {N}, {sum(m['good'] and not m['broken'] for m in ms)} with nothing broken, {time.time() - t:.0f} s")
+    print(f"{sum(m['good'] for m in ms)} of {len(ms)} different tries, {len(again)} repeats left out, {sum(m['good'] and not m['broken'] for m in ms)} with nothing broken, {time.time() - t:.0f} s")
 
 
 if __name__ == "__main__": main()
