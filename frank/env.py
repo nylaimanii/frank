@@ -674,6 +674,9 @@ def Env(n, lesson, *a, **k):
     return (GrillEnv if lesson == 8 else FrankEnv)(n, lesson, *a, **k)
 
 
+KNIFE_AGAIN = dict(lettuce=1.8, pickle=1.2, tomato=1)      # reviewing the knife means all three foods. it was only tomato before
+
+
 class Classroom:
     """Most frogs practise today's lesson, a few keep reviewing old ones. Without the review he forgets:
     after 20 minutes of the grabbing game, "where everything is" fell from 89% to 34%."""
@@ -685,7 +688,7 @@ class Classroom:
         old = {int(l): int(n * s) for l, s in extra.items() if int(l) < lesson} if extra else {l: int(n * share / len(old)) for l in old}
         today = n - sum(old.values()); foods = foods or (dict.fromkeys(CHOP, 1) if lesson == 7 else {None: 1})      # today's lesson, split over the foods if there are any. foods = {food: share}
         ends = np.round(np.cumsum([0, *foods.values()]) / sum(foods.values()) * today).astype(int); size = np.diff(ends)
-        self.envs = [Env(int(k), lesson, seconds, food=f, small=small, near=near, **kw) for k, f in zip(size, foods)] + [Env(k, l, BY_ID[l].get("seconds", 10), **kw) for l, k in old.items() if k]
+        self.envs = [Env(int(k), lesson, seconds, food=f, small=small, near=near, **kw) for k, f in zip(size, foods)] + [Env(k_, l, BY_ID[l].get("seconds", 10), food=f, **kw) for l, k in old.items() if k for f, k_ in (zip(KNIFE_AGAIN, np.diff(np.round(np.cumsum([0, *KNIFE_AGAIN.values()]) / sum(KNIFE_AGAIN.values()) * k)).astype(int)) if l == 7 else [(None, k)]) if k_]
         self.pool = ThreadPoolExecutor(len(self.envs))    # the rooms run side by side, physics doesn't need python
         self.n, self.main = n, today       # the first `main` frogs do today's lesson
         self.cut = np.cumsum([0] + [e.n for e in self.envs])
