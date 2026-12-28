@@ -82,6 +82,7 @@ class Watch:
         """Nyla's rule: no 5 points in 40 minutes goes to A in NOTES.md. She only gets a text after 2 hours, or when he passes a job."""
         j = j or jobs.look()
         if not j: return
+        clear(*[f"job {x}" for x in j["undone"]])      # a pass A took back. when he passes it again she hears it again
         for job, t in j["passed"].items():
             if time.time() - t < 3600: say("job", job=job, left=j["left"], called=jobs.nice(job, rows(RUNS / "steps.jsonl")))
         key = f"flat {j['job']} {int(j.get('since') or 0)}"

@@ -253,7 +253,7 @@ function logPage() {
 
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
-const cooking = ['season', 'putdown', 'wait', 'flip', 'cheese', 'side', 'buns', 'sauce', 'stack', 'plate'];
+const cooking = ['season', 'putdown', 'wait', 'flip', 'season2', 'cheese', 'side', 'buns', 'sauce', 'stack', 'plate'];
 function reading(c) {             // the clips of one lesson, oldest try first, then the jobs he passed, then practice copies, the time lapse last
   const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || !!a.copy - !!b.copy || cooking.indexOf(a.job_passed) - cooking.indexOf(b.job_passed) || (a.tries ?? 0) - (b.tries ?? 0));
 }
@@ -269,7 +269,7 @@ function script(l) {              // one lesson. the words are redrawn when they
     k.at = c.file; k.v.src = vid(c.file) + (go ? '' : '#t=0.1'); if (go) k.v.play().catch(() => { }); show();
   };
   const show = () => {
-    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? ` Only this job, not the whole lesson.${/started out in a practice copy/.test(c.why ?? '') ? ' He started learning it in a practice copy and finished it himself.' : /practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}${/mistake in our physics/.test(c.why ?? '') ? ' It was a mistake in our physics, not a trick of his. It is fixed now.' : ''}` : 'no clip yet'; k.v.hidden = !c;
+    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? `${/has to pass it again/.test(c.why ?? '') ? ' The rule got harder after this, so he has to pass this job again.' : ''}${/too far back for the new rule/.test(c.why ?? '') ? ' This try would not count anymore.' : ''} Only this job, not the whole lesson.${/started out in a practice copy/.test(c.why ?? '') ? ' He started learning it in a practice copy and finished it himself.' : /practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}${/mistake in our physics/.test(c.why ?? '') ? ' It was a mistake in our physics, not a trick of his. It is fixed now.' : ''}` : 'no clip yet'; k.v.hidden = !c;
     k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
   };
   const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what, c.made]));

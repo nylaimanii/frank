@@ -1,15 +1,15 @@
 """The progress watcher. Which job he's on, his percent, an hour ago, and what's left till the burger.
 
-A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and three A added: putdown (the shaker back on the counter), wait (while the patty cooks), side (the cheese when it's off to his side). Each quiz in runs/steps.jsonl belongs to one.
+A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and the ones A added in between: putdown (the shaker back on the counter), wait (while the patty cooks), season2 (the other side), side (the cheese when it's off to his side). Each quiz in runs/steps.jsonl belongs to one.
 If a line there says which `job` it is, that counts. Otherwise it follows from the lesson and the step.
 He's flat while no quiz is 5 points better than the last time he went up. Only time he's really training counts."""
 import json, os, re, time
 from pathlib import Path
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = ["season", "putdown", "wait", "flip", "cheese", "side", "buns", "sauce", "stack", "plate"]
-NAMES = dict(season="seasoning the patty", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
+JOBS = ["season", "putdown", "wait", "flip", "season2", "cheese", "side", "buns", "sauce", "stack", "plate"]
+NAMES = dict(season="seasoning the patty", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
              stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
-WITHIN = {8: ["season", "putdown", "wait", "flip", "cheese", "side"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
+WITHIN = {8: ["season", "putdown", "wait", "flip", "season2", "cheese", "side"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
 NOTE, TEXT = 40 * 60, 2 * 3600
 
@@ -37,16 +37,20 @@ def job_of(r):
     return {9: "buns", 10: "stack"}.get(l) if l < 11 else "burger"
 
 
+def team():
+    try: d = json.loads((RUNS / "team" / "team.json").read_text()); return {j: x for j, x in d.items() if isinstance(x, dict)}
+    except (OSError, ValueError, AttributeError): return {}
+
+
 def passed(recs, st):
-    """{job: when he passed it}"""
-    out = {}
-    for l in st.get("passed", []):
-        for j in WITHIN.get(l, []): out[j] = 0.
+    """{job: when he passed it}. A job only counts while its brain is frozen: two quizzes over 80% and no broken rules, see train.py.
+    When a rule gets harder A unfreezes it, and then he has to pass it again."""
+    out, now = {}, team()
     for r in recs:
-        if r.get("what") == "passed the job" and job_of(r) not in ("patty", "burger"): out[job_of(r)] = r["t"]
-    # a job only counts once its brain is frozen: two quizzes over 80% and no broken rules, see train.py
-    try: out |= {j: out.get(j) or x.get("t", 0.) for j, x in json.loads((RUNS / "team" / "team.json").read_text()).items() if x.get("frozen")}
-    except (OSError, ValueError, AttributeError): pass
+        if r.get("what") == "passed the job" and job_of(r) not in ("patty", "burger") and job_of(r) not in now: out[job_of(r)] = r["t"]
+    out |= {j: x.get("t", 0.) for j, x in now.items() if x.get("frozen")}
+    for l in st.get("passed", []):
+        for j in WITHIN.get(l, []): out.setdefault(j, 0.)
     return out
 
 
@@ -67,7 +71,7 @@ def look(now=None, recs=None, st=None):
     if job == "patty" and not st.get("step"): qs = [r for r in qs if r["job"] != "patty"] + [dict(r, job="patty", step=None, name=None) for r in rows(RUNS / "progress.jsonl") if r.get("lesson") == 8 and r.get("t") and r["t"] <= now and (r["t"] >= max(passed(recs, st).values(), default=now))]
     qs = sorted(qs, key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
     done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, undone=[j for j, x in team().items() if not x.get("frozen") and j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
