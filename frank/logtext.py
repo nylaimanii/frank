@@ -315,16 +315,21 @@ CHANGES = [
          tell="Agent B followed two tries closely: his hand hits the knob, just before the moment the checker looked at.",
          did="The checker looks at the moments just before, too.", kind="fixing the checker",
          before="grab and flip, 60 tries: 92% right, 73% with nothing broken", after="the same 60 tries: 90% with nothing broken", worked="yes"),
-    dict(id="L07-crooked", short=dict(wrong="When the food tipped over he sat there with the knife and nothing happened.", did="The game tells him now that tipped food has to be laid right first.", before="passes about 30% once the food is tipped, 84 to 93% if it never is", after="not measured yet", worked="not checked yet"), lesson=7, title="tipped food isn't in place", at="dec 27, 6:59 pm", frog="the real frank",
+    dict(id="L07-crooked", short=dict(wrong="When the food tipped over he sat there with the knife and nothing happened.", did="The game tells him now that tipped food has to be laid right first.", before="passes about 30% once the food is tipped, 84 to 93% if it never is", after="80% on 1200 tries, and he passed 17 minutes later", worked="yes, probably"), lesson=7, title="tipped food isn't in place", at="dec 27, 6:59 pm", frog="the real frank",
          wrong="Sometimes he held the knife, the food was right under it, and he just sat there. The food was standing on its end or turned sideways. A blade can't get in like that, but the game told him it was in place.",
          tell="600 tries: in the moments he sat there with food standing up or sideways, almost none led to a cut. The food got crooked in 124 of the 600. He passed about 30% of those, and 84 to 93% of the others.",
          did="Tipped or sideways food doesn't count as in place anymore, so he's sent to the food and not to the knife. The test is the same.", kind="fixing a wrong hint",
-         before="real frank 76.8%, same 1200 tries", after="a copy with the new hint 78.8% after 20 minutes of practice. That's a small difference and could be partly luck. The real frank isn't measured yet", worked="not checked yet"),
+         before="real frank 76.8%, same 1200 tries", after="a copy with the new hint 78.8% after 20 minutes of practice. That's a small difference and could be partly luck. The real frank: 79.9% on 1200 fresh tries, and he passed the lesson 17 minutes after this. He also kept practising in that time, so not all of it is from this", worked="yes, probably"),
     dict(id="L07-firmtongue", short=dict(wrong="His tongue still sank into thin pickle slices.", did="The tongue gives way less now.", before="11 of 240 tries", after="0 of 240", worked="yes"), lesson=7, title="the tongue doesn't sink into thin slices", at="dec 27, 6:59 pm", frog="the real frank",
          wrong="A pickle slice weighs 5 grams, and he pulls on it as hard as on the fridge door. The tip of his tongue slowly sank up to 2 cm into it.",
          tell="The checker for real life rules found it, agent B found the reason.",
          did="One number in how hard the tongue pushes back. He pulls and sticks exactly as before.", kind="real life rules",
          before="tongue too deep in 11 of 240 tries, 72.9% passed", after="0 of 240, 71.7% passed", worked="yes"),
+    dict(id="L08-forgotknife", short=dict(wrong="Ten minutes into the patty he forgot the knife.", did="He went back to the brain that passed, loosens up less, and keeps practising all three foods.", before="knife 84% to 39%", after="knife 78%", worked="yes"), lesson=8, title="he forgot the knife in ten minutes", at="dec 27, 7:37 pm", frog="the real frank",
+         wrong="Right after he passed the knife he started the patty, and lost the knife again: from 84 to 39%. Two reasons, both ours. In a new lesson his moves get looser so he tries more things, and that ruins careful cutting. And his knife review was only tomato, never lettuce or pickle.",
+         tell="A practice copy that had passed a bit earlier lost it the same way, so we looked at the real one right away.",
+         did="Back to the brain that passed. He loosens up much less, 30% of his practice stays on the knife, and it's all three foods.", kind="not forgetting",
+         before="knife 39% after ten minutes of patty", after="knife 78% right after going back. On a copy with the new settings it was still 81% after 15 minutes, on one with the old loosening 24%", worked="yes, so far"),
 ]
 
 TECH = {
@@ -366,4 +371,7 @@ FACTS = {
     6: ["He learned the stove in {tries} tries. The fridge and the jar took him 16,746.",
         "It was {hours} hours for him and {minutes} minutes for us. We spent longer building it than he spent learning it.",
         "This one was no luck. On 400 more tries he turns it on {true6} of the time."],
+    7: ["It took him almost 1.4 million tries, from the evening of dec 26 to 7:17 pm on dec 27. The stove before it was the quickest thing he ever learned.",
+        "For hours the wiggling of the knife earned him more points than finishing the cut, so that's what he did. That was our mistake, and once it was fixed, fetching food went from 12% to 94% within minutes.",
+        "He passed just barely, and for real: 80% on 1,200 fresh tries afterwards. Tomato 89%, pickle 78%, lettuce 73%."],
 }
