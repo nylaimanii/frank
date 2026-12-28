@@ -253,8 +253,9 @@ function logPage() {
 
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
+const cooking = ['season', 'putdown', 'flip', 'cheese', 'buns', 'sauce', 'stack', 'plate'];
 function reading(c) {             // the clips of one lesson, oldest try first, then the jobs he passed, then practice copies, the time lapse last
-  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || !!a.copy - !!b.copy || !!a.job_passed - !!b.job_passed || (a.tries ?? 0) - (b.tries ?? 0));
+  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || !!a.copy - !!b.copy || cooking.indexOf(a.job_passed) - cooking.indexOf(b.job_passed) || (a.tries ?? 0) - (b.tries ?? 0));
 }
 function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
   let k = sections.get(l.id);
