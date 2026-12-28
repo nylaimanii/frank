@@ -85,7 +85,7 @@ class Watch:
         if not j: return
         clear(*[f"job {x}" for x in j["undone"]])      # a pass A took back. when he passes it again she hears it again
         for job, t in j["passed"].items():
-            if job == "patty" and j["whole"] and time.time() - t < 3600: say("patty", n=j["whole"]["tries"], left=j["left"]); continue
+            if job == "patty" and j["whole"] and time.time() - t < 3600: say("patty", good=j["whole"]["clean"], n=j["whole"]["tries"], left=j["left"]); continue
             if job not in jobs.PARTS and time.time() - t < 3600: say("job", job=job, left=j["left"], called=jobs.nice(job, rows(RUNS / "steps.jsonl")))
         key = f"flat {j['job']} {int(j.get('since') or 0)}"
         clear(*[k for k in told() if k.startswith("flat ") and k != key])

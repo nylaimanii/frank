@@ -6,12 +6,12 @@ He's flat while no quiz is 5 points better than the last time he went up. Only t
 import json, os, re, time
 from pathlib import Path
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = ["patty", "buns", "sauce", "stack", "plate"]      # what's left till the burger, nyla's plan of dec 28
+JOBS = ["patty", "bun_in", "bun_out", "sauce", "stack", "plate"]      # what's left till the burger, nyla's plan of dec 28
 PARTS = {"season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side"}      # the patty's own small jobs. they don't have to pass one by one anymore, the whole patty has to work 3 times
-CLEAN, PLAN = 3, 1798483800      # clean whole patties he needs. tries from before the plan (1:50 pm) were the old recipe with two shakers
-NAMES = dict(season="seasoning the patty", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on and off", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
+CLEAN, PLAN = 3, 1798484700      # clean whole patties he needs. tries from before the new kitchen (dec 28, 2:05 pm) were the old recipe with two shakers
+NAMES = dict(season="seasoning the patty", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on and off", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", bun_in="putting the buns in the pan", bun_out="taking the buns out", sauce="the sauce",
              stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
-WITHIN = {8: ["patty"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
+WITHIN = {8: ["patty"], 9: ["bun_in", "bun_out", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
 NOTE, TEXT = 40 * 60, 2 * 3600
 
