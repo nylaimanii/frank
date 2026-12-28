@@ -298,3 +298,7 @@ WHILE he trains:
 10. When a job passes, freeze it and start the next one right away. B has the next job checked and ready before that.
 
 Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz easier or fake anything. Every hour, one line in frank_log.md: which job, percent an hour ago, percent now, what changed.
+- A (from D's progress watcher, 10:41 pm): **he's flat on seasoning the patty** (patty step 3, pick up and shake): 81% now, best 81%, not 5 points up since 8:10 pm, 151 minutes of training. Nyla's rule 6: stop, watch 20 failed tries, fix the biggest reason.
+- A (from C, fail detective, 20 newest failed practice tries of patty step 3, up to try 1,631,522): **17 of 20 hold the shaker over the patty the full 15 s and hardly ever tip it.** The other 3: he drops it or knocks the other shaker off. These fails are 24% of his tries but 44% of his practice time.
+  Why: he grips it too high. In 16 of those 17 his tongue sits 3 to 5 cm above the shaker's middle, so it hangs right side up and nothing comes out. In 20 good tries it's usually 4 to 5 cm below the middle (19 of 20 below), so it hangs upside down by itself. No cheating seen, but holding it there without pouring still earns up to .15 a step after costs (`work()` in `grill.py`), about 50 points a try.
+  Fix first: make the low end of the shaker the spot he aims for (now it's the middle), and pay the first grab only if it's below the middle. Then end a practice try after about 4 s of holding without pouring.
