@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TEAM, OUT = ROOT / "runs" / "team", ROOT / "runs" / "jobs"
-STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
 N, SEED, ENV = 20, 5000, None
 
 
@@ -55,7 +55,7 @@ def main():
     team = json.loads((TEAM / "team.json").read_text())
     for j, x in team.items():      # a pass can be taken back when a rule gets harder. then he isn't on the page as passed, and the next pass gets 20 new tries
         if not x.get("frozen") and (OUT / f"{j}_on_the_page.txt").exists(): (OUT / f"{j}_on_the_page.txt").rename(OUT / f"{j}_taken_back.txt")
-    if "--todo" in sys.argv: print(*[j for j, x in team.items() if x.get("frozen") and j != "stove" and not (OUT / f"{j}_on_the_page.txt").exists()]); return
+    if "--todo" in sys.argv: print(*[j for j, x in team.items() if x.get("frozen") and not (OUT / f"{j}_on_the_page.txt").exists()]); return
     job = sys.argv[1]; x = team[job]; assert x.get("frozen"), f"{job} hasn't passed"
     if (OUT / f"{job}_taken_back.txt").exists(): keep_old(job)
     d = OUT; log = d / f"{job}_tries.json"; assert not log.exists(), "already recorded. never record again until it looks good, 20 tries are 20 tries"
