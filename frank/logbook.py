@@ -190,6 +190,7 @@ def build(where=RUNS):
                                    small=small_steps(where, L["id"]) if L["id"] in STEPS else None,
                                    line=[[round(hrs(d["steps"] - s["steps"]), 2), d["rate"], d["calm"]] for d in q],
                                    changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
+                                   no_changes=bool(x["passed"]) and not second and not any(c["lesson"] == L["id"] for c in W.CHANGES),
                                    facts=[f.format(**P2) for f in W.FACTS.get(L["id"], [])] if x["passed"] else []))
     done = {l["id"] for l in doc["lessons"]}
     nxt = next((L for L in LESSONS if L["id"] not in done), None)

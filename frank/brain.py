@@ -5,6 +5,7 @@ import torch
 import torch.nn as nn
 
 
+REMEMBER = float(os.environ.get("FRANK_REMEMBER", .1))
 FLOOR = float(os.environ.get("FRANK_FLOOR", 5e-5))      # the smallest learning rate
 BOUND = float(os.environ.get("FRANK_BOUND", .02))       # 0 = like before dec 27
 
@@ -72,7 +73,8 @@ def grow(ck, brain):
     return grew
 
 
-def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=float(os.environ.get("FRANK_KL", .012))):
+def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=float(os.environ.get("FRANK_KL", .012)), was=None):
+    """was = (which moments are from old lessons, what his brain did there when he passed them)"""
     N = o.shape[0]
     adv = (adv - adv.mean()) / (adv.std() + 1e-6)
     kls = []
@@ -85,6 +87,8 @@ def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=floa
             loss = loss + .5 * (brain.value(o[idx]) - ret[idx]).pow(2).mean() - .002 * d.entropy().sum(-1).mean()
             # asking for more than full strength does nothing extra, and out there the practice noise doesn't do anything either, so he can't learn from it
             loss = loss + BOUND * (d.mean.abs() - 1.1).clamp(min=0).pow(2).sum(-1).mean()
+            if was is not None:       # drifting away from how he did the old jobs when he passed them costs something, so he doesn't forget them
+                m = was[0][idx]; loss = loss + REMEMBER * ((d.mean.clamp(-1.1, 1.1) - was[1][idx].clamp(-1.1, 1.1))[:, :15].div(.16).pow(2).sum(-1) / 2 * m).sum() / m.sum().clamp(min=1)
             opt.zero_grad(); loss.backward()
             nn.utils.clip_grad_norm_(brain.parameters(), 1.0)
             opt.step()

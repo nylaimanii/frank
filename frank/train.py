@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import torch
-from .brain import Brain, grow, ppo
+from .brain import Brain, grow, ppo, REMEMBER
 from .env import Classroom, Env, CHOP, OBS, ACT
 from .lessons import BY_ID, STEPS, PASS_STEP, next_step
 from . import recorder
@@ -130,6 +130,7 @@ def main():
             two = (rate + test(brain, lesson, QUIZ, 777, step)[0]) / 2
             if two > old:
                 shutil.copy(SAVE, RUNS / "best.tmp"); (RUNS / "best.tmp").rename(RUNS / f"brain_best_{key}.pt")
+                last4.clear(); low = 0       # the lower scores on the way up don't count as getting worse
                 b[key] = dict(rate=round(float(two), 3), steps=steps, attempts=attempts, t=time.time()); (RUNS / "best.json").write_text(json.dumps(b, indent=1)); note("new best", rate=round(float(two), 3), before=old)
         last4[:] = [key] + (last4[1:] + [rate])[-4:] if last4 and last4[0] == key else [key, rate]
         low = low + 1 if old and rate < old - .10 else 0; four = last4[1:]
@@ -172,7 +173,9 @@ def main():
     it, best, best_at, warned = 0, 0., steps, False
     last_live = 0.; wob = None
     early = [k for k in EARLY if k > attempts - since]
-    loose = None
+    loose = None; elder = None
+    if REMEMBER and (RUNS / "remember.pt").exists():       # his own brain from when he passed the last lesson
+        ck = torch.load(RUNS / "remember.pt", weights_only=True); elder = Brain(OBS, ACT); grow(ck, elder); elder.load_state_dict(ck["brain"]); print("he remembers how he did it when he passed", flush=True)
     while True:
         if (lesson, step) in ((7, 4.75), (8, 4.1), (8, 6)) and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
         loose = step
@@ -202,7 +205,10 @@ def main():
             g = R[k] + G * nxt * (1 - D[k]) - V[k] + G * LAM * (1 - D[k]) * g
             adv[k] = g
         O, A, L, V, adv = map(torch.cat, (O, A, L, V, adv))
-        ppo(brain, opt, O, A, L, adv, adv + V)
+        was = None
+        if elder is not None and lesson > 7:
+            with torch.no_grad(): was = (torch.arange(env.n) >= env.main).float().repeat(H), elder.dist(O).mean
+        ppo(brain, opt, O, A, L, adv, adv + V, was=was)
         brain.norm.update(O)
         steps += H * env.n; it += 1
         for t in env.tapes: t.steps = steps
@@ -254,7 +260,8 @@ def main():
             if passing:
                 recorder.save(brain, lesson, steps, attempts, "passed")
                 if args.lapse: save(); print('passed, time lapse done', flush=True); return
-                passed.append(lesson)
+                passed.append(lesson); save(); shutil.copy(SAVE, RUNS / f"brain_L{lesson}_passed.pt")
+                if lesson >= 7: shutil.copy(SAVE, RUNS / "remember.pt")        # this is how he does it now, see REMEMBER in brain.py
                 tell(f"frank passed lesson {lesson}, {BY_ID[lesson]['title']}. took {attempts:,} tries.", key=f"passed-{lesson}")
                 lesson += 1; best, best_at, warned = 0., steps, False; step, low, whole = read_step(), 0, 0.
                 save(); status(rate=0, calm=calm)

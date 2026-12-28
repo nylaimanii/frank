@@ -325,11 +325,16 @@ CHANGES = [
          tell="The checker for real life rules found it, agent B found the reason.",
          did="One number in how hard the tongue pushes back. He pulls and sticks exactly as before.", kind="real life rules",
          before="tongue too deep in 11 of 240 tries, 72.9% passed", after="0 of 240, 71.7% passed", worked="yes"),
-    dict(id="L08-forgotknife", short=dict(wrong="Ten minutes into the patty he forgot the knife.", did="He went back to the brain that passed, loosens up less, and keeps practising all three foods.", before="knife 84% to 39%", after="knife 78%", worked="yes"), lesson=8, title="he forgot the knife in ten minutes", at="dec 27, 7:37 pm", frog="the real frank",
+    dict(id="L08-forgotknife", short=dict(wrong="Ten minutes into the patty he forgot the knife.", did="He went back to the brain that passed, loosens up less, and keeps practising all three foods.", before="knife 84% to 39%", after="knife 66% after 35 minutes", worked="partly"), lesson=8, title="he forgot the knife in ten minutes", at="dec 27, 7:37 pm", frog="the real frank",
          wrong="Right after he passed the knife he started the patty, and lost the knife again: from 84 to 39%. Two reasons, both ours. In a new lesson his moves get looser so he tries more things, and that ruins careful cutting. And his knife review was only tomato, never lettuce or pickle.",
          tell="A practice copy that had passed a bit earlier lost it the same way, so we looked at the real one right away.",
          did="Back to the brain that passed. He loosens up much less, 30% of his practice stays on the knife, and it's all three foods.", kind="not forgetting",
-         before="knife 39% after ten minutes of patty", after="knife 78% right after going back. On a copy with the new settings it was still 81% after 15 minutes, on one with the old loosening 24%. After 30 minutes of patty the real frank still had 76%, and the shaker went from 0 to 45%", worked="yes"),
+         before="knife 39% after ten minutes of patty", after="knife 78% right after going back. On a copy with the new settings it was still 81% after 15 minutes, on one with the old loosening 24%. After 35 minutes of patty the real frank was still down to 66% (600 tries), so this wasn't enough, see the next one", worked="partly"),
+    dict(id="L08-remember", short=dict(wrong="He still forgot the knife, just slower.", did="While he reviews it, his moves get compared with his own brain from when he passed.", before="knife 66%", after="knife 80%", worked="yes, on a copy"), lesson=8, title="he compares with how he did it when he passed", at="dec 27, 8:17 pm", frog="two copies, then the real frank",
+         wrong="After 35 minutes of patty the knife had slowly dropped from 80 to 66%. Our quick check of 100 tries had said 76%, that was a lucky set. Agent B noticed it.",
+         tell="600 tries with the passed brain and 600 with the new one, same starts for both.",
+         did="We kept his brain from when he passed the knife. When he reviews an old lesson, doing it differently from back then costs a little. It's his own skill, nobody wrote those moves. The other copy got more knife practice instead.", kind="not forgetting",
+         before="knife 66%, both copies", after="after 7 minutes: 80% with his old brain as the example, 66% with more practice. Both passed two patty steps in that time. One run each", worked="yes, on a copy"),
 ]
 
 TECH = {
@@ -360,7 +365,7 @@ FACTS = {
     2: ["The first quiz after he learned to walk was {first}. Walking and stopping are different things.",
         "It took {hours} frank hours to go from {first} to {last}.",
         "He used {tries} tries, but only {minutes} real minutes."],
-    3: ["This was his fastest lesson: {tries} tries.", "He scored {first} on the very first quiz, because he already knew how to walk and stop.",
+    3: ["This took him only {tries} tries. Of the first six lessons, only the stove was faster.", "He scored {first} on the very first quiz, because he already knew how to walk and stop.",
         "It took {hours} hours for him and {minutes} minutes for us."],
     4: ["He passed nothing for the first {zero_hours} frank hours of this lesson. Then it clicked.",
         "A practice copy learned to grab and forgot where the kitchen is: {forget3b} down to {forget3}.",
