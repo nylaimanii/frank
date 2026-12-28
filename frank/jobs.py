@@ -75,6 +75,9 @@ def passed(recs, st):
     out |= {j: x.get("t", 0.) for j, x in now.items() if x.get("frozen")}
     for j in doubted(): out.pop(j, None)
     if (p := patties()) and p["t"]: out["patty"] = p["t"]
+    for l, p in recipes().items():      # 3 clean whole ones on camera: then its jobs are good enough, even under 80%
+        if p and p["t"]:
+            for j in WITHIN.get(l, []): out.setdefault(j, 0.)
     for l in st.get("passed", []):
         for j in WITHIN.get(l, []): out.setdefault(j, 0.)
     return out

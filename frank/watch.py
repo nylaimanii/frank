@@ -85,7 +85,11 @@ class Watch:
         j = j or jobs.look()
         if not j or j["burger"] and j["burger"]["t"]: return
         clear(*[f"job {x}" for x in j["undone"]])      # a pass A took back. when he passes it again she hears it again
+        whole = {l: p for l, p in j["recipes"].items() if p and p["t"]}
+        for l, name in ((10, "sauce"), (11, "stack")):      # a whole recipe is one text, with the real count, once all its tries are in
+            if l in whole and whole[l]["tries"] >= 20 and time.time() - whole[l]["t"] < 3600: say("recipe", job=name, good=whole[l]["clean"], n=whole[l]["tries"], left=j["left"])
         for job, t in j["passed"].items():
+            if any(job in jobs.WITHIN.get(l, []) for l in whole if l > 9): continue
             if job == "patty" and j["whole"] and time.time() - t < 3600: say("patty", good=j["whole"]["clean"], n=j["whole"]["tries"], left=j["left"]); continue
             if job not in jobs.PARTS and time.time() - t < 3600: say("job", job=job, left=j["left"], called=jobs.nice(job, rows(RUNS / "steps.jsonl")))
         key = f"flat {j['job']} {int(j.get('since') or 0)}"

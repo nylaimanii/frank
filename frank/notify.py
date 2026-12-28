@@ -3,6 +3,7 @@
   say("passed", lesson=4, total=81200)      he passed a lesson
   say("job", job="season")                  he passed one job of the burger
   say("patty", good=3, n=40)                     3 clean whole patties, and out of how many
+  say("recipe", job="sauce", good=5, n=20)  a whole recipe worked 3 times on camera
   done()                                    3 clean whole burgers, he's finished. python -m frank.notify done
   say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
   say("trainer") say("camera") say("crash") something stopped
@@ -89,6 +90,9 @@ LINES = {
     "patty": [
         "frank made {good} clean patties in {n} tries. {left} left till the burger.",
         "{good} clean patties in {n} tries. {left} left. frank only remembers the {good}."],
+    "recipe": [
+        "frank passed {job}, {good} clean out of {n}. {left} left. nobody clapped.",
+        "frank passed {job}, {good} clean out of {n}. {left} left. he made a mess."],
     "done": [
         "frank's done. {good} clean whole burgers in {n} tries. he wants a tip.",
         "{good} clean whole burgers in {n} tries. frank's done. he already forgot how."],
