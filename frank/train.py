@@ -32,8 +32,16 @@ TWICE = (10, 100, 1000, 3000)       # two different tries of these
 QUIZ = 201                   # tries in a quiz. it was 48 until dec 27, and then 10 points up or down could just be luck
 
 
-QUIET = float(os.environ.get("FRANK_QUIET", .33))
+QUIET = float(os.environ.get("FRANK_QUIET", .66))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
+
+# one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
+JOB_STEP = {"season": 3, "flip": 5, "cheese": 7}
+def job_of(step): return None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+def team():
+    try: return json.loads((RUNS / "team" / "team.json").read_text())
+    except (OSError, ValueError): return {}
+
 
 def test(brain, lesson, n=48, seed=12345, step=None):
     """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping. step = a smaller step of the lesson, None = all of it"""
@@ -102,7 +110,7 @@ def main():
 
     def status(**kw):
         tmp = RUNS / "status.tmp"
-        tmp.write_text(json.dumps(dict(lesson=lesson, title=BY_ID[lesson]["title"], steps=steps, attempts=attempts,
+        tmp.write_text(json.dumps(dict(lesson=lesson, title=BY_ID[lesson]["title"], **({"job": job_of(step) or "patty"} if lesson == 8 else {}), steps=steps, attempts=attempts,
                                        passed=passed, updated=time.time(), **kw)))
         tmp.rename(RUNS / "status.json")
 
@@ -114,7 +122,7 @@ def main():
 
     def note(what, **kw):
         """everything about steps, best versions and going back, for the log"""
-        with open(RUNS / "steps.jsonl", "a") as f: f.write(json.dumps(dict(what=what, lesson=lesson, step=step, steps=steps, attempts=attempts, t=time.time(), **kw)) + "\n")
+        with open(RUNS / "steps.jsonl", "a") as f: f.write(json.dumps(dict(what=what, lesson=lesson, **({"job": job_of(step) or "patty"} if lesson == 8 else {}), step=step, steps=steps, attempts=attempts, t=time.time(), **kw)) + "\n")
         print(f"  {what} {kw}", flush=True)
 
     def scores():
@@ -143,7 +151,8 @@ def main():
     def classroom():
         try: extra = json.loads((RUNS / "extra.json").read_text())      # {"5": .25} = a quarter of the frogs practise lesson 5 again
         except (OSError, ValueError): extra = None
-        if extra and lesson > 7: extra.setdefault(str(lesson - 1), .1)      # the lesson he just passed is the one he'd forget first
+        if lesson == 8 and team(): extra = {"3": 0}      # his other brains are frozen, so there's nothing to review: all of them practise this one job
+        elif extra and lesson > 7: extra.setdefault(str(lesson - 1), .1)      # the lesson he just passed is the one he'd forget first
         plan = {}; recorder.STEP = None
         if lesson in STEPS and (RUNS / "step.json").exists():
             p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p.get("foods"))
@@ -175,7 +184,7 @@ def main():
     last_live = 0.; wob = None
     early = [k for k in EARLY if k > attempts - since]
     loose = None; elder = None
-    if REMEMBER and (RUNS / "remember.pt").exists():       # his own brain from when he passed the last lesson
+    if REMEMBER and (RUNS / "remember.pt").exists() and not team():       # his own brain from when he passed the last lesson
         ck = torch.load(RUNS / "remember.pt", weights_only=True); elder = Brain(OBS, ACT); grow(ck, elder); elder.load_state_dict(ck["brain"]); print("he remembers how he did it when he passed", flush=True)
     while True:
         if (lesson, step) in ((7, 4.75), (8, 4.1), (8, 6)) and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
@@ -234,13 +243,33 @@ def main():
         if it % 60 == 0:
             if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
                 r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
-                if r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
+                job = job_of(step) if lesson == 8 and team() else None
+                if job and step == JOB_STEP[job]:       # one brain per job. this one only counts with two quizzes and no broken rules, then it's frozen and the next job starts from the best brain for it
+                    if r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
+                        from .rules import honest
+                        w, clean, bad = honest(brain, lesson, 120, seed=int(time.time()) % 100000, small=STEPS[lesson][step]["level"])
+                        with open(RUNS / "rules.jsonl", "a") as f: f.write(json.dumps(dict(t=time.time(), steps=steps, attempts=attempts, lesson=lesson, job=job, passed=round(float(w), 3), clean=round(float(clean), 3), ok=bool(clean >= PASS_STEP), broken=bad)) + "\n")
+                        print(f"  {job}: real life rules, 120 tries: {w:.0%} right, {clean:.0%} with nothing broken", flush=True)
+                        if clean >= PASS_STEP:
+                            t = team(); shutil.copy(SAVE, RUNS / "team" / f"{job}.pt"); t[job] = dict(file=f"{job}.pt", rate=round(float(r), 3), clean=round(float(clean), 3), steps=steps, attempts=attempts, t=time.time(), frozen=True)
+                            (RUNS / "team" / "team.tmp").write_text(json.dumps(t, indent=1)); (RUNS / "team" / "team.tmp").rename(RUNS / "team" / "team.json")
+                            note("passed the job", rate=round(float(r), 3), clean=round(float(clean), 3)); tell(f"frank passed a job: {job}. {r:.0%} of 200 tries, {clean:.0%} with no broken rules. that brain is frozen now.", key=f"job-{job}")
+                            nxt = next((j for j in JOB_STEP if not t.get(j, {}).get("frozen")), None)
+                            if nxt:
+                                (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=JOB_STEP[nxt]))); shutil.copy(RUNS / "team" / t[nxt]["file"], RUNS / "go_back.pt"); print(f"next job: {nxt}", flush=True); return
+                            print("every job passed. next: all of them one after another", flush=True)
+                elif r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
                     shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0; status(rate=whole, calm=c, step=next_step(lesson, step), step_name=STEPS[lesson][next_step(lesson, step)]["name"], step_rate=None)
                     (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=next_step(lesson, step)))); step, last = read_step(), None; env = classroom()
                 if it % 180: continue
-            rate, calm = test(brain, lesson, QUIZ); whole = rate
+            who = brain
+            if lesson == 8 and team():       # the whole lesson is done by all his brains together, the one he's training included
+                from .team import Team
+                who = Team.from_runs()
+                if job_of(step): who.brains[job_of(step)] = brain
+            rate, calm = test(who, lesson, QUIZ); whole = rate
             kept = {}
-            if lesson > 3 and it % 180 == 0:      # does he still know the old lessons?
+            if lesson > 3 and it % 180 == 0 and not (lesson == 8 and team()):      # does he still know the old lessons?
                 with ThreadPoolExecutor(4) as pool: old = dict(zip(range(3, lesson), pool.map(lambda l: round(test(brain, l, 100, 4321)[0], 3), range(3, lesson))))
                 kept = dict(kept=old[3], old=old); print("  still knows " + ", ".join(f"lesson {l}: {v:.0%}" for l, v in old.items()), flush=True)
             with open(RUNS / "progress.jsonl", "a") as f:
@@ -253,12 +282,12 @@ def main():
             if rate > best + .03: best, best_at, warned = rate, steps, False
             passing = rate >= BY_ID[lesson]["pass_at"] and not step and not (RUNS / f"hold_{lesson}").exists()      # runs/hold_7 = something about lesson 7 isn't real yet, so he can't pass it
             if passing:            # even 200 tries can be luck, so check on 200 new ones
-                again = test(brain, lesson, QUIZ, seed=777)[0]
+                again = test(who, lesson, QUIZ, seed=777)[0]
                 passing = again >= BY_ID[lesson]["pass_at"]
                 print(f"  second quiz, 200 new tries: {again:.0%}", flush=True)
             if passing and lesson >= 7:      # and a third one where a try only counts if nothing in it broke a real life rule, see rules.py
                 from .rules import honest
-                w, clean, bad = honest(brain, lesson, 120, seed=int(time.time()) % 100000); passing = clean >= BY_ID[lesson]["pass_at"]
+                w, clean, bad = honest(who, lesson, 120, seed=int(time.time()) % 100000); passing = clean >= BY_ID[lesson]["pass_at"]
                 with open(RUNS / "rules.jsonl", "a") as f: f.write(json.dumps(dict(t=time.time(), steps=steps, attempts=attempts, lesson=lesson, passed=round(float(w), 3), clean=round(float(clean), 3), ok=bool(passing), broken=bad)) + "\n")
                 print(f"  real life rules, 120 tries: {w:.0%} right, {clean:.0%} right with nothing broken", flush=True)
             if passing:

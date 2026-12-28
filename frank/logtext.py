@@ -355,6 +355,16 @@ CHANGES = [
          tell="Nyla saw it in the videos. His quizzes never showed it. The recorder turned all his muscles off for the last 1.8 seconds of each clip, and after seasoning he's leaning back, so he tipped over.",
          did="After a finished try his brain stays on, so he goes on by himself.", kind="fixing the recorder",
          before="with his brain off, 240 finished tries: he fell over in 42% (a copy 52%)", after="with his brain on: 1% for both", worked="yes"),
+    dict(id="L08-team", short=dict(wrong="One brain learned everything and kept forgetting.", did="He has one brain per job now, and agent B's practice copy took over for the patty.", before="flip and cheese 0%", after="flip 88%, season 81%, cheese 77%", worked="yes"), lesson=8, title="same frog, a brain for every job", at="dec 27, 10:53 pm", frog="the real frank, with the brain of a copy",
+         wrong="Every time he learned something new, he lost something old. The real frank was stuck around 70% on picking up the shaker and couldn't flip or do the cheese at all.",
+         tell="We quizzed four brains on every patty step, the knife and the old lessons, 200 tries each. Agent B's practice copy, c2_eve, was the best at every patty job. It had also forgotten the knife completely (0%).",
+         did="Different brains for different jobs, same frog. Season, flip, cheese, knife. A simple switcher looks at what's in front of him and picks the next job, never two at once. A brain that passes is frozen, so nothing new can ruin it. The patty brains come from the copy: it started as the real frank earlier today, but it learned the patty in its own practice, and those tries aren't counted as his.", kind="how he learns",
+         before="real frank: season 78%, flip 0%, cheese 0%, knife 81%", after="three quizzes of 200 tries each: flip 87, 89 and 89% (passed and frozen), season 80, 79 and 83%, cheese 81, 74 and 76%. The knife keeps its own brain, 80%. The whole patty from start to finish is still 0%", worked="yes"),
+    dict(id="L08-grip", short=dict(wrong="He grabbed the shaker too high, so nothing came out, and holding it still earned points.", did="He aims for the low end now, and holding it still earns nothing.", before="17 of 20 failed tries", after="not measured yet", worked="not checked yet"), lesson=8, title="he holds the shaker too high", at="dec 27, 10:53 pm", frog="the real frank",
+         wrong="A shaker only pours when he holds it below the middle, because then it hangs upside down. In most failed tries he had it too high and just waited.",
+         tell="Agent C watched the 20 newest failed tries: 17 of them held the shaker over the patty and hardly tipped it.",
+         did="His tongue aims for the low end, only a low grip earns points, and a practice try ends after 4 seconds of holding it with nothing coming out. The quiz is the same.", kind="rewards",
+         before="season 80, 79 and 83%", after="not measured yet", worked="not checked yet"),
 ]
 
 TECH = {

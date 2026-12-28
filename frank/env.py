@@ -576,10 +576,13 @@ class FrankEnv:
             lost = ((np.abs(self.target[:, 0]) > 2.7) | (self.target[:, 1] < BOUNDS["y"][0] - .1)) & ~hit
             if lost.any():
                 self.new_target(np.flatnonzero(lost))
-        fail = out | flipped | bad
+        fail = out | flipped | bad | self.sat        # sat: practice only, he was just sitting there. nothing more is coming, so he learns it's worth nothing
         timeout = (self.t >= self.T) | finished
         info = dict(hit=hit, flipped=flipped, out=out, calm=c, up=u[:, 2], speed=speed, bad=bad)
         return r * .1, fail, timeout, info
+
+    sat = False
+    def aim_at(self, f): return f[:, :3]
 
     def closeness(self):
         """How well placed he is to tongue the food. Standing ON it is bad: he can't reach under himself.
@@ -593,7 +596,7 @@ class FrankEnv:
         aim = 0
         if self.opening or self.cutting or self.long:      # is his tongue pointing at it? the grabbing game taught him to always aim at the floor
             f3, mouth, _, _, _ = self.chase()
-            want = unturn(q[:, 3:7], f3[:, :3] - mouth); want /= np.linalg.norm(want, axis=1, keepdims=True) + 1e-6
+            want = unturn(q[:, 3:7], self.aim_at(f3) - mouth); want /= np.linalg.norm(want, axis=1, keepdims=True) + 1e-6
             aim = 15 * np.arccos(np.clip(want[:, 0] * np.cos(q[:, 19]) - want[:, 2] * np.sin(q[:, 19]), -1, 1)) * np.exp(-(dist / .7) ** 2)
         stand = self.stand() if self.long else np.where(self.item == 0, .20, .32) if self.cutting else .42      # the handle hangs over the edge, so closer
         return -aim - 100 * np.abs(dist - stand) - 12 * np.minimum(off, 1.5) * np.exp(-(dist / .7) ** 2) - (120 if self.opening or self.cutting or self.long else 60) * np.minimum(gap, .5)
