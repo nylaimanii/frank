@@ -2,7 +2,7 @@
 import argparse, functools, hashlib, importlib, json, re, socket, threading, time
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from . import lessons, notify
+from . import jobs, lessons, notify
 from .watch import Watch, load, mtime, rows
 ROOT = Path(__file__).resolve().parent.parent
 RUNS, FOOTAGE = ROOT / "runs", ROOT / "footage"
@@ -91,10 +91,16 @@ def heavy():
         big["t"] = time.time(); return big["v"], big["b"]
 
 
+def job():
+    """The line at the top: his job, percent now and an hour ago, jobs left."""
+    try: return jobs.look()
+    except Exception as x: print("job line:", type(x).__name__, x, flush=True)
+
+
 def state(have=""):
     """have = the version of the long lists the page already has. Then they're left out."""
     st = load(RUNS / "status.json"); v, b = heavy()
-    with lock: out = dict(now=time.time(), status=st, need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"), v=v)
+    with lock: out = dict(now=time.time(), status=st, need=need(st), telegram=notify.ready(), live=mtime(RUNS / "live.json"), v=v, job=job())
     top = json.dumps(out).encode()
     return top if have == v else top[:-1] + b"," + b[1:]
 

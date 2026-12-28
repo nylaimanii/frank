@@ -346,6 +346,9 @@ async function poll() {
   const score = r => r == null ? 'no quiz yet' : Math.round(r * 100) + '%';
   $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || (data.progress.some(q => q.lesson === st.lesson) ? 0 : null))}` : ready ? 'resting' : `next up: ${st.title}`;
   $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
+  const j = data.job, a = j?.ago, was = !a ? '' : a.job ? `, an hour ago he was on ${a.job}` : `, ${pct(a.rate)} an hour ago${a.same ? '' : ' on another step'}`;
+  $('#job').textContent = !j ? '' : `${j.name}: ${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
+  $('#now').hidden = $('#whole').hidden = !!j && !!on && !!ready;      // one line is enough while he's training
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
   $('#tg').textContent = data.telegram ? 'telegram' : 'telegram is off. add the 2 keys to .env';

@@ -1,7 +1,8 @@
 """Texts Nyla on Telegram, only when it matters. Always logs to runs/alerts.jsonl too.
 
   say("passed", lesson=4, total=81200)      he passed a lesson
-  say("stuck", lesson=5, rate=.31)          he's stuck and needs her
+  say("job", job="season")                  he passed one job of the burger
+  say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
   say("trainer") say("camera") say("crash") something stopped
   say("video", what="the walking time lapse")   a big video is ready. `what` is 5 words max
 
@@ -20,7 +21,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 CRASH_GAP = 600      # two crashes closer than this are "in a row"
-STUCK_GAP = 12 * 3600      # stuck on the same lesson again sooner than this only shows on the page
 
 
 def _env():
@@ -78,6 +78,17 @@ LINES = {
         "frank can {can} now. {n} tries. he's telling everyone.",
         "frank can {can} now. i'm as surprised as you.",
         "frank can {can} now. he's already bored of it."],
+    "job": [
+        "frank passed {job}. {left} left till the burger. he's already smug.",
+        "frank passed {job}. {left} to go till the burger. nobody clapped.",
+        "frank passed {job}. {left} left. he's calling it talent.",
+        "frank passed {job}. {left} left. please don't encourage him.",
+        "frank passed {job}. {left} left. he'd like a day off."],
+    "flat": [
+        "no progress on {job} for 2 hours. best is {pct}. frank's not worried.",
+        "2 hours on {job}, no better. best is {pct}. frank's thrilled anyway.",
+        "frank's been flat on {job} for 2 hours. best is {pct}. bless him.",
+        "frank's no better at {job} than 2 hours ago. best is {pct}."],
     "stuck": [
         "frank's stuck on {on}. he thinks it's going great. tell box A.",
         "frank's stuck on {on}. his best is {pct}. tell box A.",
@@ -120,7 +131,7 @@ LINES = {
         "this is a test. texts work. unlike frank.",
         "this is a test. texts work. frank's not involved."],
 }
-NEEDS = {"stuck", "crash", "trainer", "camera"}
+NEEDS = {"stuck", "flat", "crash", "trainer", "camera"}
 
 
 def fits(x): return len(x.split()) <= 15 and x.count("\n") < 3 and "!" not in x and x.isascii()
@@ -167,14 +178,20 @@ def _log(text, needs_you, key):
     print(("NEEDS YOU: " if needs_you else "") + text, flush=True)
 
 
-def say(kind, lesson=None, total=None, rate=None, what=None, detail=""):
+# how a text says each job
+JOB_WORDS = dict(season="seasoning", flip="the flip", cheese="the cheese", buns="the buns", sauce="the sauce", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
+
+
+def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None):
     """Texts her, once per thing. Returns True if it went out."""
     f = {}
     if lesson in WORDS: f["can"], f["on"] = WORDS[lesson]
     if total and kind == "passed" and (n := lesson_tries(lesson, total)): f["n"] = f"{n:,}"
     if rate is not None: f["pct"] = f"{rate:.0%}"
     if what: f["what"] = what
-    key = " ".join(str(x) for x in (kind, lesson, what) if x is not None)
+    if job: f["job"] = JOB_WORDS[job]
+    if left is not None: f["left"] = f"{left} job" + "s" * (left != 1)
+    key = " ".join(str(x) for x in (kind, lesson, what, job, since and int(since)) if x is not None)
     with _told() as d:
         if kind == "crash":                        # the first one restarts itself, no need to bother her
             prev, d["_crash"] = d.get("_crash", 0), time.time()
@@ -183,9 +200,7 @@ def say(kind, lesson=None, total=None, rate=None, what=None, detail=""):
         text = line(kind, f, d.setdefault("_used", {}).setdefault(kind, []))
         if not text: print("no line fits", kind, f, flush=True); return False
         d[key] = time.time(); quiet = False
-        if kind == "stuck":
-            quiet = time.time() - d.get(f"_text {key}", 0) < STUCK_GAP
-            if not quiet: d[f"_text {key}"] = time.time()
+        if kind == "stuck": quiet = True      # only on the page. the 2 hour rule texts her now
         if kind == "passed": d.pop(f"stuck {lesson}", None)
     if detail: print(detail, flush=True)
     _log(text, kind in NEEDS, key)

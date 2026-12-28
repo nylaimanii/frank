@@ -1,0 +1,83 @@
+"""The progress watcher. Which job he's on, his percent, an hour ago, and what's left till the burger.
+
+A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate. Each quiz in runs/steps.jsonl belongs to one.
+If a line there says which `job` it is, that counts. Otherwise it follows from the lesson and the step.
+He's flat while no quiz is 5 points better than the last time he went up. Only time he's really training counts."""
+import json, os, time
+from pathlib import Path
+RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
+JOBS = ["season", "flip", "cheese", "buns", "sauce", "stack", "plate"]
+NAMES = dict(season="seasoning the patty", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
+             stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
+WITHIN = {8: ["season", "flip", "cheese"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
+UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
+NOTE, TEXT = 40 * 60, 2 * 3600
+
+
+def rows(p):
+    out = []
+    try: text = p.read_text()
+    except OSError: return out
+    for l in text.splitlines():
+        try: out.append(json.loads(l))
+        except ValueError: pass
+    return out
+
+
+def job_of(r):
+    if r.get("job") in NAMES: return r["job"]
+    l, s = r.get("lesson"), r.get("step") or 99
+    if l == 8: return "season" if s < 4 else "flip" if s < 6 else "cheese" if s < 8 else "patty"
+    return {9: "buns", 10: "stack"}.get(l) if l < 11 else "burger"
+
+
+def passed(recs, st):
+    """{job: when he passed it}"""
+    out = {}
+    for l in st.get("passed", []):
+        for j in WITHIN.get(l, []): out[j] = 0.
+    for r in recs:
+        if r.get("what") == "passed the job" and r.get("job") in JOBS: out[r["job"]] = r["t"]
+        # without a `job` on the line, his last step of a job is what passes it
+        if r.get("what") == "passed the step" and not r.get("job") and r["lesson"] == 8 and (j := {3: "season", 5: "flip", 7: "cheese"}.get(r["step"])): out[j] = r["t"]
+    f = RUNS / "team" / "team.json"
+    try: out |= {j: out.get(j) or f.stat().st_mtime for j, x in json.loads(f.read_text()).items() if j in JOBS and x.get("frozen")}
+    except (OSError, ValueError, AttributeError): pass
+    return out
+
+
+def look(now=None, recs=None, st=None):
+    """Everything the line on the page and the watcher need, or None when he isn't on a burger job."""
+    now = now or time.time(); recs = rows(RUNS / "steps.jsonl") if recs is None else recs
+    if st is None:
+        try: st = json.loads((RUNS / "status.json").read_text())
+        except (OSError, ValueError): return None
+    qs = [r for r in recs if r.get("what") == "step quiz" and r.get("rate") is not None and r["t"] <= now]
+    have = {(r["lesson"], r.get("step")) for r in qs}
+    # a lesson without steps only has its own quizzes
+    qs += [r for r in rows(RUNS / "progress.jsonl") if r.get("lesson", 0) > 8 and r.get("t") and r["t"] <= now and not any(l == r["lesson"] for l, _ in have)]
+    job = job_of(st) if st.get("lesson") else None
+    if not job: return None
+    qs = sorted((dict(r, job=job_of(r)) for r in qs), key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
+    done = passed(recs, st); out = dict(job=job, name=NAMES[job], left=sum(j not in done for j in JOBS), passed=done, now=None, ago=None, flat=0)
+    if not mine: return out
+    last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
+    if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
+    old = next((r for r in reversed(qs) if r["t"] <= now - 3600), None)
+    if old: out["ago"] = dict(rate=old["rate"], job=NAMES.get(old["job"]) if old["job"] != job else None, same=old["job"] == job and old.get("step") == out["step"])
+    best, since, flat, before = {}, None, 0, None
+    for r in mine:
+        if before: flat += min(r["t"] - before, GAP)
+        before, s = r["t"], r.get("step")
+        if s not in best or r["rate"] >= best[s] + UP: best[s] = r["rate"]; flat, since = 0, r["t"]      # a step he's never been on is also progress
+    out.update(flat=flat + min(now - before, GAP), since=since, best=max(r["rate"] for r in mine if r.get("step") == last.get("step")))
+    return out
+
+
+def tell_a(j, notes=None):
+    """One line in NOTES.md for agent A."""
+    p = notes or RUNS.parent / "NOTES.md"; t = time.strftime("%-I:%M %p", time.localtime()).lower(); up = time.strftime("%-I:%M %p", time.localtime(j["since"])).lower()
+    pct = "no quiz yet" if j["now"] is None else f"{j['now']:.0%} now"
+    line = f"- A (from D's progress watcher, {t}): **he's flat on {j['name']}** ({j['step_name']}): {pct}, best {j['best']:.0%}, not 5 points up since {up}, {j['flat'] / 60:.0f} minutes of training. Nyla's rule 6: stop, watch 20 failed tries, fix the biggest reason.\n"
+    if p.exists() and not p.read_text().endswith("\n"): line = "\n" + line
+    with open(p, "a") as f: f.write(line)

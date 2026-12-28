@@ -1,7 +1,8 @@
 """Keeps an eye on the machine. Runs inside the page server, looks once a minute."""
 import json, shutil, time
 from pathlib import Path
-from .notify import say, tell, clear, told
+from . import jobs
+from .notify import say, tell, clear, told, _told
 ROOT = Path(__file__).resolve().parent.parent
 RUNS, FOOTAGE = ROOT / "runs", ROOT / "footage"
 QUIET, BEHIND, DISK = 10, 3600, 10      # looks with no change, seconds, GB
@@ -77,8 +78,23 @@ class Watch:
         # a little slack so it doesn't flip back and forth around 10
         if free < DISK or free > DISK + 2: self.alert("disk", free < DISK, "under 10 GB left on this mac. delete something big.")
 
+    def progress(self, j=None):
+        """Nyla's rule: no 5 points in 40 minutes goes to A in NOTES.md. She only gets a text after 2 hours, or when he passes a job."""
+        j = j or jobs.look()
+        if not j: return
+        for job, t in j["passed"].items():
+            if time.time() - t < 3600: say("job", job=job, left=j["left"])
+        key = f"flat {j['job']} {int(j.get('since') or 0)}"
+        clear(*[k for k in told() if k.startswith("flat ") and k != key])
+        if n := int(j["flat"] // jobs.NOTE):
+            with _told() as d: new = d.get("_flat note") != [key, n]; d["_flat note"] = [key, n]
+            if new: jobs.tell_a(j)
+        if j["flat"] >= jobs.TEXT: say("flat", job=j["job"], rate=j["best"], since=j["since"])
+
     def forever(self, lesson_ready):
         while True:
             try: self.look(lesson_ready)
             except Exception as x: print("watch:", type(x).__name__, x, flush=True)
+            try: self.progress()
+            except Exception as x: print("progress:", type(x).__name__, x, flush=True)
             time.sleep(60)
