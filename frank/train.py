@@ -223,7 +223,7 @@ def main():
         was = None
         if elder is not None and lesson > 7:
             with torch.no_grad(): was = (torch.arange(env.n) >= env.main).float().repeat(H), elder.dist(O).mean
-        ppo(brain, opt, O, A, L, adv, adv + V, was=was, calm=calm.repeat(H, 1) if QUIET and lesson > 7 else None)
+        ppo(brain, opt, O, A, L, adv, adv + V, was=was, calm=calm.repeat(H, 1) if QUIET and lesson > 7 and step != 8.3 else None)
         brain.norm.update(O)
         steps += H * env.n; it += 1
         for t in env.tapes: t.steps = steps
