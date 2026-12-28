@@ -151,7 +151,7 @@ def main():
     def day_one():
         """first time in this lesson: loosen up a bit so he tries things, and film how bad he is at it"""
         nonlocal began, since, step
-        with torch.no_grad(): brain.logstd.clamp_(min=-1.0)
+        with torch.no_grad(): brain.logstd.clamp_(min=-1.8 if lesson > 7 else -1.0)       # after the knife only a little. with -1.0 he went from 84 to 39% on the knife in ten minutes
         if lesson in STEPS and not args.lesson:       # a lesson in smaller steps starts at the first one
             (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=min(STEPS[lesson])))); step = read_step()
         recorder.save(brain, lesson, steps, attempts, "day_one", noise=.1)
