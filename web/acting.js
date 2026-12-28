@@ -78,7 +78,7 @@ export function act(run, past = {}) {
   const chill = (past.fails ?? 0) >= 4 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
   for (let i = 0; i < n; i++) easy[i] = Math.max(easy[i], chill * step(.3, .5, calm[i]));
   const hits = ev.filter(e => e.type === 'reached').map(e => e.t), flips = ev.filter(e => e.type === 'flipped').map(e => e.t), end = ev.find(e => ['out', 'stuck', 'time'].includes(e.type));
-  const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.meta?.good !== false && run.feel[at(end.t)] === 'happy' && run.feel[n - 1] === 'happy';      // right when it ends. fixing it afterwards doesn't count
+  const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.meta?.good !== false && run.feel[at(end.t)] === 'happy' && (run.meta?.good === true || run.feel[n - 1] === 'happy');      // right when it ends. fixing it afterwards doesn't count, and bumping it afterwards doesn't undo it
 
   // with his tongue out he can't turn away: it's stuck to the thing in front of him. busy = out now or within the next moment
   const busy = new Uint8Array(n); if (run.tongue) for (let i = 0; i < n; i++) if (run.tongue.stuck[i] || run.tongue.out[i] > .07) for (let j = Math.max(0, i - 8); j <= Math.min(n - 1, i + 4); j++) busy[j] = 1;
