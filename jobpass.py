@@ -21,15 +21,15 @@ def one(a):
     from frank import recorder; from frank.lessons import BY_ID, STEPS; from frank.rules import Watch; from frank.team import load
     lesson, step = STEP[job]; recorder.STEP = STEPS[lesson][step]; real, seen = ENV or recorder.Env, {}; globals()['ENV'] = real
     def watched(*x, **y):
-        e = real(*x, **y); w = Watch(e); go, over = e.step, [False]; seen["w"] = w
+        e = real(*x, **y); w = Watch(e); go, over = e.step, [False]; seen["w"] = w; seen["good"] = False
         def step_(act):
             r = go(act)
-            if not over[0]: w.step(); over[0] = bool(r[1][0] or r[2][0] or e.good()[0])
+            if not over[0]: w.step(); seen["good"] = bool(e.good()[0]); over[0] = bool(r[1][0] or r[2][0] or seen["good"])      # right when the try ends. the recorder goes on for 1.8 s and he can still flick the stove back on, that doesn't count
             return r
         e.step = step_; return e
     recorder.Env = watched
     run = recorder.play(load(file), lesson, BY_ID[lesson].get("seconds", 10), SEED + k)
-    m = recorder._meta(run, lesson, 0, 0, "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update(job=job, good=run["good"], broken=seen["w"].found, brain=hashlib.sha256(Path(file).read_bytes()).hexdigest()[:12], seed=SEED + k)
+    m = recorder._meta(run, lesson, 0, 0, "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=hashlib.sha256(Path(file).read_bytes()).hexdigest()[:12], seed=SEED + k)
     if job == "wait": m["patty_up"], m["patty_moved"] = patty_moved(run, m["events"][-1]["t"])
     recorder._write(f"jobs/{job}_{k:02d}", m, run); return m
 
