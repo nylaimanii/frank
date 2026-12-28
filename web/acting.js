@@ -144,7 +144,7 @@ export function act(run, past = {}) {
   });
   // he's been hanging there by his tongue, not moving, for seconds. his eyes come over to us, and go back. his head can't, it's attached
   if (run.tongue && !posed) for (let i = 0, from = 0, next = 4; i < at(last); i++) {
-    const p = run.pos[i][0], q = run.pos[from][0]; const f = run.food?.[Math.min(i, run.food.length - 1)], waits = f?.stove && f.hot > .05 && !run.tongue.stuck[i];      // the patty is cooking and he holds nothing: that's waiting, not stuck
+    const p = run.pos[i][0], q = run.pos[from][0]; const f = run.food?.[Math.min(i, run.food.length - 1)], waits = f?.stove && (f.hot > .05 || ['bottom', 'top'].some(k => { const g = run.props?.[k]?.pos[i]; return g && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1; })) && !run.tongue.stuck[i];      // the patty is cooking and he holds nothing: that's waiting, not stuck
     if (waits || run.tongue.out[i] < .04 || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > .05) { from = i; next = 4; continue; }
     if ((i - from) * dt >= next) { const t = i * dt; if (t + 2.4 < last) { put(t, t + 2, 'stuck'); beats.push(t + 1.2); } next += 9 + (turn % 3) * 2; }
   }
@@ -215,7 +215,8 @@ export function act(run, past = {}) {
       const by = (q, r) => { const [d, y] = see(at(a), q(at(a))); return d < r && Math.abs(y) < 2.1; }, pan = props.patty && food[Math.min(at(a), food.length - 1)]?.hot > .05 && Math.hypot(spot(props.patty)(at(a))[0] - .35, spot(props.patty)(at(a))[1] - .78) < .1 ? spot(props.patty) : null, thing = !ok ? null : pan && by(pan, 1.1) ? [pan, 'watch'] : by(stove, .8) ? [stove, 'wary'] : by(jar, 1.15) ? [jar, 'love'] : null;
       if (thing && deal(0, 1, 1, 0)) { put(a, a + .3, 'notice'); put(a + .3, stop, thing[1]); aims.fill(thing[0], at(a), n); } }
     // food in the pan, the patty or his bun: he doesn't look away, he hardly blinks
-    for (const k of ['patty', 'bottom', 'top']) if (props[k] && food.length) { const p = spot(props[k]); for (let i = 0; i < Math.min(at(last), food.length); i++) { const g = p(i), [d, y] = see(i, g); if (mood[i] === 'focus' && food[i].hot > .05 && food[i].stove && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1 && d < 1.1 && Math.abs(y) < 1.9 && (!busy[i] || Math.hypot(...run.tongue.tip[i].map((v, k) => v - g[k])) < (run.tongue.stuck[i] ? .16 : .2))) { mood[i] = 'watch'; aims[i] = p; } }
+    for (const k of ['patty', 'bottom', 'top']) if (props[k] && food.length) { const p = spot(props[k]); for (let i = 0; i < Math.min(at(last), food.length); i++) { const g = p(i), [d, y] = see(i, g); if (mood[i] === 'focus' && (k !== 'patty' || food[i].hot > .05) /* hot is only the patty's */ && food[i].stove && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1 && d < 1.1 && Math.abs(y) < 1.9 && (!busy[i] || Math.hypot(...run.tongue.tip[i].map((v, k) => v - g[k])) < (run.tongue.stuck[i] ? .16 : .2))) { mood[i] = 'watch'; aims[i] = p; } }
+      if (k !== 'patty') for (let i = 0, w = -1; i < n; i++) if (mood[i] === 'watch') { if (w >= 0 && i - w > 1 && (i - w) * dt < .4 && aims[w] === aims[i]) { let ok = true; for (let q = w + 1; q < i; q++) ok &&= mood[q] === 'focus'; if (ok) for (let q = w + 1; q < i; q++) { mood[q] = 'watch'; aims[q] = aims[i]; } } w = i; } else if (mood[i] !== 'focus') w = -1;      // he doesn't look up from his bun for a blink
       for (let i = 0; i < n;) { if (mood[i] !== 'watch') { i++; continue; } let j = i; while (j < n && mood[j] === 'watch') j++; if ((j - i) * dt < .5) for (let k = i; k < j; k++) { mood[k] = 'focus'; aims[k] = undefined; } i = j; } }
     // a try stops the moment the food is lost or ruined, so he only finds out after that. he watches it go, and then he slowly finds the camera
     if (end && end.type !== 'out') {
