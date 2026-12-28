@@ -138,7 +138,7 @@ class GrillEnv(FrankEnv):
         o = np.where((self.job == 2)[:, None], self.loose(0), self.loose(1)); v = np.where((self.job == 2)[:, None], self.qvel[:, 21:24], self.qvel[:, 27:30])
         return (o[:, 2] > C.TOP) & (o[:, 1] > .65) & (np.linalg.norm(v, axis=1) < .3)
 
-    front0 = np.ones(1, bool)
+    front0, grip_ = np.ones(1, bool), (np.zeros(1),) * 3
     def other_stays(self):
         """seasoning only counts when he leaves the other shaker where he can reach it. in 16% of his good salt tries he had pushed the pepper to the back, and from there he never gets it. if it already was at the back, that's not his fault"""
         o = np.where(self.job == 2, self.qpos[:, 23], self.qpos[:, 30]); return self.other_safe() & ((o < REACH_Y) | ~self.front0)
@@ -334,8 +334,9 @@ class GrillEnv(FrankEnv):
     def see_neighbour(self):
         """while he seasons: where the OTHER shaker is. he has to leave it standing, and he never saw it: moving only that one changed none of his senses (agent B). the last place stays 0, team.py reads it as 'put it down'"""
         o = np.zeros((self.n, 15)); q = self.qpos[:, 3:7]; p, me = self.other(), self.shaker(); tip = self.chase()[2]; v = np.where((self.job == 2)[:, None], self.qvel[:, 21:24], self.qvel[:, 27:30])
-        o[:, 0:3] = np.clip(unturn(q, p[:, :3] - self.qpos[:, :3]), -.8, .8) * 1.5; o[:, 3:6] = np.clip(unturn(q, p[:, :3] - tip), -.3, .3) * 4; o[:, 6:9] = np.clip(unturn(q, p[:, :3] - me[:, :3]), -.3, .3) * 4
+        o[:, 0:3] = np.clip(unturn(q, p[:, :3] - self.qpos[:, :3]), -.8, .8) * 1.5; o[:, 3:6] = np.clip(unturn(q, p[:, :3] - tip), -.3, .3) * 4; o[:, 6:9] = unturn(q, C._turn(me[:, 3:], np.tile([0., 0, -1], (self.n, 1))))      # which way the bottom of HIS shaker points, seen from him. he only felt how far it tilts, so with a lying one he couldn't tell the two ends apart and took the closest
         o[:, 9] = np.clip(REACH_Y - p[:, 1], -.1, .15) * 8; o[:, 10:13] = np.clip(unturn(q, v), -1, 1); o[:, 13] = C._up(p[:, 3:])
+        o[:, 12] = np.clip(unturn(me[:, 3:], tip - me[:, :3])[:, 2] / ITEMS['salt']['size'][1], -1.5, 1.5)      # and how high on it his tongue is: below 0 it pours
         return np.nan_to_num(o)
 
     def see_spot(self):
@@ -372,7 +373,11 @@ class GrillEnv(FrankEnv):
         r += np.where(wait, -.15, np.where(carrying & hold & (self.job != 4) & ~dn, .15 * np.exp(-(far / .06) ** 2), np.where((turning | (self.job == 4)) & hold | laid, 0, .15))) * self.sticky * (gap < .02)
         self.held = np.where((gap < .008) & (self.sticky > .4) & ~wait, self.held + 1, 0)
         first = (self.held >= 2) & ~self.stuck_once; self.stuck_once |= first; first &= ~self.touched[i, self.job] & self.low_grip(); self.stuck_once &= ~np.isin(self.job, (1, 2)) | self.low_grip(); self.touched[i, self.job] |= first; r += 6 * first
-        near = np.linalg.norm(self.carry(), axis=1); r += np.where(carrying & ~dn, 250, np.where(turning, 100, 0)) * np.clip(self.carry0 - near, -.3, .3); self.carry0 = near      # no small cap: going back has to cost what going there paid
+        near = np.linalg.norm(self.carry(), axis=1); grip = np.isin(self.job, (1, 2)) & ~dn & np.isin(self.level, (8.6, 8.8))
+        if grip.any():          # carrying a shaker only pays in a grip it can pour from. it paid the same with the near, wrong end in his mouth, and then nothing comes out (agent C: low 79% good, high 35%). taking it again lower pays it right away, losing the good grip costs the same
+            z = np.zeros(self.n); lg, ph0, hi = (x if len(x) == self.n else z for x in self.grip_); lg = np.where(self.t <= 1, 0, np.where(self.held > 0, self.low_grip(), lg)); ph = 250 * np.clip(.4 - near, 0, .4) * lg
+            r += np.where(grip & (self.t > 1), ph - ph0, 0); hi = np.where(grip & (self.held > 0) & ~self.low_grip() & (near < .08) & (self.t > 1), hi + 1, np.where((lg > 0) | (self.t <= 1), 0, hi)); self.grip_ = lg, ph, hi
+        r += np.where(grip, 0, 1) * np.where(carrying & ~dn, 250, np.where(turning, 100, 0)) * np.clip(self.carry0 - near, -.3, .3); self.carry0 = near      # no small cap: going back has to cost what going there paid
         r += np.where((self.job == 1) | (self.job == 2), 60, 40) * np.maximum(busy - self.best_open, 0) * ~wait * same; self.best_open = np.where(same, np.maximum(self.best_open, busy), self.best_open); self.furthest[i, self.key] = self.best_open
         # shaking over the patty pays right away. it can't be milked: the same shaking fills it up, and then the step is over
         p = self.loose(2)[:, :3]; hole = self.hole; ups = np.where(self.job == 2, C._up(self.loose(1)[:, 3:]), C._up(self.loose(0)[:, 3:]))
@@ -422,7 +427,7 @@ class GrillEnv(FrankEnv):
         lost = (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > np.where(self.job == 3, .2, .3)) | (p[:, 2] < C.TOP - .1) | (ch[:, 2] < C.TOP - .1) | (self.loose(0)[:, 2] < C.TOP - .1) | (self.loose(1)[:, 2] < C.TOP - .1)
         ruined = (self.fd.patty > 1.4).any(1) | (self.fd.season > 1.4).any((1, 2))
         s = np.where(self.job == 2, self.fd.season[np.arange(self.n), self.patty()[0], 1], self.fd.season[np.arange(self.n), self.patty()[0], 0]); pour = np.isin(self.job, (1, 2)) & (self.held > 0) & (s <= self.salt0 + 1e-4)
-        self.dry = np.where(pour, self.dry + 1, 0); self.salt0 = s; self.sat = (self.dry > DRY / DT) & (self.practice > 0); self.dry[self.sat | (self.t <= 1)] = 0
+        self.dry = np.where(pour, self.dry + 1, 0); self.salt0 = s; self.sat = ((self.dry > DRY / DT) | (len(self.grip_[2]) == self.n) & (np.resize(self.grip_[2], self.n) > 1.5 / DT)) & (self.practice > 0); self.dry[self.sat | (self.t <= 1)] = 0
         if self.practice and self.small == 8.2: self.in_the_pan()       # practice only: holding the shaker for 4 s and nothing comes out
         self.sat |= off          # over, and nothing more is coming. as 'time is up' it got topped up with what he expected next, and turning the stove on again looked great to him
         r -= DROP * (lost | ruined); r += 40 * self.good_

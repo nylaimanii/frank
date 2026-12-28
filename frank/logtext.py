@@ -560,6 +560,21 @@ CHANGES = [
          tell="Agent B followed it: it moves back bit by bit while he handles the salt, mostly pushed by the salt shaker.",
          did="A stricter rule for putting it down, the same one the seasoning already has. Nothing is taken off his points.", kind="a harder rule",
          before="79% of 500 real starts by the old rule", after="73% of the same 500 by the new one, same brain", worked="not practised yet, it's the next job"),
+    dict(id="L08-which-end", short=dict(wrong="He couldn't feel which end of the shaker is the bottom.", did="Now he feels it, and carrying only pays in a grip that pours.", before="72.5%", after="78.6%", worked="yes"), lesson=8, title="which end is the bottom?", at="dec 28, 1:14 pm", frog="copies first, then the real frank",
+         wrong="He only felt how far the shaker was tilted. When it lay down, both ends felt the same to him, so he took the closest one. Held at the wrong end it hangs upright and nothing comes out.",
+         tell="Two tests on copies didn't help by themselves: only fixing the points (57 to 63%, it was 64), and only the new sense (no clear change in 25 minutes). He needs both, feeling it and a reason to use it.",
+         did="On the first side, two copies practised with both for half an hour, and both got better. The better one is the real frank's start now. The switcher uses the same body and kitchen as before.", kind="a new sense and fixed points",
+         before="72.5% of 1,500 new tries on the first side", after="77.3 and 78.6%", worked="yes, on both copies"),
+    dict(id="L08-out-of-reach", short=dict(wrong="On the second side, he often never gets hold of the shaker.", did="Looked at 1,000 tries.", before="", after="62% of his fails", worked="measured"), lesson=8, title="too far away before he starts", at="dec 28, 12:39 pm", frog="copies of frank",
+         wrong="In 115 of 1,000 tries the shaker is more than 88 cm out when he starts. Then he passes 12%, and 75% when it's in the front.",
+         tell="It gets pushed there in the jobs before. Practising this job can't fix that.",
+         did="So he practises putting the shaker down by a stricter rule first: the other one has to stay in reach. That went from 72 to about 79% in an hour.", kind="a measurement",
+         before="", after="223 of 360 fails: never got hold of it", worked="now we know the job before has to end better"),
+    dict(id="L08-stove-accident", short=dict(wrong="The stove often goes on by accident.", did="Counted what turned it on in the whole patties.", before="", after="his tongue first in 58 of 248", worked="measured, not fixed yet"), lesson=8, title="that wasn't on purpose", at="dec 28, 1:05 pm", frog="the switcher with all his brains",
+         wrong="In most whole patties the stove goes on because he bumps the knob with his body, head or arms.",
+         tell="It's real physics, nobody faked it, but he didn't turn it on himself. Agent E saw it in the clips, agent B counted 248 whole patties: tongue 58, body or head 92, arm or hand 73, not seen 24. It also gets bumped off again about 3 times per patty.",
+         did="Agent B is testing a tighter knob that doesn't turn from a bump. That makes it harder for him. The clips say honestly how the stove went on.", kind="a measurement",
+         before="", after="his tongue turned it on first in 58 of 248 whole patties", worked="not fixed yet"),
 ]
 
 TECH = {
