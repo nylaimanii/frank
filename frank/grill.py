@@ -136,6 +136,11 @@ class GrillEnv(FrankEnv):
         o = np.where((self.job == 2)[:, None], self.loose(0), self.loose(1)); v = np.where((self.job == 2)[:, None], self.qvel[:, 21:24], self.qvel[:, 27:30])
         return (o[:, 2] > C.TOP) & (o[:, 1] > .65) & (np.linalg.norm(v, axis=1) < .3)
 
+    front0 = np.ones(1, bool)
+    def other_stays(self):
+        """seasoning only counts when he leaves the other shaker where he can reach it. in 16% of his good salt tries he had pushed the pepper to the back, and from there he never gets it. if it already was at the back, that's not his fault"""
+        o = np.where(self.job == 2, self.qpos[:, 23], self.qpos[:, 30]); return self.other_safe() & ((o < REACH_Y) | ~self.front0)
+
     def shaker_down(self):
         """the shaker he used: is it back on the counter, beside the pan? and how much putting it down pays so far"""
         p = self.shaker(); go = self.spots()[np.arange(self.n)] - p[:, :3]; out = np.linalg.norm(p[:, :2] - PAN[:2], axis=1); up = p[:, 2] - C.TOP; gap = self.chase()[3]
@@ -238,9 +243,11 @@ class GrillEnv(FrankEnv):
             return
         if kind == "season_side":                    # he just flipped the patty and the shakers stand or lie where he put them, on his left. practice: first just before the grab, then further back
             way = self.practice and self.small == 8.6 and r.random() < .7; n = "season_way" if way else kind
-            j = r.choice(np.flatnonzero(z["season_way_k"] <= self.way[1])) if way else r.choice(np.flatnonzero(z["season_side_job"] == 1 + (r.random() < .5))); self.s[e] = z[n][j]; self.mid[e] = z[n + "_job"][j]          # half salt, half pepper: the pepper is harder
+            fair = (np.where(z[n + "_job"] == 1, z[n][:, 24], z[n][:, 31]) < .84) & (z[n + "|patty"].max(1) < 1.15) if self.practice else True          # practice only: no tries that can't work, the shaker out of reach or the patty nearly burnt. the quiz keeps them
+            j = r.choice(np.flatnonzero((z["season_way_k"] <= self.way[1]) & fair)) if way else r.choice(np.flatnonzero((z["season_side_job"] == 1 + (r.random() < .5)) & fair)); self.s[e] = z[n][j]; self.mid[e] = z[n + "_job"][j]          # half salt, half pepper: the pepper is harder
             for q in self.KEEP: getattr(f, q)[e] = z[n + "|" + q][j]
             if way: self.way[2][e] = z["season_way_k"][j]
+            self.front0 = np.resize(self.front0, self.n0).copy(); self.front0[e] = self.s[e, 1 + (23 if self.mid[e] == 2 else 30)] < REACH_Y
             return
         if kind == "cheese_side":                    # he just put the pepper down on the left, the cheese is on his right. practice: moments from his own good tries, first just before the grab, then further back
             way = self.practice and self.small == 8.4 and r.random() < .7; n = "side_way" if way else kind
@@ -367,15 +374,16 @@ class GrillEnv(FrankEnv):
 
     def finished(self, job):
         """was that step really done? the planner also changes its mind when he knocks something over, that isn't a win"""
-        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]; put = (self.level <= 8) | (self.level == 8.6) | (self.lies >= CALM)
+        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]; put = (self.level <= 8) | (self.level == 8.6) | (self.lies >= CALM); keeps = (self.level != 8.6) | self.other_stays()
         return np.select([job == 0, job == 1, job == 2, job == 3, job == 4, job == 5],
-                         [np.where(self.level == 8.7, self.kept >= self.STAY, f.stove), (s[:, 0] >= SEASONED) & put, (s[:, 1] >= SEASONED) & put, (up * self.side < -.8) & self.in_pan() & (self.lies >= CALM), self.on_patty() & (self.lies >= CALM), f.patty[i, 1 - top] >= COOKED]).astype(bool)
+                         [np.where(self.level == 8.7, self.kept >= self.STAY, f.stove), (s[:, 0] >= SEASONED) & put & keeps, (s[:, 1] >= SEASONED) & put & keeps, (up * self.side < -.8) & self.in_pan() & (self.lies >= CALM), self.on_patty() & (self.lies >= CALM), f.patty[i, 1 - top] >= COOKED]).astype(bool)
 
     def after(self, hit, r):
         """follow the plan, and end the try when it's done or can't be saved"""
         self.did |= hit & (self.level <= self.ONE) | self.good_ & (self.level == 8.3)
         self.out = np.where((self.level == 8.3) & (self.t > 1) & ~self.in_pan(), self.out + 1, 0)          # waiting is leaving the patty alone. picking it up to play with it isn't waiting, also when it goes on cooking after
         off = (self.level == 8.3) & ((self.plan() != 5) | (self.out > .3 / DT)) & ~self.did          # he only had to wait, and now there's something to do again: he hit the knob or moved the patty. in quizzes too
+        off |= (self.level == 8.6) & np.isin(self.job, (1, 2)) & (self.fd.season[np.arange(self.n), self.patty()[0], np.clip(self.job - 1, 0, 1)] >= SEASONED) & ~hit & ~self.did          # enough on it, but the other shaker is gone: over, without the points for finishing. nothing is taken away
         change = np.flatnonzero((self.plan() != self.job) & ~hit)
         if len(change): idle = self.idle[change].copy(); self.new_target(change); self.idle[change] = idle      # changing the plan isn't progress: the clock goes on
         self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]; self.look_there()
