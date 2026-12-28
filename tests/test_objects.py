@@ -252,6 +252,29 @@ class Board(unittest.TestCase):
         for lift, held in ((.03, 0), (.006, 0), (-.01, 1)):         # the edge above it, just above it, 1 cm in it
             w.d.qpos[j] = np.arctan((top + lift - hz + b.EDGE) / near); b.step(w.d.qpos[None], w.d.qvel[None]); self.assertEqual(b.on[0, b.hold].any(), held, lift)
 
+    def test_the_blade_cant_slip_in_from_the_side(self):
+        """low beside the food, then it slides in near a slice line. the skin has to hold it, or it falls right through without cutting"""
+        for food in ("lettuce", "tomato"):
+            w = World(["board", food], cut=[food], places=lying(food, 1)); b = O.Blade(w.m); q, v = w.d.qpos[None].copy(), w.d.qvel[None].copy(); s, j = w.at.joints["knife_slide"][0], w.at.joints["knife"][0]
+            P = lambda: q[0, [list(range(w.at.free[f"{food}_{k}"][0], w.at.free[f"{food}_{k}"][0] + 7)) for k in range(len(C.CUTS[food]))]]
+            best = None
+            for x in np.arange(-.06, .06, .001):
+                for a in np.arange(.05, .55, .01):
+                    lr = np.minimum(*b.past(0, P(), -1 + x, a)).max(); up = b.section(0, P(), -1 + x, a)[0].max(); u = C.under_blade(food, P()[None, :, :3], P()[None, :, 3:], np.ones((1, len(C.CUTS[food]) - 1), bool), b.slit[0], np.array([a]), np.array([x]))
+                    if lr > .010 and .015 < up < .035 and u["k"][0] >= 0 and .004 < abs(u["off"][0]) < b.near(food): best = x, a
+            self.assertIsNotNone(best, food); q[0, j] = best[1]; q[0, s] = -.3; b.step(q, v); q[0, s] = best[0]; b.step(q, v); self.assertTrue(b.on[0, b.hold].any(), food)
+
+    def test_food_that_gets_into_the_blade_from_below_is_pushed_out(self):
+        """the blade is up and still, and he shoves the food into it. nothing is "under" the blade then, but it's in there all the same"""
+        w = World(["board", "lettuce"], cut=["lettuce"], places=lying("lettuce", 1)); K = len(C.CUTS["lettuce"]); b = O.Blade(w.m); r = np.random.default_rng(0); n = 0; j = w.at.joints["knife"][0]; hy, hz = C.HINGES["knife"]["at"][1:]
+        for _ in range(4000):
+            q, v = w.d.qpos[None].copy(), w.d.qvel[None].copy(); b.reset(np.arange(1)); b.on[0, b.w[0]] = 0; q[0, j] = .55; t = r.normal(size=4); a = w.at.free["lettuce_0"][0]; q[0, a:a + 3] = -1 + r.uniform(-.02, .02), hy - r.uniform(.03, .3), hz + r.uniform(-.08, .08); q[0, a + 3:a + 7] = t / np.linalg.norm(t)
+            for k in range(1, K): q[0, w.at.free[f"lettuce_{k}"][0]] = 1 + k
+            P = np.stack([q[0, w.at.free[f"lettuce_{k}"][0]:][:7] for k in range(K)]); u = C.under_blade("lettuce", P[None, :, :3], P[None, :, 3:], np.zeros((1, K - 1), bool), b.slit[0], np.array([.55]), np.array([0.]))
+            if u["cover"][0] and u["edge"][0] < u["top"][0] + .004 or np.minimum(*b.past(0, P, -1, .55))[0] < .013: continue
+            n += 1; q[0, a] += .3; b.step(q, v); q[0, a] -= .3; b.step(q, v); self.assertGreater(abs(v[0, w.at.free["lettuce_0"][1]] - v[0, w.at.joints["knife_slide"][1]]), .04)      # NUDGE is .05, the old blade did nothing at all
+        self.assertGreater(n, 5)
+
     def test_cuts_work_in_the_fast_batch_physics(self):
         """the trainer runs many Franks through rollout. each needs its own cuts"""
         m = O.build(["board", "tomato"], cut=["tomato"], places=lying("tomato", 1)); d = mujoco.MjData(m); s = np.zeros(mujoco.mj_stateSize(m, FULL)); mujoco.mj_getState(m, d, s, FULL)

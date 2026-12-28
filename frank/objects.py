@@ -197,6 +197,8 @@ class Blade:
     BREAK = C.SKIN                      # metres the skin gives before it breaks. about 2 newtons on the handle
     NUDGE = .05                         # m/s. .25 knocked the lettuce off the board
     FIRM = 8                            # how many more springs help when he pushes harder than the skin gives
+    SINK, INSIDE = .045, .006           # a blade that slipped in from the side: this deep at most, and at least this far from both sides, then the skin holds it
+    THROWN = .014                       # deeper than pressing gets it
     EDGE = .012                         # the edge is this far under the hinge
 
     def __init__(self, m, n=1):
@@ -244,6 +246,11 @@ class Blade:
         if not self.rolled: self.made += self.touch(qpos, qvel)
         made, self.made, self.rolled = self.made, np.zeros(self.n, int), False
         return made
+
+    def _close(self, food, P, x, a):
+        """is any piece near enough to the blade to be touching it? quick, for all of them at once"""
+        hy, hz = C.HINGES["knife"]["at"][1:]; R = np.array([np.hypot(*c[:2]) for c in CUTS[food]]); reach = hy - P[..., 1]
+        return ((np.abs(P[..., 0] - x[:, None]) < R) & (reach > .02 - R) & (reach < .35 + R) & (P[..., 2] + R > hz + (reach - R) * np.tan(a)[:, None] - self.EDGE)).any(1)
 
     def past(self, f, P, x, a):
         """how far each piece sticks out left and right of the blade, counting only what's higher than the edge. P (pieces, 7). Both above 0: the blade is inside it"""
@@ -298,7 +305,9 @@ class Blade:
             ad = self.ad[f]; P = np.stack([qpos[:, q:q + 7] for q, _ in ad], 1); on = self.on[:, self.w[f]] > .5
             u = C.under_blade(food, P[..., :3], P[..., 3:], on, self.slit[f], a, sx)
             ph, near = self.phase[:, f], self.near(food); self.dent[:, f] = 0
-            busy = np.flatnonzero((u["cover"] & (u["edge"] < u["top"] + .004)) | (ph > 0))
+            busy = (u["cover"] & (u["edge"] < u["top"] + .004)) | (ph > 0)
+            for e in np.flatnonzero(self._close(food, P, u["x"], a) & ~busy): busy[e] = np.minimum(*self.past(f, P[e], u["x"][e], a[e])).max() > -.0025      # it got in from beside or below, so nothing is "under" the blade
+            busy = np.flatnonzero(busy)
             free = np.ones(self.n, bool); free[busy] = False; self.side[f][free] = np.sign(P[free, :, 0] - u["x"][free, None])
             self.over[:, f] |= u["edge"] > u["tall"]
             for e in busy:
@@ -309,9 +318,12 @@ class Blade:
                         if stop: qvel[e, d + 1] = 0; qvel[e, d + 3:d + 6] = 0
                 if ph[e] < 2 and not good and u["cover"][e]:                     # no slice line here, maybe it lies flat or crooked: then the edge meets it nearer to the hinge
                     up, me = self.section(f, P[e], u["x"][e], a[e]); q = int(up.argmax())
-                    if ph[e] == 0 and self.was[e, f] > -9 and .001 < up[q] < .03:      # it slid over the food and sank in: when up is the shortest way out, it rests on top, it can't sink deeper
-                        lr = self.past(f, P[e], u["x"][e], a[e]); ph[e] = up[q] < min(lr[0][q], lr[1][q]) + .0025; self.over[e, f] &= ph[e] == 0
+                    if ph[e] == 0 and self.was[e, f] > -9 and .001 < up[q] < self.SINK:      # it slid over the food and sank in: when up is the shortest way out, or it's well inside, it rests on top, it can't sink deeper
+                        lr = self.past(f, P[e], u["x"][e], a[e]); ph[e] = up[q] < min(lr[0][q], lr[1][q]) + .0025 or min(lr[0][q], lr[1][q]) > self.INSIDE; self.over[e, f] &= ph[e] == 0
                     if up[q] > top - edge: top = edge + up[q]; u["meet"][e] = me[q]; u["piece"][e] = q
+                if ph[e] == 0 and good and u["cover"][e] and self.was[e, f] > -9:       # the same near a slice line: it slipped in from the side, so the skin holds it there too
+                    up, me = self.section(f, P[e], u["x"][e], a[e]); q = int(up.argmax()); lr = self.past(f, P[e], u["x"][e], a[e])
+                    if .001 < up[q] < self.SINK and min(lr[0][q], lr[1][q]) > self.INSIDE: ph[e] = 1; self.over[e, f] = False; top = max(top, edge + up[q]); u["meet"][e] = me[q]; u["piece"][e] = q
                 if ph[e] == 0:
                     if u["cover"][e] and edge < top and self.was[e, f] > top - .003: ph[e] = 1; self.over[e, f] = False      # it came from above
                 if ph[e] == 1:
@@ -320,7 +332,12 @@ class Blade:
                     if good:
                         push(ps, self._together(f, e, ps, ad, qvel) - np.clip(off / .03, -.25, .25), True)
                         if top - edge > self.BREAK and abs(off) < .003: ph[e] = 2; self.seam[e, f] = k
-                    else: push(ps, self._aside(P[e, ps, 0].mean() - u["x"][e]) * (1 + 2 * np.clip((top - edge) / self.BREAK - .5, 0, 1)))        # the harder he presses, the faster it slips out. .15 at most
+                    else:
+                        v = self._aside(P[e, ps, 0].mean() - u["x"][e]) * (1 + 2 * np.clip((top - edge) / self.BREAK - .5, 0, 1))        # the harder he presses, the faster it slips out. .15 at most
+                        if top - edge > self.THROWN:                 # it didn't get in by pressing: he shoved it into the blade. the blade stops it, and it goes back out quicker
+                            v *= 2.5
+                            for z in ps: d = ad[z][1]; qvel[e, d + 1] *= .3; qvel[e, d + 2] = min(qvel[e, d + 2], 0) * .3 - .2
+                        push(ps, v)
                     if ph[e] == 1:                                   # the skin. Past what it gives and still no slice line there: it doesn't let the blade in, however hard he pushes
                         j = int(np.clip(u["meet"][e] / .0125, 0, len(HOLDS) - 1)); hard = int(np.clip((top - edge - self.BREAK - .008 * good) / .001, 0, self.FIRM)); self.on[e, self.hold[j:j + 1 + hard]] = 1
                 if ph[e] == 2:
