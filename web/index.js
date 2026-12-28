@@ -64,7 +64,8 @@ async function get(id) {
   }
   return kept.get(id);
 }
-function put(run, at = 0) { s.load(run); cur = run.meta; $('.tries').textContent = num(cur.attempt); t = Math.min(at, s.dur); hold = 0; dirty = true; mark(); }
+function put(run, at = 0) { if (run.meta.lesson === 10) for (const f of run.food ?? []) f.season = [[0, 0], [0, 0]];      // the sauce is counted in the seasoning's place, and the kitchen drew pepper out of the bottles
+  s.load(run); cur = run.meta; $('.tries').textContent = num(cur.attempt); t = Math.min(at, s.dur); hold = 0; dirty = true; mark(); }
 async function open(id, at) {
   const w = ++want; next = null;
   try { const r = await get(id); if (w === want) put(r, at === 'same' ? t % Math.max(.1, (r.pos.length - 1) / r.fps) : at); } catch (e) { console.warn('no clip', e.message); }
