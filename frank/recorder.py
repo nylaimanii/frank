@@ -46,7 +46,7 @@ def play(brain, lesson, seconds=12, seed=0, noise=0.0):
     env = Env(1, lesson, seconds, seed=seed + 1000 * lesson, threads=1, film=True, **(dict(food=STEP["asks"][seed % len(STEP["asks"])], small=STEP["level"], near=STEP.get("near")) if STEP and lesson == 7 else dict(small=STEP["level"]) if STEP and lesson == 8 else dict(food=CHOP[seed % 3]) if lesson == 7 else {}))
     d = mujoco.MjData(env.m)
     ids = [env.m.body(b).id for b in BODIES]
-    foods = {f: env.m.body(f).id for f in env.food + env.hinges}
+    foods = {f: env.m.body(f).id for f in env.food + env.hinges if any(env.m.geom_contype[g] or env.m.geom_conaffinity[g] for g in range(env.m.ngeom) if env.m.geom_bodyid[g] == env.m.body(f).id)}      # not the ones that left the kitchen
     props = {f: dict(pos=[], quat=[]) for f in foods}
     tip, tongue = env.m.body("tongue_tip").id, dict(tip=[], out=[], stuck=[])
     every = max(1, round(1 / FPS / .005))

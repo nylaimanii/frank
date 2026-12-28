@@ -48,7 +48,12 @@ class Grade(unittest.TestCase):
     def test_cold_cheese(self): self.bad("cheese", 31, melt=0)
     def test_no_seasoning(self): self.bad("seasoning", 1, "patty seasoned", season=[[0, 0], [0, 0]])
     def test_way_too_much_seasoning(self): self.bad("seasoning", 1, "patty seasoned", season=[[2, 2], [2, 2]])
-    def test_seasoned_one_side(self): self.bad("seasoning", 30, "patty seasoned", season=[[1, 1], [0, 0]])
+    def test_seasoned_one_side(self):
+        """Nyla, dec 28: one side is enough. but really with both, and not too much anywhere"""
+        for side in ([[1, 1], [0, 0]], [[.2, 0], [.7, 1.3]]): self.assertTrue(steps(but(season=side))["patty seasoned"])
+        self.assertEqual(grade(but(season=[[1, 1], [0, 0]]))[0]["seasoning"], 100)
+    def test_seasoned_only_salt(self): self.bad("seasoning", 60, "patty seasoned", season=[[1, 0], [0, 1]])
+    def test_one_side_way_too_much(self): self.bad("seasoning", 1, "patty seasoned", season=[[1, 1], [1.5, 0]])
     def test_no_pickles(self): self.bad("toppings", 70, "stacked right", stack=[l for l in LAYERS if l != "pickles"], count=dict(tomato=3, lettuce=1))
     def test_whole_pickle(self): self.bad("toppings", 70, "stacked right", stack=[l if l != "pickles" else "pickle whole" for l in LAYERS], count=dict(tomato=3, lettuce=1))
     def test_sauce_missing(self): self.bad("sauce", 51, "sauce on", sauce=dict(ketchup=1, mustard=0))
@@ -65,6 +70,8 @@ class Grade(unittest.TestCase):
 
 
 class Cooking(unittest.TestCase):
+    def setUp(self): C.HEAT = 1.          # these check the cooking itself, at full heat
+    def tearDown(self): C.HEAT = .5
     def cook(self, f, secs, pose, **k):
         for _ in range(round(secs / .04)): f.step(.04, pose, **k)
 
@@ -79,6 +86,13 @@ class Cooking(unittest.TestCase):
         self.assertAlmostEqual(f.patty[0, 0], 1, 1); self.assertEqual(f.patty[0, 1], 0); self.assertFalse(f.frame()["flipped"])
         self.cook(f, COOK, {"patty": in_pan("patty", DOWN)})
         self.assertAlmostEqual(f.patty[0, 1], 1, 1); self.assertTrue(f.frame()["flipped"]); self.assertAlmostEqual(f.frame()["patty"], 1, 1)
+
+    def test_lower_heat(self):
+        """HEAT slows only the patty, and it still burns"""
+        try:
+            C.HEAT = .5; f = self.hot(); self.cook(f, COOK, {"patty": in_pan("patty")}); self.assertAlmostEqual(f.patty[0, 0], .5, 1); self.cook(f, 2 * COOK, {"patty": in_pan("patty")}); self.assertGreater(f.patty[0, 0], 1.4)
+            f = self.hot(); self.cook(f, C.TOAST, {"bottom": in_pan("bottom", DOWN)}); self.assertAlmostEqual(f.toast[0, 0], 1, 1)
+        finally: C.HEAT = .5
 
     def test_time_to_season_and_melt(self):
         """after the flip a slow frog gets 20 s for salt, pepper and cheese, and the patty is still fine"""

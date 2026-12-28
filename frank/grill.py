@@ -28,7 +28,16 @@ class GrillEnv(FrankEnv):
         self.things = ["knob"] + self.LOOSE; self.food, self.hinges = list(self.LOOSE), ["knob"]
         self.fd = C.Food(self.n0); self.job = np.zeros(self.n0, int); self.idle = np.zeros(self.n0, int); self.good_ = np.zeros(self.n0, bool); self.did = np.zeros(self.n0, bool); self.level = np.full(self.n0, 10.)
         self.lies = np.zeros(self.n0, int); self.away0 = np.zeros(self.n0); self.counted = np.zeros((self.n0, 12), bool); self.dry = np.zeros(self.n0); self.salt0 = np.zeros(self.n0); self.sat = np.zeros(self.n0, bool); self.furthest = np.zeros((self.n0, 12)); self.key = np.zeros(self.n0, int); self.dn0 = np.zeros(self.n0, bool); self.touched = np.zeros((self.n0, 6), bool); self.way = None; self.says = 0; self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
-        return objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))})
+        m = objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))}, gone=["pepper"] if self.simple else [])          # one shaker, salt and pepper mixed. the second one isn't in the kitchen. only its numbers stay in the state, so everything he learned from still fits
+        return m
+
+    simple = True               # nyla, dec 28: one shaker with salt and pepper mixed, one side, and he may try a job again as long as it can still be fixed
+    GONE = np.array([0, -5., -3, 1, 0, 0, 0])
+    def one_shaker(self, i):
+        """practice and quiz starts with the pepper in his job: the shakers have the same shape and weight, so it's simply the mixed one now"""
+        q = self.s[:, 1:1 + self.nq]; v = self.s[:, 1 + self.nq:1 + self.nq + self.nv]; e = i[self.mid[i] == 2]; f = self.fd
+        q[e, 22:29] = q[e, 29:36]; v[e, 21:27] = v[e, 27:33]; self.mid[e] = 1
+        f.season[e, :, 0] = f.season[e, :, 1]; f.season[i, :, 1] = f.season[i, :, 0]; q[i, 29:36] = self.GONE; v[i, 27:33] = 0
 
     # ---- where things are
     def loose(self, k): a = 22 + 7 * k; return self.qpos[:, a:a + 7]
@@ -61,7 +70,8 @@ class GrillEnv(FrankEnv):
         job = np.select([pepper & (s[:, 1] < SEASONED), s[:, 0] < SEASONED, s[:, 1] < SEASONED, ~f.stove & ((low < COOKED) | (f.melt < MELTED)), late & (low >= .4) & ~cheese,
                          low < COOKED, ~late, f.melt < MELTED], [2, 1, 2, 0, 4, 5, 3, 5], 5)
         ok = lambda v: ((v >= .6) & (v <= 1.4)).reshape(self.n, -1).all(1)
-        self.good_ = ok(f.patty) & ok(f.season) & (f.melt >= .6)
+        if self.simple: job = np.select([f.season[:, :, 0].max(1) < SEASONED, ~f.stove & ((low < COOKED) | (f.melt < MELTED)), late & (low >= .4) & ~cheese, low < COOKED, ~late, f.melt < MELTED], [1, 0, 4, 5, 3, 5], 5)
+        self.good_ = ok(f.patty) & (ok(f.season) if not self.simple else ok(f.season.max(1)) & (f.season <= 1.4).all((1, 2))) & (f.melt >= .6)
         # a flip is only over when the patty lies there upside down, and the cheese when it lies on the patty: let go of, and still for a moment. In the air doesn't count
         b = self.busy_with; b = np.where((b == 3) | (b == 4) | self.down() & (b == self.job), b, -1); job = np.where((b >= 0) & (self.lies < CALM), b, job)
         # the stove is only done when the knob is well past the click, or has stayed on for half a second. right at the click his tongue was still on it and pulled it off again. only when he does several jobs in a row
@@ -135,12 +145,14 @@ class GrillEnv(FrankEnv):
 
     def other_safe(self):
         """the other shaker is still on the counter or in the pan, and not falling. twice it was already on its way down when the put-down counted"""
+        if self.simple: return np.ones(self.n, bool)          # there is no other one
         o = np.where((self.job == 2)[:, None], self.loose(0), self.loose(1)); v = np.where((self.job == 2)[:, None], self.qvel[:, 21:24], self.qvel[:, 27:30])
         return (o[:, 2] > C.TOP) & (o[:, 1] > .65) & (np.linalg.norm(v, axis=1) < .3)
 
     front0, grip_ = np.ones(1, bool), (np.zeros(1),) * 3
     def other_stays(self):
         """seasoning only counts when he leaves the other shaker where he can reach it. in 16% of his good salt tries he had pushed the pepper to the back, and from there he never gets it. if it already was at the back, that's not his fault"""
+        if self.simple: return np.ones(self.n, bool)
         o = np.where(self.job == 2, self.qpos[:, 23], self.qpos[:, 30]); return self.other_safe() & ((o < REACH_Y) | ~self.front0)
 
     def shaker_down(self):
@@ -226,6 +238,7 @@ class GrillEnv(FrankEnv):
             if l < 10: self.partway(e, self.KINDS[l][self.rng.integers(len(self.KINDS[l]))])
             elif self.rng.random() < self.practice: self.partway(e)
         w = i[self.level[i] == 8.2]; self.front0 = np.resize(self.front0, self.n0).copy(); self.front0[w] = np.where(self.mid[w] == 2, self.s[w, 1 + 23], self.s[w, 1 + 30]) < REACH_Y          # putting down: was the other shaker in reach when he started?
+        if self.simple: self.one_shaker(i)
         f.stove[i] = self.qpos[i, 21] > .8; f.lit[i] |= f.stove[i]
 
     fine_ = None
@@ -337,6 +350,7 @@ class GrillEnv(FrankEnv):
         o[:, 0:3] = np.clip(unturn(q, p[:, :3] - self.qpos[:, :3]), -.8, .8) * 1.5; o[:, 3:6] = np.clip(unturn(q, p[:, :3] - tip), -.3, .3) * 4; o[:, 6:9] = unturn(q, C._turn(me[:, 3:], np.tile([0., 0, -1], (self.n, 1))))      # which way the bottom of HIS shaker points, seen from him. he only felt how far it tilts, so with a lying one he couldn't tell the two ends apart and took the closest
         o[:, 9] = np.clip(REACH_Y - p[:, 1], -.1, .15) * 8; o[:, 10:13] = np.clip(unturn(q, v), -1, 1); o[:, 13] = C._up(p[:, 3:])
         o[:, 12] = np.clip(unturn(me[:, 3:], tip - me[:, :3])[:, 2] / ITEMS['salt']['size'][1], -1.5, 1.5)      # and how high on it his tongue is: below 0 it pours
+        if self.simple: o[:, 0:6] = o[:, 9:12] = 0; o[:, 13] = 0          # there is no other shaker to feel
         return np.nan_to_num(o)
 
     def see_spot(self):
@@ -358,7 +372,10 @@ class GrillEnv(FrankEnv):
 
     # ---- what pays
     def cook(self):
-        self.was = self.fd.season.copy(); h = self.hole; self.moved = np.linalg.norm(h - self.hole0, axis=1) / DT; self.hole0 = h; self.fd.step(DT, self.pose(), knob=self.qpos[:, 21]); self.burning = np.where(self.fd.stove, self.burning + 1, 0)
+        self.was = self.fd.season.copy(); h = self.hole; self.moved = np.linalg.norm(h - self.hole0, axis=1) / DT; self.hole0 = h; self.fd.step(DT, self.pose(), knob=self.qpos[:, 21]); self.mix(); self.burning = np.where(self.fd.stove, self.burning + 1, 0)
+
+    def mix(self):
+        if self.simple: self.fd.season[:, :, 1] = self.fd.season[:, :, 0]          # both come out of the one shaker
 
     def work(self, act, prev, d0, d1, phi0, c):
         i, wait, f = np.arange(self.n), self.job == 5, self.fd; hold = self.held > 0
@@ -425,6 +442,9 @@ class GrillEnv(FrankEnv):
         self.carry0 = np.linalg.norm(self.carry(), axis=1); self.idle += 1
         p, ch = self.loose(2), self.loose(3)
         lost = (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > np.where(self.job == 3, .2, .3)) | (p[:, 2] < C.TOP - .1) | (ch[:, 2] < C.TOP - .1) | (self.loose(0)[:, 2] < C.TOP - .1) | (self.loose(1)[:, 2] < C.TOP - .1)
+        if self.simple:          # the whole patty: only food on the floor or burnt ends it, anything else he can try again. without the shaker he can't season anymore
+            food = (p[:, 2] < C.TOP - .1) | (ch[:, 2] < C.TOP - .1); shaker = self.loose(0)[:, 2] < C.TOP - .1
+            lost = np.where(self.level > self.ONE, food | shaker & (self.fd.season[:, :, 0].max(1) < SEASONED), lost & ~(self.loose(1)[:, 2] < C.TOP - .1) | food | shaker | (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > np.where(self.job == 3, .2, .3)))
         ruined = (self.fd.patty > 1.4).any(1) | (self.fd.season > 1.4).any((1, 2))
         s = np.where(self.job == 2, self.fd.season[np.arange(self.n), self.patty()[0], 1], self.fd.season[np.arange(self.n), self.patty()[0], 0]); pour = np.isin(self.job, (1, 2)) & (self.held > 0) & (s <= self.salt0 + 1e-4)
         self.dry = np.where(pour, self.dry + 1, 0); self.salt0 = s; self.sat = ((self.dry > DRY / DT) | (len(self.grip_[2]) == self.n) & (np.resize(self.grip_[2], self.n) > 1.5 / DT)) & (self.practice > 0); self.dry[self.sat | (self.t <= 1)] = 0

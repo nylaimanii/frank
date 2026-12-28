@@ -22,6 +22,7 @@ class Watch:
         top = lambda b: b if m.body_parentid[b] == 0 else top(m.body_parentid[b])
         self.root = np.array([top(b) if b else 0 for b in range(m.nbody)]); self.me = m.body("frank").id
         self.loose = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == 0]
+        self.loose = [b for b in self.loose if m.geom_contype[m.geom_bodyid == b].any() or m.geom_conaffinity[m.geom_bodyid == b].any()]      # what isn't in the kitchen anymore only keeps its numbers, see objects.scene
         self.swing = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and b not in self.loose and m.body_jntnum[b]]
         self.was = {}; self.last = {}; self.free = collections.Counter(); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
         self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.spare = mujoco.MjData(m); self.tail = {}; self.by = collections.Counter(); self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']

@@ -91,8 +91,9 @@ THINGS = dict(fridge=fridge, jar=jar, stove=stove, board=board, plate=lambda: _s
               ketchup=lambda: bottle("ketchup"), mustard=lambda: bottle("mustard"))
 
 
-def scene(names, cut=(), edge=False, places=None):
-    """The whole room as MuJoCo xml. names: anything in THINGS or ITEMS. places: {name: (pos, quat)} to start something somewhere else."""
+def scene(names, cut=(), edge=False, places=None, gone=()):
+    """The whole room as MuJoCo xml. names: anything in THINGS or ITEMS. places: {name: (pos, quat)} to start something somewhere else.
+    gone: these left the kitchen and only keep their numbers in the state, see cooking.items_xml."""
     x = body.build_xml(edge)
     old = x[x.index('<geom name="cabinets"'):]; old = old[:old.index("/>") + 2]
     x = x.replace(old, _box(*COUNTER, SOLID))            # the old block went right through the fridge
@@ -100,7 +101,7 @@ def scene(names, cut=(), edge=False, places=None):
     saved = {n: ITEMS[n] for n in places or {} if n in ITEMS}
     try:
         for n in saved: ITEMS[n] = dict(ITEMS[n], pos=tuple(places[n][0]), quat=tuple(places[n][1]))
-        world = "".join(THINGS[n]() for n in names if n in THINGS) + C.items_xml(loose, cut)
+        world = "".join(THINGS[n]() for n in names if n in THINGS) + C.items_xml(loose, cut, gone)
     finally: ITEMS.update(saved)
     x = x.replace("</worldbody>", world + "</worldbody>")
     if "board" in names:                               # the blade goes through food, Blade() decides what that does
@@ -113,8 +114,8 @@ def scene(names, cut=(), edge=False, places=None):
     return x
 
 
-def build(names, cut=(), edge=False, places=None):
-    return mujoco.MjModel.from_xml_string(scene(names, cut, edge, places))
+def build(names, cut=(), edge=False, places=None, gone=()):
+    return mujoco.MjModel.from_xml_string(scene(names, cut, edge, places, gone))
 
 
 class Index:

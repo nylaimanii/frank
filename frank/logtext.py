@@ -575,6 +575,16 @@ CHANGES = [
          tell="It's real physics, nobody faked it, but he didn't turn it on himself. Agent E saw it in the clips, agent B counted 248 whole patties: tongue 58, body or head 92, arm or hand 73, not seen 24. It also gets bumped off again about 3 times per patty.",
          did="Agent B is testing a tighter knob that doesn't turn from a bump. That makes it harder for him. The clips say honestly how the stove went on.", kind="a measurement",
          before="", after="his tongue turned it on first in 58 of 248 whole patties", worked="not fixed yet"),
+    dict(id="L08-one-shaker", short=dict(wrong="Eleven jobs in a row almost never all worked.", did="A simpler patty: one shaker, one side, lower heat, and he may try again.", before="6.6%", after="65%", worked="yes, the biggest jump so far"), lesson=8, title="nyla makes the recipe simpler", at="dec 28, 2:05 pm", frog="the switcher with all his brains",
+         wrong="Every job worked about 80% of the time, but the whole patty only 7 times in 100. Practising single jobs from 78 to 80% didn't change that.",
+         tell="It was Nyla's idea. Nothing new was practised for this, it's the same frog with the same brains. The recipe is easier now, and that's why the number jumped.",
+         did="One shaker with salt and pepper mixed, the second one left the kitchen. He seasons one side. The patty cooks at half the heat, so it takes about 60 seconds and burns later. When a job goes wrong he tries it again, only food on the floor or burnt ends the try. He gets 150 seconds instead of 80.", kind="an easier recipe",
+         before="59 of 900 whole patties", after="187 of 300, and 65 of 100 with every real life rule checked", worked="yes"),
+    dict(id="L08-two-pass", short=dict(wrong="Seasoning and putting the shaker down were just under 80%.", did="The same test, with one shaker in the kitchen.", before="79%", after="91 and 94%", worked="passed"), lesson=8, title="two jobs passed", at="dec 28, 2:03 pm", frog="the real frank",
+         wrong="The second shaker was in the way: he knocked it over or pushed it out of reach.",
+         tell="Both passed on the easier recipe, not on the old one.",
+         did="Seasoning: 91% of 200 tries, 89% of 1,000 new ones, 91% with no broken rule. Putting the shaker down: 94%, 94% and 95%. Both brains are frozen now.", kind="passed on the easier recipe",
+         before="about 79% each with two shakers", after="91% and 94%", worked="yes, passed"),
 ]
 
 TECH = {

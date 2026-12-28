@@ -12,7 +12,7 @@ LESSONS = [
     dict(id=5, key="open", title="opening stuff", ready=True, pass_at=0.80, goal=2, seconds=20),       # fridge door, pickle jar lid
     dict(id=6, key="stove", title="turning on the stove", ready=True, pass_at=0.80, goal=1, seconds=12),
     dict(id=7, key="cut", title="knife skills", ready=True, pass_at=0.80, goal=2, seconds=30),         # chop lettuce, slice tomato, slice a whole pickle
-    dict(id=8, key="grill", title="patty and cheese", ready=True, pass_at=0.80, goal=9, seconds=80),   # salt and pepper both sides (shake a shaker), cook, flip, melt
+    dict(id=8, key="grill", title="patty and cheese", ready=True, pass_at=0.80, goal=9, seconds=150),   # salt and pepper from one shaker on one side, cook on a low heat, flip, melt
     dict(id=9, key="buns", title="toast and sauce", ready=False),     # toast both buns cut side down, ketchup on one, mustard on the other
     dict(id=10, key="stack", title="stack and plate", ready=False),
     dict(id=11, key="full", title="the whole burger", ready=False),         # only passes if every step is done and it ends up on the plate
@@ -46,7 +46,7 @@ STEPS = {7: {
         (4.5, "4e", "lift and lay over", "the patty is still right side up"), (4.6, "4f", "the whole flip", "he just got hold of the patty"),
         (5, "5", "grab and flip", "he grabs the patty himself and flips it"), (6, "6a", "lay it down and let go", "he holds the cheese right above the patty. in practice he starts nearly done and then further and further back"), (6.7, "6l", "lay it on", "any moment over the patty"), (6.8, "6m", "bring the cheese over", "he holds the cheese next to the pan"), (7, "7", "get the cheese", "he picks the cheese up and puts it on"),
         (8, "8", "any one job", "salt, pepper, stove, flip or cheese, whatever is next"), (8.2, "8a", "put the shaker down", "enough salt is on it, now it goes back on the counter and he lets go"), (8.3, "8c", "wait while it cooks", "the stove is on, he stays close and calm until the patty is done, and leaves the knob and the pan alone"), (8.4, "8d", "cheese from the side", "he just put the pepper down on the left, he turns to the cheese on his right and lays it on"), (8.6, "8e", "season the second side", "the patty is flipped, he turns to the shakers where he put them down, and seasons the new top"), (8.7, "8f", "the stove, on and off", "he turns the knob on or off, whatever is asked, lets go, and it stays there for a second"), (8.8, "8g", "season the first side", "he just walked up to the counter, or just put the salt down, he gets the shaker and seasons the raw patty"), (8.5, "8b", "the next job", "he starts where his last job ended, often with the shaker still on his tongue"), (9, "9", "finish it", "he starts in the middle and does everything that's left"),
-        (10, "10", "the real thing", "salt and pepper, stove on, cook, flip, salt and pepper, cheese, melt")]}}
+        (10, "10", "the real thing", "salt and pepper on one side, stove on, cook, flip, cheese, melt. he may try a job again")]}}
 PASS_STEP = .80
 
 

@@ -97,7 +97,7 @@ HINGES = {
 }
 
 
-def items_xml(names, cut=()):
+def items_xml(names, cut=(), gone=()):
     """MuJoCo bodies for these items. Names in `cut` come as pieces, welds() holds them together."""
     todo = {}
     for n in names:
@@ -105,10 +105,13 @@ def items_xml(names, cut=()):
     j = lambda v: " ".join(f"{x:.4f}" for x in v)
     # slices are so light that a yank spins them until the physics blows up. a hair of space between them, a bit of drag and softer
     # welds fix that. tested against many settings, don't make the welds stiffer
+    # `gone` isn't in the room anymore. it only keeps its 7 numbers, so older starts and brains still fit: nothing touches it, nothing pulls it, it stays where it is and isn't drawn
+    ghost = ' contype="0" conaffinity="0"'
     for n in todo:
+        if n in gone: todo[n] = dict(todo[n], drag=' damping=".5"')
         if n in PIECES: todo[n] = dict(todo[n], size=(todo[n]["size"][0], todo[n]["size"][1] - .0007), drag=' armature=".00005" damping=".0004"')
-    return "".join(f'<body name="{n}" pos="{j(b["pos"])}" quat="{j(b["quat"])}"><joint type="free" name="{n}"{b.get("drag", "")}/>'
-                   f'<geom name="{n}" type="{b["type"]}" size="{j(b["size"])}" mass="{b["mass"]}" condim="6" friction="{b["friction"]}"/></body>'
+    return "".join(f'<body name="{n}" pos="{j(b["pos"])}" quat="{j(b["quat"])}"{' gravcomp="1"' if n in gone else ""}><joint type="free" name="{n}"{b.get("drag", "")}/>'
+                   f'<geom name="{n}" type="{b["type"]}" size="{j(b["size"])}" mass="{b["mass"]}" condim="6" friction="{b["friction"]}"{ghost if n in gone else ""}/></body>'
                    for n, b in todo.items())
 
 
@@ -126,6 +129,7 @@ def fixed_xml(names=tuple(FIXED)):
 # ---- cooking. seconds are toy seconds, so a try doesn't take all day
 PAN_HEATS, PAN_COOLS = 2., 10.
 COOK, TOAST, MELT = 16., 8., 4.        # seconds on a hot pan to be perfect. twice that and it's burnt. the patty is slow so he has time to season and add cheese
+HEAT = .5                              # how fast the patty cooks and burns. lower = more time for him, but it still burns if he leaves it there
 SHAKE, SQUIRT = .5, .5                 # seasoning a second when shaken properly, seconds of spilling that ruins the plate
 SAUCE_R, BLOB = .050, .020             # how far out sauce counts, how fat a line of it is. wide nozzle, a frog can't draw thin lines
 _u = np.linspace(-1, 1, 11)
@@ -207,7 +211,7 @@ class Food:
         if "patty" in pose:
             p, q = pose["patty"]; up = _up(q)
             on = self._in_pan(p, ITEMS["patty"]["size"][1]) & (np.abs(up) > .8)
-            self._cook(self.patty, np.where(up > 0, 0, 1), on * fire * dt / COOK)
+            self._cook(self.patty, np.where(up > 0, 0, 1), on * fire * HEAT * dt / COOK)
             self.hot = np.clip(self.hot + np.where(on & (fire > 0), dt / 3, -dt / 15), 0, 1)
             if "cheese" in pose:
                 c = pose["cheese"][0]; d = c[:, 2] - p[:, 2]
@@ -393,7 +397,7 @@ def grade(s):
     p = {}
     p["buns"] = np.mean([has(b) * _right(t) for b, t in zip(SAUCE_ON, s["toast"])])
     p["patty"] = has("patty") * both([_right(v) for v in s["patty"]])
-    p["seasoning"] = has("patty") * both([_right(v, .4) for side in s["season"] for v in side])
+    p["seasoning"] = has("patty") * max(both([_right(v, .4) for v in side]) for side in s["season"]) * (max(v for side in s["season"] for v in side) <= 1.4)      # one good side is enough, too much on either one isn't
     p["cheese"] = has("cheese") * (.3 + .7 * min(1, s["melt"] / .85))
     p["toppings"] = np.mean([min(1, s["count"].get(k, 0) / n) if has(k) else 0 for k, n in NEED.items()])
     p["sauce"] = np.mean([has(k) * min(1, s["sauce"][k] / .85) for k in SAUCES])
@@ -414,7 +418,7 @@ def steps(s):
         "lettuce and tomato cut": c["lettuce"] >= .6 and c["tomato"] >= .5,
         "pickle out and sliced": s["did"]["jar"] and c["pickle"] >= .6,
         "stove on": s["did"]["stove"],
-        "patty seasoned": all(ok(v) for side in s["season"] for v in side),
+        "patty seasoned": any(all(ok(v) for v in side) for side in s["season"]) and all(v <= 1.4 for side in s["season"] for v in side),      # one side is enough
         "patty cooked, flipped, cheese melted": all(ok(v) for v in s["patty"]) and s["melt"] >= .6,
         "buns toasted": all(ok(v) for v in s["toast"]),
         "sauce on": all(v >= .5 for v in s["sauce"].values()),

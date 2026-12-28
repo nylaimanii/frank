@@ -338,5 +338,13 @@ class Loose(unittest.TestCase):
         f.step(.04, w.at.pose(q[None]), squeeze=w.at.squeeze(q[None])); self.assertEqual(f.mess[0], 0)
 
 
+    def test_gone(self):
+        """the pepper left the kitchen: same numbers in the state, but a shaker goes right through its place, his tongue can't get it, and it stays put"""
+        names = ["stove", "salt", "pepper", "patty", "cheese"]; m, n = O.build(names, gone=["pepper"]), O.build(names); self.assertEqual((m.nq, m.nv, m.nbody), (n.nq, n.nv, n.nbody)); self.assertEqual(O.scene(names), O.scene(names, gone=()))
+        at = O.Index(m).free; d = mujoco.MjData(m); p, v = at["pepper"]; a, b = at["salt"]; d.qvel[v:v + 6] = [.3, 0, 0, 0, 0, 5]; d.qpos[a:a + 3] = d.qpos[p:p + 3]; d.ctrl[:] = 0; d.ctrl[m.actuator("tongue_stick").id] = 1; start = d.qpos[p:p + 3].copy(); g = m.geom("pepper").id
+        for _ in range(1000): mujoco.mj_step(m, d); self.assertFalse(any(g in (c.geom1, c.geom2) for c in d.contact[:d.ncon]))
+        self.assertLess(np.linalg.norm(d.qpos[p:p + 3] - start), .05); self.assertLess(np.abs(d.qvel[v:v + 6]).max(), .01)
+
+
 ITEMS_LIFT = ["bottom", "top", "ketchup", "mustard", "salt", "pepper", "cheese", "patty"]
 if __name__ == "__main__": unittest.main()

@@ -262,8 +262,13 @@ export function makeKitchen() {
   const items = {
     tomato, lettuce, patty, cheese, bottom: makeBun(false), top: makeBun(true), pickle: pickles[0], pickle_b: pickles[1], pickle_c: pickles[2], jar: { group: jr }, jar_lid: { group: lid },
     ketchup: bottle(S('#cf3322', { roughness: .3, clearcoat: .7 })), mustard: bottle(S('#eeb21a', { roughness: .3, clearcoat: .7 })),
-    salt: { group: shaker(S('#fffaf0', { roughness: .25, clearcoat: 1 }), C.steel, C.dark) }, pepper: { group: shaker(S('#4a3f38', { roughness: .35, clearcoat: .8 }), C.steel, C.dark) },
+    salt: { group: new THREE.Group() }, pepper: { group: shaker(S('#4a3f38', { roughness: .35, clearcoat: .8 }), C.steel, C.dark) },
   };
+  // the salt shaker, and the one with salt and pepper mixed: the same shape, with pepper specks in it. a run shows one of the two
+  const plain = shaker(S('#fffaf0', { roughness: .25, clearcoat: 1 }), C.steel, C.dark), mixed = shaker(S('#fffaf0', { roughness: .25, clearcoat: 1 }), C.steel, C.dark);
+  { const N = 90, im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), C.dark, N), M = new THREE.Matrix4(); im.frustumCulled = false; mixed.add(im);
+    for (let i = 0; i < N; i++) { const a = i * 2.39996, z = -.030 + .042 * ((i * .7549) % 1), r = z < 0 ? .0245 + .0015 * -z / .033 : .0245 - .0035 * z / .017, d = .0010 + .0007 * ((i * .37) % 1); M.makeScale(d, d, d).setPosition(r * Math.cos(a), r * Math.sin(a), z); im.setMatrixAt(i, M); } }
+  items.salt.group.add(plain, mixed); let both = false;
   for (const n in items) { K.add(items[n].group); for (const p of items[n].parts ?? []) { p.userData.home = p.position.z; soften(p); } }
   for (const n of ['ketchup', 'mustard', 'salt', 'pepper']) props[n] = items[n].group;
   const bn = group(1.655, .76, TOP, K); box(.31, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
@@ -292,6 +297,7 @@ export function makeKitchen() {
       if (P[name]) { it.group.visible = true; loose.push([it.group, P[name]]); }
       else if (it.parts?.some((p, i) => P[`${name}_${i}`])) { put(it.group, [0, 0, 0]); it.parts.forEach((p, i) => { const d = P[`${name}_${i}`]; p.visible = !!d; if (d) loose.push([p, d]); }); }
     }
+    both = !P.pepper && (!!P.salt || (run.meta?.lesson ?? 0) >= 9); plain.visible = !both; mixed.visible = both; if (both) items.pepper.group.visible = false;      // one shaker for salt and pepper. older runs keep their two
     jr.scale.z = P.jar ? 1 : 1.27;       // the loose jar from objects.py is shorter than the one that stands still
     door.quaternion.identity(); kn.quaternion.identity(); kn2.forEach(k => k.quaternion.identity());
     for (const [name, o] of [['fridge_door', door], ['knife', kn], ['knob', kn2[0]]]) if (P[name]) hung.push([o, P[name]]);
@@ -330,7 +336,7 @@ export function makeKitchen() {
     const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .78) < .1, hot = num(q => q.hot, 0);
     steam(w, hot * (near ? 1 : .45), Math.max(0, Math.min(1, Math.max(...sides) - 1.15)), t);
     // salt and pepper on the way down, only while some is really landing
-    for (const s of [0, 1]) { const g = grains[s], sh = items[s ? 'pepper' : 'salt'].group, more = a?.season && b?.season && [0, 1].some(q => b.season[q][s] > a.season[q][s]); g.count = more ? 16 : 0; if (!more) continue;
+    for (const s of [0, 1]) { const g = grains[s], sh = items[s && !both ? 'pepper' : 'salt'].group, more = a?.season && b?.season && [0, 1].some(q => b.season[q][s] > a.season[q][s]); g.count = more ? 16 : 0; if (!more) continue;
       const tip = A.set(0, 0, .038).applyQuaternion(sh.quaternion).add(sh.position); for (let j = 0; j < 16; j++) { const u = (t * 4 + j / 16) % 1, r = .012 + .01 * u; m4.makeTranslation(tip.x + r * Math.cos(j * 2.4), tip.y + r * Math.sin(j * 2.4), tip.z + (w.z + .015 - tip.z) * u * u); g.setMatrixAt(j, m4); } g.instanceMatrix.needsUpdate = true; }
     if (food && a?.plate && !P.bottom) burger.set({ patty: a.patty, toast: a.toast, melt: a.melt, season: a.season, show: a.stack ?? [] });
   }
