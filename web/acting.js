@@ -75,7 +75,7 @@ export function act(run, past = {}) {
   for (let i = 0; i < n; i++) calm[i] = (run.calm?.[Math.max(i, first)] ?? 50) / 100;      // the score starts at 100 before he's done anything
   for (let i = 0, lo = 0; i < n; i++) { lo = calm[i]; for (let j = Math.max(0, i - 2 * fps); j < i; j += 5) lo = Math.min(lo, calm[j]); easy[i] = i < first ? 0 : step(.7, .86, lo); }
   // the more he has really learned, the less any of it bothers him
-  const chill = (past.fails ?? 0) >= 4 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
+  const chill = (past.fails ?? 0) >= 4 && (run.meta?.lesson ?? 0) < 11 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
   for (let i = 0; i < n; i++) easy[i] = Math.max(easy[i], chill * step(.3, .5, calm[i]));
   const hits = ev.filter(e => e.type === 'reached').map(e => e.t), flips = ev.filter(e => e.type === 'flipped').map(e => e.t), end = ev.find(e => ['out', 'stuck', 'time'].includes(e.type));
   const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.meta?.good !== false && run.feel[at(end.t)] === 'happy' && (run.meta?.good === true || run.feel[n - 1] === 'happy');      // right when it ends. fixing it afterwards doesn't count, and bumping it afterwards doesn't undo it
@@ -118,12 +118,13 @@ export function act(run, past = {}) {
     else if (how === 'away') put(t + .35, to, 'away');
     else { const gone = how === 'caught' && to - t > 1.5 ? Math.min(to - .36, t + 2.4) : to; put(t + .35, gone, 'stare'); slowly.push([t + .35, t + (to - t < 2 ? .75 : 1)]); if (gone < to) { put(gone, Math.min(to, gone + 1.3), 'away'); slowly.push([gone, gone - .35]); } else beats.push(t + 1.3); }
   };
-  const again = (past.fails ?? 0) >= 4 && [0, 2].includes(turn % 5);      // he keeps failing this one, and today it gets to him
+  const pro = (run.meta?.lesson ?? 0) >= 11;      // the whole burger. he knows he's good now: the stove doesn't scare him, and most of what works is just another day at work
+  const again = !pro && (past.fails ?? 0) >= 4 && [0, 2].includes(turn % 5);      // he keeps failing this one, and today it gets to him
 
   // every try starts with total confidence
   if (!posed) { let how = deal(0, 'plain', 'blink', 'cam', 'plain', 'blink'); if (how === 'cam' && (behind(0) || behind(.6) || behind(1.3) || !idle(0, 1.2))) how = 'blink'; over(0, how === 'cam' ? 1.15 : 1, 'sure', how === 'cam' ? 1.001 : 1); if (how === 'blink') beats.push(.45); }
 
-  hits.forEach((t, k) => { if (t >= last - .05 || deal(k, 0, 1, 0, 1, 1) === 0) return; const b = Math.min(t + 1.35, (hits[k + 1] ?? 1e9) - .05, last - .05); if (b - t > .9) { for (let i = at(t + .3); i < at(b); i++) if (mood[i] === 'focus' || mood[i] === 'happy') { mood[i] = 'smug'; much[i] = 1; } const a = letGo(t + .3, b); if (b - a > .6 && idle(a, b) && deal(k, 0, 1, 1)) looks.fill(1, at(a), at(b)); beats.push(t + .55); } });
+  hits.forEach((t, k) => { if (t >= last - .05 || (pro ? deal(k, 0, 0, 1, 0, 0) : deal(k, 0, 1, 0, 1, 1)) === 0) return; const b = Math.min(t + 1.35, (hits[k + 1] ?? 1e9) - .05, last - .05); if (b - t > .9) { for (let i = at(t + .3); i < at(b); i++) if (mood[i] === 'focus' || mood[i] === 'happy') { mood[i] = 'smug'; much[i] = 1; } const a = letGo(t + .3, b); if (b - a > .6 && idle(a, b) && deal(k, 0, 1, 1)) looks.fill(1, at(a), at(b)); beats.push(t + .55); } });
 
   // the first quiet moment after a fall: right side up and not in the middle of a jump
   const quiet = (from, to, len) => { let ok = 0; for (let i = at(from); i < at(to); i++) { const [, x, y] = run.quat[i][0], j = Math.min(n - 1, i + 5), p = run.pos[i][0], q = run.pos[j][0]; ok = 1 - 2 * (x * x + y * y) > .7 && Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < .085 && !busy[i] && ['focus', 'smug', 'happy'].includes(mood[i]) ? ok + 1 : 0; if (ok >= len * fps) return (i + 1) * dt - len; } return null; };
@@ -154,7 +155,7 @@ export function act(run, past = {}) {
     if (end.type === 'out') { put(end.t, end.t + .3, 'panic'); put(end.t + .3, stop, deal(0, 'stare', 'away', 'stare', 'panic')); beats.push(end.t + 1.05); }   // cartoon rules: look at the camera, then drop
     else if (!lying) fail(end.t, stop, again ? 'sad' : deal(0, 'caught', 'away', 'none', 'look', 'caught', 'none', 'look'));
   } else if (won) {      // a win. he's not surprised, and he doesn't take it the same way twice in a row
-    const t = Math.min(letGo(end.t + .55, stop), end.t + .9), how = deal(0, 'show', 'admire', 'glance', 'nothing', 'admire', 'show', 'glance'); put(end.t, end.t + .45, 'happy', how === 'nothing' ? .35 : 1); put(end.t + .45, stop, 'smug');
+    const t = Math.min(letGo(end.t + .55, stop), end.t + .9), how = pro ? deal(0, 'nothing', 'admire', 'nothing') : deal(0, 'show', 'admire', 'glance', 'nothing', 'admire', 'show', 'glance'); put(end.t, end.t + .45, 'happy', how === 'nothing' ? .35 : 1); put(end.t + .45, stop, 'smug');
     if (how === 'admire') { admire = t; nods.push(t + .4); }                                                    // looks over his own work. one nod. yes. good
     else if (how === 'glance') { looks.fill(1, at(t), at(t + .75)); put(t + .8, stop, 'expert'); }              // did you see that. anyway
     else if (how === 'nothing') { put(end.t + .45, stop, 'expert'); beats.push(t + .6); }                         // of course it worked
@@ -174,7 +175,7 @@ export function act(run, past = {}) {
   };
   // the flame comes on. he did that. a try can end right there, so then the jump comes first and the gloating waits
   const kq = props.knob?.quat, lit = i => food.length ? !!food[Math.min(i, food.length - 1)].stove : !!kq && 2 * Math.asin(Math.min(1, Math.abs(kq[Math.min(i, kq.length - 1)][2]))) > .8;
-  if (food.length || kq) for (let i = 1, was = -1e9; i < n; i++) if (lit(i) && !lit(i - 1) && i * dt - was > 6) {
+  if (!pro && (food.length || kq)) for (let i = 1, was = -1e9; i < n; i++) if (lit(i) && !lit(i - 1) && i * dt - was > 6) {
     was = i * dt; if (won && Math.abs(was - end.t) < .3) { put(was, was + .4, 'panic', .9); put(was + .4, was + 1.1, 'happy'); put(was + 1.1, stop, 'smug'); admire = null; nods.length = 0; looks.fill(0); looks.fill(1, at(was + 1.25), n); } else beat(was, [.4, 'panic', .9]);
   }
   if (food.length) {
@@ -206,13 +207,13 @@ export function act(run, past = {}) {
     for (const [k, d] of meals) { if (k !== 'patty' && !deal(0, 1, 1, 0, 1)) continue; let i = 1; while (i < n && !(d.pos[Math.min(i, d.pos.length - 1)][2] < .12 && d.pos[Math.max(0, Math.min(i, d.pos.length) - 25)][2] > .3)) i++; if (i < n && see(i, spot(d)(i))[0] < 1 && beat(i * dt + .1, [.3, 'freeze', 1, spot(d)], [k === 'patty' ? 1.8 : k.startsWith('pickle') ? 1.5 : 1, 'loss', 1, spot(d)])) break; }
     const jar = pickle ? spot(pickle[1]) : props.jar ? spot(props.jar) : () => [-.35, .92, .42], stove = () => [.35, .74, .4];
     if (deal(0, 1, 0, 0, 1, 0)) { const w = [[[.35, 'notice', 1, jar], [1.4, 'love', 1, jar]], [[1.2, 'love', 1, jar]], [[.85, 'love', 1, jar]]]; catchHim(jar, 1.05, 1.05, .8, ...w) ?? catchHim(jar, .95, 1.05, .45, ...w) ?? (pickle ? catchHim(jar, .7, 1.05, 0, ...w) : null); }
-    if (deal(1, 1, 1, 0, 1)) for (let t = 1.05 - 6, k = 0; t != null && k < 2; k++) t = catchHim(stove, .95, t + 6, 0, [[.4, 'notice', 1, stove], [1.3, 'wary', 1, stove]], [[1.1, 'wary', 1, stove]], [[.8, 'wary', 1, stove]]);
+    if (!pro && deal(1, 1, 1, 0, 1)) for (let t = 1.05 - 6, k = 0; t != null && k < 2; k++) t = catchHim(stove, .95, t + 6, 0, [[.4, 'notice', 1, stove], [1.3, 'wary', 1, stove]], [[1.1, 'wary', 1, stove]], [[.8, 'wary', 1, stove]]);
     // while he works his tongue is busy, so the looks he can't help mostly happen on the way there: pickles, or that stove
     const glance = (g, r, ways) => { const [d, y] = see(at(.5), g(at(.5))); if (d > r || Math.abs(y) > 1.9 || Math.abs(y) < .3 || !idle(.1, 1.05) || (run.meta?.lesson ?? 0) < 4) return; for (let i = at(.1); i < at(1); i++) if (mood[i] !== 'sure') return; let u = .1; for (const [s, m] of ways) { for (let i = at(u); i < at(u + s); i++) if (mood[i] === 'sure' || mood[i] === 'focus') { mood[i] = m; much[i] = 1; aims[i] = g; } u += s; } };
-    if (!mood.includes('love') && !mood.includes('wary')) { const w = deal(0, 0, 1, 0, 2, 0, 1); if (w === 1) glance(jar, 1.7, [[.25, 'notice'], [1.05, 'love']]); if (w === 2) glance(stove, 1.5, [[.25, 'notice'], [1.05, 'wary']]); }
+    if (!mood.includes('love') && !mood.includes('wary')) { const w = deal(0, 0, 1, 0, 2, 0, 1); if (w === 1) glance(jar, 1.7, [[.25, 'notice'], [1.05, 'love']]); if (w === 2 && !pro) glance(stove, 1.5, [[.25, 'notice'], [1.05, 'wary']]); }
     // it didn't work, he has no comment, and the only time he sits still is right after. so: the pickles are right there. or it was the stove's fault
     if (end && !won && end.type !== 'out') { const a = letGo(end.t + .4, stop), g = i => mood[i] === 'focus'; let ok = stop - a > 1.1; for (let i = at(a); i < n && ok; i++) ok = g(i);
-      const by = (q, r) => { const [d, y] = see(at(a), q(at(a))); return d < r && Math.abs(y) < 2.1; }, pan = props.patty && food[Math.min(at(a), food.length - 1)]?.hot > .05 && Math.hypot(spot(props.patty)(at(a))[0] - .35, spot(props.patty)(at(a))[1] - .78) < .1 ? spot(props.patty) : null, thing = !ok ? null : pan && by(pan, 1.1) ? [pan, 'watch'] : by(stove, .8) ? [stove, 'wary'] : by(jar, 1.15) ? [jar, 'love'] : null;
+      const by = (q, r) => { const [d, y] = see(at(a), q(at(a))); return d < r && Math.abs(y) < 2.1; }, pan = props.patty && food[Math.min(at(a), food.length - 1)]?.hot > .05 && Math.hypot(spot(props.patty)(at(a))[0] - .35, spot(props.patty)(at(a))[1] - .78) < .1 ? spot(props.patty) : null, thing = !ok ? null : pan && by(pan, 1.1) ? [pan, 'watch'] : !pro && by(stove, .8) ? [stove, 'wary'] : by(jar, 1.15) ? [jar, 'love'] : null;
       if (thing && deal(0, 1, 1, 0)) { put(a, a + .3, 'notice'); put(a + .3, stop, thing[1]); aims.fill(thing[0], at(a), n); } }
     // food in the pan, the patty or his bun: he doesn't look away, he hardly blinks
     for (const k of ['patty', 'bottom', 'top']) if (props[k] && food.length) { const p = spot(props[k]); for (let i = 0; i < Math.min(at(last), food.length); i++) { const g = p(i), [d, y] = see(i, g); if (mood[i] === 'focus' && (k !== 'patty' || food[i].hot > .05) /* hot is only the patty's */ && food[i].stove && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1 && d < 1.1 && Math.abs(y) < 1.9 && (!busy[i] || Math.hypot(...run.tongue.tip[i].map((v, k) => v - g[k])) < (run.tongue.stuck[i] ? .16 : .2))) { mood[i] = 'watch'; aims[i] = p; } }
@@ -222,7 +223,7 @@ export function act(run, past = {}) {
     if (end && end.type !== 'out') {
       const z = (d, i) => spot(d)(i)[2], up = i => { const [, x, y] = run.quat[i][0]; return 1 - 2 * (x * x + y * y); }, t = Math.min(letGo(end.t, stop), end.t + .6), j = at(t + .5), k0 = at(end.t);
       const sees = g => { const [d, y] = see(j, g(j)); return d < 1.3 && Math.abs(y) < 2.3; }, f = food[Math.min(k0 + 2, food.length - 1)], most = v => Math.max(0, ...(v ?? []).flat());
-      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|shaker|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).filter(([k]) => !won || !/^(salt|pepper|shaker)/.test(k)).sort(([a]) => a === 'patty' ? -1 : 0)[0];      // it's seasoned. where the shaker went isn't his problem
+      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|shaker|ketchup|mustard|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).filter(([k]) => !won || !/^(salt|pepper|shaker|ketchup|mustard)/.test(k)).sort(([a]) => a === 'patty' ? -1 : 0)[0];      // it's seasoned. where the shaker went isn't his problem
       const bun = f && most(f.toast_each) >= 1.38 && (f.toast_each[0] >= f.toast_each[1] ? props.bottom : props.top), ruined = !lost && !won && f && (bun || props.patty && (most(f.patty_sides) >= 1.38 || most(f.season) >= 1.38)), g = lost ? spot(lost[1]) : ruined ? spot(bun || props.patty) : null;
       const clear = () => { for (const l of [beats, nods]) for (let i = l.length; i--;) if (l[i] >= end.t) l.splice(i, 1); for (let i = slowly.length; i--;) if (Math.max(...slowly[i]) >= end.t) slowly.splice(i, 1); looks.fill(0, k0); aims.fill(undefined, k0); };
       if (up(j) > .3 && up(n - 1) > .3) {
