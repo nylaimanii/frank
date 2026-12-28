@@ -605,9 +605,9 @@ CHANGES = [
          tell="Agent E saw it in the video. The cheese had the same bug earlier: the tongue already pulled from 2 mm away, and light food jumped right onto it. None of his good tries had it.",
          did="The buns got the same fix as the cheese. It cost him a bit at first: bun out worked in 56% instead of 66%.", kind="a bug fixed",
          before="3 of 300 whole tries with his tongue through a bun", after="0 of 300", worked="yes"),
-    dict(id="L09-both-jobs", short=dict(wrong="Taking the bun out in time was hard.", did="Practice from where he really ends up, on two copies at once.", before="19%", after="79%", worked="passed"), lesson=9, title="both bun jobs passed", at="dec 28, 3:35 pm", frog="the real frank and a practice copy",
+    dict(id="L09-both-jobs", short=dict(wrong="Taking the bun out in time was hard.", did="Practice from where he really ends up, on two copies at once.", before="19%", after="79%", worked="passed"), lesson=9, title="both bun jobs passed", at="dec 28, 3:26 pm", frog="the real frank and a practice copy",
          wrong="He got the bun out of the pan in only 19% of tries, mostly it burnt.",
-         tell="Bun in passed at 3:04 pm, 14 minutes after he started, and bun out about half an hour later. In E's bigger check with 240 tries they got about 75 and 79%, so our 80% tests were a little lucky. They stay passed.",
+         tell="Bun in passed at 3:04 pm, 14 minutes after he started, and bun out at 3:26 pm. In E's bigger check with 240 tries they got about 75 and 79%, so our 80% tests were a little lucky. They stay passed.",
          did="A copy practised bun out while the real Frank did bun in. Then he went on from the copy's brain.", kind="practice",
          before="bun in 61%, bun out 19%, both halves in a row 1 of 200", after="75 to 85% and 79%, both halves in a row 136 of 400", worked="yes, both passed"),
 ]
