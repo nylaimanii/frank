@@ -329,7 +329,7 @@ CHANGES = [
          wrong="Right after he passed the knife he started the patty, and lost the knife again: from 84 to 39%. Two reasons, both ours. In a new lesson his moves get looser so he tries more things, and that ruins careful cutting. And his knife review was only tomato, never lettuce or pickle.",
          tell="A practice copy that had passed a bit earlier lost it the same way, so we looked at the real one right away.",
          did="Back to the brain that passed. He loosens up much less, 30% of his practice stays on the knife, and it's all three foods.", kind="not forgetting",
-         before="knife 39% after ten minutes of patty", after="knife 78% right after going back. On a copy with the new settings it was still 81% after 15 minutes, on one with the old loosening 24%", worked="yes, so far"),
+         before="knife 39% after ten minutes of patty", after="knife 78% right after going back. On a copy with the new settings it was still 81% after 15 minutes, on one with the old loosening 24%. After 30 minutes of patty the real frank still had 76%, and the shaker went from 0 to 45%", worked="yes"),
 ]
 
 TECH = {
