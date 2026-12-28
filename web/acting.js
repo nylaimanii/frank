@@ -78,7 +78,7 @@ export function act(run, past = {}) {
   const chill = (past.fails ?? 0) >= 4 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
   for (let i = 0; i < n; i++) easy[i] = Math.max(easy[i], chill * step(.3, .5, calm[i]));
   const hits = ev.filter(e => e.type === 'reached').map(e => e.t), flips = ev.filter(e => e.type === 'flipped').map(e => e.t), end = ev.find(e => ['out', 'stuck', 'time'].includes(e.type));
-  const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.feel[n - 1] === 'happy';
+  const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.meta?.good !== false && run.feel[at(end.t)] === 'happy' && run.feel[n - 1] === 'happy';      // right when it ends. fixing it afterwards doesn't count
 
   // with his tongue out he can't turn away: it's stuck to the thing in front of him. busy = out now or within the next moment
   const busy = new Uint8Array(n); if (run.tongue) for (let i = 0; i < n; i++) if (run.tongue.stuck[i] || run.tongue.out[i] > .07) for (let j = Math.max(0, i - 8); j <= Math.min(n - 1, i + 4); j++) busy[j] = 1;
@@ -143,7 +143,8 @@ export function act(run, past = {}) {
   });
   // he's been hanging there by his tongue, not moving, for seconds. his eyes come over to us, and go back. his head can't, it's attached
   if (run.tongue && !posed) for (let i = 0, from = 0, next = 4; i < at(last); i++) {
-    const p = run.pos[i][0], q = run.pos[from][0]; if (run.tongue.out[i] < .04 || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > .05) { from = i; next = 4; continue; }
+    const p = run.pos[i][0], q = run.pos[from][0]; const f = run.food?.[Math.min(i, run.food.length - 1)], waits = f?.stove && f.hot > .05 && !run.tongue.stuck[i];      // the patty is cooking and he holds nothing: that's waiting, not stuck
+    if (waits || run.tongue.out[i] < .04 || Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > .05) { from = i; next = 4; continue; }
     if ((i - from) * dt >= next) { const t = i * dt; if (t + 2.4 < last) { put(t, t + 2, 'stuck'); beats.push(t + 1.2); } next += 9 + (turn % 3) * 2; }
   }
   let admire = null; const nods = [];
@@ -211,7 +212,7 @@ export function act(run, past = {}) {
       const by = (q, r) => { const [d, y] = see(at(a), q(at(a))); return d < r && Math.abs(y) < 2.1; }, pan = props.patty && food[Math.min(at(a), food.length - 1)]?.hot > .05 && Math.hypot(spot(props.patty)(at(a))[0] - .35, spot(props.patty)(at(a))[1] - .78) < .1 ? spot(props.patty) : null, thing = !ok ? null : pan && by(pan, 1.1) ? [pan, 'watch'] : by(stove, .8) ? [stove, 'wary'] : by(jar, 1.15) ? [jar, 'love'] : null;
       if (thing && deal(0, 1, 1, 0)) { put(a, a + .3, 'notice'); put(a + .3, stop, thing[1]); aims.fill(thing[0], at(a), n); } }
     // meat in the pan: he doesn't look away, he hardly blinks
-    if (props.patty && food.length) { const p = spot(props.patty); for (let i = 0; i < Math.min(at(last), food.length); i++) { const g = p(i), [d, y] = see(i, g); if (mood[i] === 'focus' && food[i].hot > .05 && food[i].stove && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1 && d < 1.1 && Math.abs(y) < 1.9 && (!busy[i] || Math.hypot(...run.tongue.tip[i].map((v, k) => v - g[k])) < .16)) { mood[i] = 'watch'; aims[i] = p; } }
+    if (props.patty && food.length) { const p = spot(props.patty); for (let i = 0; i < Math.min(at(last), food.length); i++) { const g = p(i), [d, y] = see(i, g); if (mood[i] === 'focus' && food[i].hot > .05 && food[i].stove && g[2] > .3 && Math.hypot(g[0] - .35, g[1] - .78) < .1 && d < 1.1 && Math.abs(y) < 1.9 && (!busy[i] || Math.hypot(...run.tongue.tip[i].map((v, k) => v - g[k])) < (run.tongue.stuck[i] ? .16 : .2))) { mood[i] = 'watch'; aims[i] = p; } }
       for (let i = 0; i < n;) { if (mood[i] !== 'watch') { i++; continue; } let j = i; while (j < n && mood[j] === 'watch') j++; if ((j - i) * dt < .5) for (let k = i; k < j; k++) { mood[k] = 'focus'; aims[k] = undefined; } i = j; } }
     // a try stops the moment the food is lost or ruined, so he only finds out after that. he watches it go, and then he slowly finds the camera
     if (end && end.type !== 'out') {
