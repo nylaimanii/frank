@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TEAM, OUT = ROOT / "runs" / "team", ROOT / "runs" / "jobs"
-STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
 N, SEED, ENV = 20, 5000, None
 
 
