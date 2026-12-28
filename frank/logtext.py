@@ -515,6 +515,11 @@ CHANGES = [
          tell="On the waiting alone it looked great, 78 to 87%. On whole patties it lost, because he already turns the stove on again by himself when it goes off.",
          did="600 tries each, starting at the knob. Not used.", kind="a test on a copy",
          before="183 of 600 whole patties", after="154 of 600", worked="no"),
+    dict(id="L08-flip-real", short=dict(wrong="The flip only worked from neat starts.", did="Half of his practice starts from where he really is.", before="60%", after="81%", worked="yes"), lesson=8, title="the flip, for real this time", at="dec 28, 7:59 am", frog="the real frank",
+         wrong="From where he really is after waiting, crouched and with a sticky tongue, the flip worked 6 out of 10 times.",
+         tell="It took him about five minutes. He could already flip, he had just never begun like that.",
+         did="Practice from real situations. The quiz uses 237 others he never practises from. In the whole order it helps a little: 184 of 600 patties from the middle, 172 before.", kind="practice from real life",
+         before="60% of 237 real starts", after="78% of the same 237 exactly as they are, 79 to 87% with every start nudged", worked="yes"),
 ]
 
 TECH = {
