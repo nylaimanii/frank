@@ -21,6 +21,7 @@ KEEP, PICKS = FOOT / ".catalog.json", FOOT / "picks.json"
 GOOD, MOST = 8, 10                  # lowest score that goes up, most clips per lesson
 TOP = "the 10 best moments"
 AGAIN = "he has to do this again: {}"      # the rule got harder and the pass was taken back
+PROBABLY = "he probably passed it: {}"; UNSURE = {"side"}      # the test had too few different starts. take a job out of UNSURE when A has checked it again
 PASSED = "he passed it: {}"             # these go above everything, nyla wants to see a job the night it passes
 BIG = "lapse_L07"                   # nyla wants this one above everything
 TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt)
@@ -104,7 +105,7 @@ def rows(p, r):
         a, b = p["slowmo"] if slow > 1 else (p["from"], p["to"]); secs = round((b - a) * slow, 1)
         job = dict(id=r["id"], shot=shot, at=at, to=b, slow=slow, width=1920, height=1080, out=str(FOOT / file), **{"from": a})
         if shot == "near" and p.get("cam"): job["cam"] = p["cam"]
-        out.append(dict(file=file, moment=p["name"], wide=wide, group=(PASSED if frozen(r["job"]) else AGAIN).format(JOB_NAMES.get(r["job"], r["job"])) if r.get("job") else TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", slow mo" if slow > 1 else ", whole kitchen"), what=p["what"], why=p["why"],
+        out.append(dict(file=file, moment=p["name"], wide=wide, group=((PROBABLY if r["job"] in UNSURE else PASSED) if frozen(r["job"]) else AGAIN).format(JOB_NAMES.get(r["job"], r["job"])) if r.get("job") else TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", slow mo" if slow > 1 else ", whole kitchen"), what=p["what"], why=p["why"],
                         watch=[dict(t=round((at - a) * slow, 1), see="the moment")], lesson=p["lesson"], tries=None if r.get("copy") or r.get("job") else tries(r), copy=bool(r.get("copy")), angle="wide" if not wide or slow > 1 else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
                         slow=slow, job_passed=r.get("job"), speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 and not r.get("copy") else None, job=job))
     return out
