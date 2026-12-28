@@ -334,7 +334,17 @@ CHANGES = [
          wrong="After 35 minutes of patty the knife had slowly dropped from 80 to 66%. Our quick check of 100 tries had said 76%, that was a lucky set. Agent B noticed it.",
          tell="600 tries with the passed brain and 600 with the new one, same starts for both.",
          did="We kept his brain from when he passed the knife. When he reviews an old lesson, doing it differently from back then costs a little. It's his own skill, nobody wrote those moves. The other copy got more knife practice instead.", kind="not forgetting",
-         before="knife 66%, both copies", after="after 7 minutes: 80% with his old brain as the example, 66% with more practice. Both passed two patty steps in that time. On the real frank the knife came back to 78%, but picking up the shaker fell from 77% to about 20%: the example held him to his old way of grabbing. A copy with a much gentler version kept both, knife 80% and shaker 77%. The real frank has the gentle one now, not measured yet", worked="yes, once it was gentler"),
+         before="knife 66%, both copies", after="after 7 minutes: 80% with his old brain as the example, 66% with more practice. Both passed two patty steps in that time. On the real frank the knife came back to 78%, but picking up the shaker fell from 77% to about 20%: the example held him to his old way of grabbing. A copy with a much gentler version kept both, knife 80% and shaker 77%. The gentle copy's shaker went up and down after that too, for another reason, see the next one", worked="yes, once it was gentler"),
+    dict(id="L08-wobble", short=dict(wrong="In practice he let the random wobble do the shaking.", did="A third of the practice is almost without wobble now, like the quiz.", before="practice 78%, quiz 16%", after="a copy went from 35 to 74%, then 69%", worked="yes, on a copy"), lesson=8, title="the wobble was shaking the shaker for him", at="dec 27, 9:39 pm", frog="copies, then the real frank",
+         wrong="For over an hour he couldn't pass step 3, picking up the shaker and shaking it. His score jumped between 4 and 76%, and it looked like practising made him worse.",
+         tell="In practice his moves get a small random wobble, so he tries new things. The quiz has none. The same brain got 78% with it and 16% without. Without it he picked up the shaker, held it over the patty and stood perfectly still.",
+         did="A third of the practice frogs move almost without wobble now, so he has to shake it himself. The quiz is the same.", kind="how he practises",
+         before="78% with wobble, 16% without", after="A copy that started from the same brain as the real frank: 35, 43, 64, 61, 67, 74 and 69%. The real frank fell from 70 to 12% in that time. Also tried: a quarter of the wobble, two copies, one steady at 78%, one up and down. And a sense of rhythm, that fell back to 25%", worked="yes, on a copy"),
+    dict(id="L07-blade7", short=dict(wrong="The blade could still slip into uncut lettuce from the side.", did="The skin holds it there now.", before="9 of 240 tries", after="1 of 240", worked="yes"), lesson=7, title="the blade can't sneak in from the side", at="dec 27, 9:39 pm", frog="the real frank",
+         wrong="He swung the knife down while sliding it and got into the lettuce from the side, or flung the lettuce into the blade with his tongue.",
+         tell="The checker for real life rules. Agent B found the three holes behind it.",
+         did="Uncut food holds the blade from every side, and the blade stops food that he flings into it.", kind="real life rules",
+         before="blade in uncut lettuce in 9 of 240 tries, passed 77%", after="1 of 240, passed 78%", worked="yes"),
 ]
 
 TECH = {

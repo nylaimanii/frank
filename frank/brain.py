@@ -73,7 +73,7 @@ def grow(ck, brain):
     return grew
 
 
-def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=float(os.environ.get("FRANK_KL", .012)), was=None):
+def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=float(os.environ.get("FRANK_KL", .012)), was=None, calm=None):
     """was = (which moments are from old lessons, what his brain did there when he passed them)"""
     N = o.shape[0]
     adv = (adv - adv.mean()) / (adv.std() + 1e-6)
@@ -81,9 +81,10 @@ def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=floa
     for _ in range(epochs):
         for idx in torch.randperm(N).chunk(mbs):
             d = brain.dist(o[idx])
+            if calm is not None: d = torch.distributions.Normal(d.mean, d.stddev * calm[idx])
             nlp = d.log_prob(a[idx]).sum(-1)
             ratio = (nlp - lp[idx]).exp()
-            loss = -torch.min(ratio * adv[idx], ratio.clamp(1 - clip, 1 + clip) * adv[idx]).mean()
+            loss = -torch.min(ratio * adv[idx], ratio.clamp(1 - clip, 1 + clip) * adv[idx]); loss = (loss if calm is None else loss * calm[idx, 0]).mean()      # with little wobble every bit of difference looks huge, so those count for less
             loss = loss + .5 * (brain.value(o[idx]) - ret[idx]).pow(2).mean() - .002 * d.entropy().sum(-1).mean()
             # asking for more than full strength does nothing extra, and out there the practice noise doesn't do anything either, so he can't learn from it
             loss = loss + BOUND * (d.mean.abs() - 1.1).clamp(min=0).pow(2).sum(-1).mean()
@@ -93,7 +94,7 @@ def ppo(brain, opt, o, a, lp, adv, ret, epochs=4, mbs=4, clip=.2, target_kl=floa
             nn.utils.clip_grad_norm_(brain.parameters(), 1.0)
             opt.step()
             with torch.no_grad():
-                kls.append(((ratio - 1) - (nlp - lp[idx])).mean().item())
+                kls.append(((ratio - 1) - (nlp - lp[idx]))[slice(None) if calm is None else calm[idx, 0] == 1].mean().item())
     kl = sum(kls) / len(kls)
     for g in opt.param_groups:   # keep learning steps a sane size
         if kl > target_kl * 2: g["lr"] = max(FLOOR, g["lr"] / 1.5)

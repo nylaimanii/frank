@@ -32,6 +32,7 @@ TWICE = (10, 100, 1000, 3000)       # two different tries of these
 QUIZ = 201                   # tries in a quiz. it was 48 until dec 27, and then 10 points up or down could just be luck
 
 
+QUIET = float(os.environ.get("FRANK_QUIET", .33))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 def test(brain, lesson, n=48, seed=12345, step=None):
@@ -183,7 +184,10 @@ def main():
         for _ in range(H):
             o = torch.from_numpy(env.obs())
             with torch.no_grad():
-                dist = brain.dist(o); a = dist.sample()
+                dist = brain.dist(o)
+                if QUIET and lesson > 7:       # some of them practise nearly without the random wobble, like in a quiz. otherwise the wobble does the shaking for him and he never learns to do it himself
+                    calm = torch.ones(len(o), 1); calm[:int(env.main * QUIET)] = .06; dist = torch.distributions.Normal(dist.mean, dist.stddev * calm)
+                a = dist.sample()
                 if HOLD > 1 and (lesson > 7 or lesson == 7 and (step or 9) >= 4.75):          # the variety in how sticky his tongue is lasts HOLD moments, not one. letting go takes about ten loose moments in a row, he never got there by luck
                     new = torch.rand(len(o)) < 1 / HOLD; wob = torch.where(new, torch.randn(len(o)), wob) if wob is not None and len(wob) == len(o) else torch.randn(len(o))
                     a[:, 14] = dist.mean[:, 14] + dist.stddev[:, 14] * wob
@@ -208,7 +212,7 @@ def main():
         was = None
         if elder is not None and lesson > 7:
             with torch.no_grad(): was = (torch.arange(env.n) >= env.main).float().repeat(H), elder.dist(O).mean
-        ppo(brain, opt, O, A, L, adv, adv + V, was=was)
+        ppo(brain, opt, O, A, L, adv, adv + V, was=was, calm=calm.repeat(H, 1) if QUIET and lesson > 7 else None)
         brain.norm.update(O)
         steps += H * env.n; it += 1
         for t in env.tapes: t.steps = steps
