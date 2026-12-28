@@ -253,7 +253,7 @@ function logPage() {
 
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
-const whole = x => !/a whole patty/.test(x.group ?? '') ? 0 : /old recipe/.test(x.group) ? 1 : 2;      // all his jobs in a row, so it comes after them
+const whole = x => !/a whole patty|start to finish/.test(x.group ?? '') ? 0 : /old recipe/.test(x.group) ? 1 : 2;      // all his jobs in a row, so it comes after them
 const cooking = ['season', 'first', 'putdown', 'stove', 'wait', 'flip', 'season2', 'cheese', 'side', 'buns', 'bun_in', 'bun_out', 'sauce', 'stack', 'plate'];
 function reading(c) {             // the clips of one lesson, oldest try first, then the jobs he passed, then practice copies, the time lapse last
   const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || whole(a) - whole(b) || !!a.copy - !!b.copy || cooking.indexOf(a.job_passed) - cooking.indexOf(b.job_passed) || (a.tries ?? 0) - (b.tries ?? 0));
@@ -280,8 +280,8 @@ function script(l) {              // one lesson. the words are redrawn when they
   const known = (x, tail) => x == null ? 'not known' : x + tail;
   const h = v => v == null ? 'not known' : v < 72 ? v + ' hours' : `${num(Math.round(v))} hours, about ${num(Math.round(v / 24))} days`, m = v => v == null || v < 120 ? known(v, ' minutes') : `${(v / 60).toFixed(1)} hours`;
   const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', h(t.hours)], ['real time', m(t.minutes)]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
-  const eight = l.id === 8 ? data.job?.whole : null;
-  W.push(nums, P(eight?.t ? `He passed: ${eight.clean} clean whole patties out of ${eight.tries} tries on camera, start to finish. He needed 3. It's a simpler recipe than before: one shaker, one side, lower heat, and he may try a job again.` : l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id >= 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${eight ? ` So far ${eight.clean} out of ${eight.tries}.` : ''}`));
+  const eight = data.job?.recipes?.[l.id];
+  W.push(nums, P(eight?.t ? `He passed: ${eight.clean} clean ones out of ${eight.tries} tries on camera, start to finish. He needed 3.${l.id === 8 ? " It's a simpler recipe than before: one shaker, one side, lower heat, and he may try a job again." : l.id === 9 ? ' The buns start next to the stove, already cut side down, not by the plate.' : ''}` : l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id >= 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${eight ? ` So far ${eight.clean} out of ${eight.tries}.` : ''}`));
   const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), stuck = pts.filter(p => /stuck/.test(p.kind)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
   part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));

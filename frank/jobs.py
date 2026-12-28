@@ -44,9 +44,9 @@ def team():
     except (OSError, ValueError, AttributeError): return {}
 
 
-def patties():
-    """The whole patties in front of the camera, counted by jobpass.py: how many were clean, out of how many. None when there are none with the new recipe yet."""
-    for n in ("whole_tries.part", "whole_tries.json"):
+def patties(name="whole"):
+    """The whole recipes in front of the camera (name: whole = the patty, buns = both buns), counted by jobpass.py: how many were clean, out of how many. None when there are none with the new recipe yet."""
+    for n in (f"{name}_tries.part", f"{name}_tries.json"):
         try: ts = [x for x in json.loads((RUNS / "jobs" / n).read_text())["tries"] if x.get("made", 0) > PLAN]
         except (OSError, ValueError, KeyError): continue
         good = [x["made"] for x in ts if x.get("good") and not x.get("broken")]
@@ -94,7 +94,7 @@ def look(now=None, recs=None, st=None):
     back = max((r["t"] for r in qs if r["job"] != job), default=0)
     if job not in passed(recs, st) and job != "patty": mine = [r for r in mine if r["t"] > back]
     done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in JOBS), whole=patties(), part=job in PARTS, passed=done, undone=[j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in JOBS), whole=patties(), recipes={8: patties(), 9: patties("buns")}, part=job in PARTS, passed=done, undone=[j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
