@@ -132,6 +132,7 @@ def wild(p):
     for k, t in p["frames"]: used.setdefault(p["ids"][k], []).append(t)
     for i, ts in used.items():
         r = json.loads((RUNS / f"{i}.json").read_text()); a, b = int(min(ts) * 50), int(max(ts) * 50) + 2
+        if r["meta"]["lesson"] >= 8 and lapse.through(r) > .05: bad.add(i); print("his tongue goes through the food in this one, so it's out:", i)
         for q in (r.get("props") or {}).values():
             x = np.array(q["pos"])[max(0, a - 1):b]
             if len(x) > 1 and np.linalg.norm(np.diff(x, axis=0), axis=1).max() * 50 > 9 or len(x) and x[:, 2].max() > 1.6: bad.add(i)
@@ -176,7 +177,7 @@ def _open(i):
             time.sleep(3)
     if lapse.pad(run["meta"]["lesson"], dict(end=run["meta"]["end"], hits=[e["t"] for e in run["meta"]["events"] if e["type"] == "reached"])):
         n = len(run["pos"]); grow = lambda o: o + [o[-1]] * lapse.PAD if isinstance(o, list) and len(o) == n else {k: grow(v) for k, v in o.items()} if isinstance(o, dict) else o; run = {k: v if k == "meta" else grow(v) for k, v in run.items()}
-    if (run.get("props") or {}).get("pepper", dict(pos=[[0, 0, 0]]))["pos"][0][2] < -1: run["props"].pop("pepper")          # the one shaker recipe: the second one isn't in the kitchen
+    if "pepper" in (run.get("props") or {}) and (run["meta"]["lesson"] == 9 or run["props"]["pepper"]["pos"][0][2] < -1): run["props"].pop("pepper")          # one shaker now: the second one isn't in the kitchen, only its numbers are left
     t.write_text(json.dumps(run, separators=(",", ":"))); t.replace(f)
 
 

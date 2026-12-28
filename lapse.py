@@ -75,8 +75,24 @@ def recorded(L, second):
     return out
 
 
+MOUTH = np.array([.205, 0, .035])           # where his mouth is, seen from his body
+SIZE = dict(bottom=(.064, .012), top=(.064, .023), patty=(.062, .014))      # how wide and how thick, half
+
+
+def through(r):
+    """How long his tongue goes through a bun or the patty in a run, in seconds. That was a bug, so those tries stay out."""
+    T, O, P, Q = np.array(r["tongue"]["tip"]), np.array(r["tongue"]["out"]), np.array(r["pos"])[:, 0], np.array(r["quat"])[:, 0]; n = min(len(T), len(P)); T, O, P, Q = T[:n], O[:n], P[:n], Q[:n]
+    turn = lambda q, v, s=1: v + 2 * np.cross(s * q[:, 1:], np.cross(s * q[:, 1:], v) + q[:, :1] * v)
+    M = P + turn(Q, np.tile(MOUTH, (n, 1))); worst = 0.
+    for k, (wide, thick) in SIZE.items():
+        if k not in r["props"]: continue
+        p, q = np.array(r["props"][k]["pos"])[:n], np.array(r["props"][k]["quat"])[:n]; a, b = turn(q, M - p, -1), turn(q, T - p, -1); d = b[:, 2] - a[:, 2]; t = -a[:, 2] / np.where(np.abs(d) < 1e-6, 1e-6, d); x = a + (b - a) * t[:, None]
+        worst = max(worst, float(((t > 0) & (t < 1) & (np.hypot(x[:, 0], x[:, 1]) < wide - .01) & (O > .01) & (np.abs(b[:, 2]) - thick > .004)).sum() / HZ))
+    return worst
+
+
 CAMS = {1: dict(pos=[.3, -2.3, .6], at=[.3, 0, .12], fov=33), 2: dict(pos=[-.8, -2.9, .8], at=[-.6, -.4, .1], fov=31), 3: dict(pos=[.1, -2.8, .75], at=[.1, .1, .15], fov=27), 4: dict(pos=[0, -2.5, .8], at=[0, -.15, .1], fov=31),
-        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-1.65, 1.14, 1.29], at=[-0.91, 0.4, 0.35], fov=31, face=.25), 8: dict(pos=[.12, 2.0, 1.42], at=[.25, .62, .43], fov=22, face=.1), 9: dict(pos=[.98, 1.85, 1.42], at=[.42, .62, .42], fov=33, face=.1), "journey": dict(pos=[-1.35, 1.35, 1.5], at=[-.36, .22, .1], fov=46, far=2.65)}
+        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-1.65, 1.14, 1.29], at=[-0.91, 0.4, 0.35], fov=31, face=.25), 8: dict(pos=[.12, 2.0, 1.42], at=[.25, .62, .43], fov=22, face=.1), 9: dict(pos=[.98, 1.85, 1.42], at=[.53, .56, .45], fov=28, face=.1), "journey": dict(pos=[-1.35, 1.35, 1.5], at=[-.36, .22, .1], fov=46, far=2.65)}
 
 
 def look(m, cam):

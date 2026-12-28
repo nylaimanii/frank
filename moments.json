@@ -395,5 +395,63 @@
    "hold": 1.0,
    "pan": "cooked"
   }
+ ],
+ "9": [
+  {
+   "id": "L09_0613785600_day_one",
+   "from": 1.0,
+   "to": 6.4,
+   "text": "his first try with the buns. he turns the stove on and gets the bottom half in the pan",
+   "hold": 0,
+   "pan": "new"
+  },
+  {
+   "id": "L09_0613797888",
+   "from": 37.6,
+   "to": 42,
+   "text": "throws the bun in the air and falls over",
+   "hold": 0,
+   "pan": "new"
+  },
+  {
+   "id": "L09_0613847040",
+   "from": 9.4,
+   "to": 13,
+   "text": "the bun is in the pan, and he falls over next to it",
+   "hold": 0,
+   "pan": "new"
+  },
+  {
+   "id": "L09_0614780928",
+   "from": 3.0,
+   "to": 6.6,
+   "text": "picks up the bun and goes head over heels",
+   "hold": 0,
+   "pan": "new"
+  },
+  {
+   "id": "L09_0620777472",
+   "from": 0.2,
+   "to": 3.0,
+   "text": "takes the top half out of the pan",
+   "hold": 0,
+   "pan": "one done"
+  },
+  {
+   "id": "L09_0630202368",
+   "from": 0.1,
+   "to": 2.2,
+   "text": "puts the bottom half in, in under two seconds",
+   "hold": 0,
+   "pan": "new"
+  },
+  {
+   "id": "L09_0637132800",
+   "from": 0.1,
+   "to": 2.6,
+   "text": "puts the top half in",
+   "hold": 1.0,
+   "pan": "one done"
+  }
  ]
 }
