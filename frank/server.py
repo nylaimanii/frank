@@ -83,8 +83,9 @@ def heavy():
         d = dict(lessons=school(), step_info={str(l): {str(k): dict(name=v["name"], does=v.get("does")) for k, v in s.items()} for l, s in getattr(lessons, "STEPS", {}).items()},
                  step_line=cached(RUNS / "steps.jsonl", steps), progress=cached(RUNS / "progress.jsonl", progress),
                  runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
-                 clips=cached(FOOTAGE / "clips.json", clips), footage=[f for _, f in sorted(vids)])
-        sig = [id(d[k]) for k in ("lessons", "step_line", "progress", "runs", "clips")] + d["footage"]
+                 clips=cached(FOOTAGE / "clips.json", clips), footage=[f for _, f in sorted(vids)],
+                 made={f: int(m) for m, f in vids})      # a clip filmed again keeps its name, so the page needs to know it's a new one
+        sig = [id(d[k]) for k in ("lessons", "step_line", "progress", "runs", "clips")] + d["footage"] + sorted(d["made"].items())
         if sig != big["sig"] or not big["v"]:
             b = json.dumps(d).encode(); big.update(sig=sig, b=b, v=hashlib.md5(b).hexdigest()[:12], keep=d)
         big["t"] = time.time(); return big["v"], big["b"]

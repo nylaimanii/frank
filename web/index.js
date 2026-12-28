@@ -120,7 +120,7 @@ function card(m) {
   return b;
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
-const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}${data.made?.[f] ? `?t=${data.made[f]}` : ''}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.copy && 'practice copy', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.before_real_cutting && 'old cutting', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (/fail/.test(c.type) ? 'fail' : /win/.test(c.type) ? 'win' : ''), label(c)), el('h3', '', c.title));
@@ -153,7 +153,7 @@ function clipCard(c) {
   const left = el('div'); left.append(b, angles(c, null, a => big(c, a))); d.append(left, notes(c)); return d;
 }
 const opened = new Set();
-const filmed = () => { const have = new Set(data.footage); return (data.clips ?? []).filter(c => have.has(c.file)); };      // only what the camera crew put on the list
+const filmed = () => { const have = new Set(data.footage); return (data.clips ?? []).filter(c => have.has(c.file)).map(c => ({ ...c, made: data.made?.[c.file] })); };      // only what the camera crew put on the list
 function story() {             // one card per moment: the wide, with its other angles under it. the groups come in the camera crew's order, an unfinished time lapse last
   const all = filmed().map(c => ({ ...c, alts: [] })), full = c => c.short && c.file.replace('_short', '_tries'), main = c => lapse(c) || c.posed || (!c.wide && c.angle === 'wide' && !(c.slow > 1));
   const wides = all.filter(main), by = new Map(wides.map(c => [c.file, c])), groups = new Map(), lost = [], last = 'not finished yet';
@@ -271,8 +271,8 @@ function script(l) {              // one lesson. the words are redrawn when they
     const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}` : 'no clip yet'; k.v.hidden = !c;
     k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
   };
-  const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what]));
-  if (ck !== k.ck) { k.ck = ck; if (cs.some(c => c.file === k.at)) show(); else if (cs.length) pick(cs[0]); else { k.at = null; show(); } }
+  const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what, c.made]));
+  if (ck !== k.ck) { k.ck = ck; const again = cs.find(c => c.file === k.at); if (again && k.v.paused && !k.v.src.includes(vid(k.at))) pick(again); else if (again) show(); else if (cs.length) pick(cs[0]); else { k.at = null; show(); } }
   const wk = JSON.stringify([l, l.id === 1 && log.before_mac]); if (wk === k.wk) return k.el; k.wk = wk;
   const t = l.totals ?? {}, pts = l.points ?? [], end = pts.find(p => p.kind === 'passed'), W = [], last = l.line?.at(-1)?.[1], part = (title, ...kids) => W.push(el('h3', '', title), ...kids), P = (x, c = '') => el('p', c, x);
   const known = (x, tail) => x == null ? 'not known' : x + tail;
