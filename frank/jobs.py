@@ -1,15 +1,15 @@
 """The progress watcher. Which job he's on, his percent, an hour ago, and what's left till the burger.
 
-A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and one A added: putdown, the shaker back on the counter. Each quiz in runs/steps.jsonl belongs to one.
+A job is one of nyla's: season, flip, cheese, buns, sauce, stack, plate, and three A added: putdown (the shaker back on the counter), wait (while the patty cooks), side (the cheese when it's off to his side). Each quiz in runs/steps.jsonl belongs to one.
 If a line there says which `job` it is, that counts. Otherwise it follows from the lesson and the step.
 He's flat while no quiz is 5 points better than the last time he went up. Only time he's really training counts."""
 import json, os, re, time
 from pathlib import Path
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = ["season", "putdown", "flip", "cheese", "buns", "sauce", "stack", "plate"]
-NAMES = dict(season="seasoning the patty", putdown="putting the shaker down", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
+JOBS = ["season", "putdown", "wait", "flip", "cheese", "side", "buns", "sauce", "stack", "plate"]
+NAMES = dict(season="seasoning the patty", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
              stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
-WITHIN = {8: ["season", "putdown", "flip", "cheese"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
+WITHIN = {8: ["season", "putdown", "wait", "flip", "cheese", "side"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
 NOTE, TEXT = 40 * 60, 2 * 3600
 
