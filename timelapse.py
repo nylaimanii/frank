@@ -42,7 +42,7 @@ def journey():
     return sorted(T, key=lambda m: (m["attempt"], m["tape"]))
 
 
-KINDS = {8: ["raw", "cooked"], 9: ["new", "one done"]}
+KINDS = {8: ["raw", "cooked"], 9: ["new", "one done"], 10: ["ketchup", "mustard"]}
 FOODS = ["tomato", "lettuce", "pickle"]      # about 10 tries of the same food in a row, else it flickers. the last ones have the food of the moment that comes next
 food_of = lambda i: next((k[:-2] for k in json.loads((RUNS / f"{i}.json").read_text())["props"] if k.endswith("_0")), None)
 
@@ -106,7 +106,7 @@ def fly(T, a, b, plan, before, after, rng, ban, food=None, kinds=FOODS):
 
 
 def plan(key, ban=(), slots=SLOTS):
-    slots = 280 if key in (7, 8) else slots
+    slots = 280 if key in (7, 8) else 260 if key == 10 else slots
     T = journey() if key == "journey" else load(key); M = MOMENTS[str(key)]; by = {m["id"]: m for m in T}; rng = np.random.default_rng(7); ids, frames, codes = [], [], []; idx = {}
     def put(m, t): ids.append(m["id"]) if m["id"] not in idx else None; idx.setdefault(m["id"], len(ids) - 1); frames.append([idx[m["id"]], round(float(t), 3)])
     state = lambda m, t: tuple(m[k][min(int(t * 50), len(m["up"]) - 1)][None] if k != "up" else np.array([m[k][min(int(t * 50), len(m["up"]) - 1)]]) for k in ("s", "fwd", "up"))
@@ -219,7 +219,7 @@ def laps(entry=None, key=None, score=None):
 
 def entry(key, p):
     who = "The real frank." if p["frank"] == "first" else "This is a second frank, trained from zero the same way, because the real one wasn't saving every try yet."
-    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why=("You can see him get better with the sound off." if key not in KINDS else "He practises this in small steps, so most tries start right at the stove, in the middle of the recipe.") + (" From try 254,000 to 1,227,638 he mostly practises small steps, starting next to the knife, so the numbers there aren't his test score." if key in (7, "journey") else ""),
+    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why=("You can see him get better with the sound off." if key not in KINDS else "He practises the ketchup and the mustard one at a time, so each try is only one of the two." if key == 10 else "He practises this in small steps, so most tries start right at the stove, in the middle of the recipe.") + (" From try 254,000 to 1,227,638 he mostly practises small steps, starting next to the knife, so the numbers there aren't his test score." if key in (7, "journey") else ""),
                 watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], timecodes=p["codes"], lesson=7 if key == "journey" else key, tries=p["last"], angle="wide", angle_why="one locked camera, close enough to see what he's doing", slow=1, speed="5x, normal speed for the big moments", posed=False, fact=None, step=None, extra=False, run=None,
                 secs=round(len(p["frames"]) / FPS, 1), frank=p["frank"], unfinished=False, before_tongue_fix="partly" if key in (7, "journey") else key not in KINDS, score=None)
 

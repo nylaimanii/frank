@@ -453,5 +453,55 @@
    "hold": 1.0,
    "pan": "one done"
   }
+ ],
+ "10": [
+  {
+   "id": "L10_0651632640_day_one",
+   "from": 9.6,
+   "to": 14.4,
+   "text": "his first try with the sauce, before any practice. it works, but there is mustard everywhere",
+   "hold": 0,
+   "pan": "ketchup"
+  },
+  {
+   "id": "L10_0651810816",
+   "from": 7,
+   "to": 10,
+   "text": "waves the ketchup around over the cutting board. none of it gets on the bun there",
+   "hold": 0,
+   "pan": "ketchup"
+  },
+  {
+   "id": "L10_0652283904_b",
+   "from": 16,
+   "to": 19.4,
+   "text": "drags the ketchup and the bun away, and the bun falls on the floor",
+   "hold": 0,
+   "pan": "ketchup"
+  },
+  {
+   "id": "L10_0652996608",
+   "from": 1.6,
+   "to": 5.3,
+   "text": "puts the ketchup on. he passed the ketchup soon after this",
+   "hold": 0,
+   "pan": "ketchup"
+  },
+  {
+   "id": "L10_0653697024",
+   "from": 3,
+   "to": 7.8,
+   "text": "the bun comes along with the mustard and ends up on the stove",
+   "hold": 0,
+   "pan": "mustard"
+  },
+  {
+   "id": "L10_0665518080",
+   "from": 0.4,
+   "to": 3.0,
+   "text": "puts the mustard on in under 3 seconds",
+   "hold": 1.0,
+   "pan": "mustard"
+  }
  ]
 }
