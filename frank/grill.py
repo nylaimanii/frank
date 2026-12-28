@@ -64,7 +64,8 @@ class GrillEnv(FrankEnv):
         # a flip is only over when the patty lies there upside down, and the cheese when it lies on the patty: let go of, and still for a moment. In the air doesn't count
         b = self.busy_with; b = np.where((b == 3) | (b == 4) | self.down() & (b == self.job), b, -1); job = np.where((b >= 0) & (self.lies < CALM), b, job)
         # the stove is only done when the knob is well past the click, or has stayed on for half a second. right at the click his tongue was still on it and pulled it off again. only when he does several jobs in a row
-        return np.where((self.busy_with == 0) & (self.level > 8) & f.stove & (self.qpos[:, 21] < 1.2) & (self.burning < 12), 0, job)
+        job = np.where((self.busy_with == 0) & (self.level > 8) & f.stove & (self.qpos[:, 21] < 1.2) & (self.burning < 12), 0, job)
+        return np.where(self.level == 8.7, np.where(self.kept >= self.STAY, 5, 0), job)          # only the knob, until it has stayed where it should be for a second
 
     def settle(self):
         """how long the patty or the cheese has been lying where it belongs, not held and not moving"""
@@ -76,6 +77,14 @@ class GrillEnv(FrankEnv):
     ITEM = np.array([0, 1, 2, 3, 4, 3])
 
     def which(self, job): return job + 6 * (self.patty()[0] * np.isin(job, (1, 2)))        # salt and pepper are a job of their own on each side
+
+    # the knob as its own job, on and off (step 8.7). he feels how far it is turned and which way it should go, and it only counts when it stays there after he let go
+    off, turned, kept, see_knob, STAY = np.zeros(1, bool), np.zeros(1, bool), 0, False, 25          # see_knob: his older brains never had these senses for the knob, so they only come on for a brain that learned with them
+    def knob_there(self):
+        a = self.qpos[:, 21]; return np.where(self.off, (a < .6) & ~self.fd.stove, (a > 1.0) & self.fd.stove)
+    def knob_let_go(self):
+        """the knob is where it should be and he let go of it: more the further his tongue is away"""
+        gap = self.chase()[3]; return self.knob_there() * (30 + (gap > .008) * (10 + 80 * np.clip(gap, 0, .1)))          # turning it back costs exactly what turning it paid
 
     def new_target(self, i):
         self.busy_with[i] = -1; self.lies[i] = 0; mid = self.mid[i].copy(); self.mid[i] = 0      # practice that starts with the patty half turned: it's still the flip he's doing
@@ -103,7 +112,7 @@ class GrillEnv(FrankEnv):
         near = 1 - np.minimum(np.linalg.norm(self.carry(), axis=1) / .4, 1)
         tip = lambda k: np.clip((1 - C._up(self.loose(k)[:, 3:])) / .75, 0, 1)        # nothing comes out until it's tipped over
         return np.select([self.job == 0, self.job == 1, self.job == 2, self.job == 3, self.job == 4],
-                         [np.clip(self.qpos[:, 21] / KNOB_ON, 0, 1), .3 * near + .15 * near * tip(0) + .55 * np.minimum(s[:, 0] / SEASONED, 1), .3 * near + .15 * near * tip(1) + .55 * np.minimum(s[:, 1] / SEASONED, 1),
+                         [np.where((self.level == 8.7) & self.off, np.clip((1.57 - self.qpos[:, 21]) / (1.57 - .5), 0, 1), np.where(self.level == 8.7, np.clip(self.qpos[:, 21] / 1.1, 0, 1), np.clip(self.qpos[:, 21] / KNOB_ON, 0, 1))), .3 * near + .15 * near * tip(0) + .55 * np.minimum(s[:, 0] / SEASONED, 1), .3 * near + .15 * near * tip(1) + .55 * np.minimum(s[:, 1] / SEASONED, 1),
                           self.over(up), .7 * near + .3 * self.low()], np.clip(f.patty[i, 1 - top] / COOKED, 0, 1))
 
     def down(self):
@@ -138,7 +147,7 @@ class GrillEnv(FrankEnv):
         """the cheese lies on the patty and he let go of it: more the further his tongue is away"""
         gap = self.chase()[3]; return ((self.job == 4) & self.on_patty() & (gap > .008)) * (10 + 80 * np.clip(gap, 0, .1))
 
-    def going(self): return np.where(self.down(), self.shaker_down()[1], self.let_go())
+    def going(self): return np.where(self.level == 8.7, self.knob_let_go(), np.where(self.down(), self.shaker_down()[1], self.let_go()))
 
     def low(self):
         """the cheese is over the patty: how close it is to lying on it"""
@@ -155,9 +164,9 @@ class GrillEnv(FrankEnv):
 
     # ---- starting a try
     # smaller steps, see STEPS in lessons.py. each one: which moments he starts from, all of them poses his own body got into
-    KINDS = {8.6: ["season_side"], 8.4: ["cheese_side"], 8.3: ["wait_stove", "wait_stove", "wait_stove", "wait_cheese"], 8.2: ["next_salt>pepper", "next_pepper>stove", "next_pepper>cheese"], 8.5: ["next_salt>pepper", "next_flip>salt", "next_pepper>cheese", "next_pepper>stove"], 1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], 6: ["cheese_way"], 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
+    KINDS = {8.7: ["knob_ends"], 8.6: ["season_side"], 8.4: ["cheese_side"], 8.3: ["wait_stove", "wait_stove", "wait_stove", "wait_cheese"], 8.2: ["next_salt>pepper", "next_pepper>stove", "next_pepper>cheese"], 8.5: ["next_salt>pepper", "next_flip>salt", "next_pepper>cheese", "next_pepper>stove"], 1: ["salt_over"], 2: ["salt_held", "salt_over"], 3: ["salt_near", "salt_held"], **{4 + k / 10: [f"flip_{k}"] for k in range(1, 7)}, 5: ["flip_near", "flip_held"], 6: ["cheese_way"], 6.7: ["cheese_over"], 6.8: ["cheese_over", "cheese_held"], 7: ["cheese_near", "cheese_held"],
              8: ["salt_near", "flip_near", "cheese_near", "knob"], 9: ["salt_near", "flip_near", "cheese_near", "knob"]}
-    ONE = 8.6                                    # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
+    ONE = 8.7                                    # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
 
     BACK = 76                                    # the cheese's way down: that many moments (.04 s) before letting go is the very start of it
     alone, burning = False, 0          # burning: how long the stove has been on, in moments of .04 s
@@ -171,17 +180,17 @@ class GrillEnv(FrankEnv):
     WAIT = 370                                   # the whole wait in moments (.04 s), from the click of the stove until the first side is done
     def how_long(self, i):
         """waiting, learned backwards: first only the last 2 seconds of cooking. when more than 60% of his longest waits work, they get half a second longer"""
-        side = self.small in (8.4, 8.6)          # the cheese from the side: the same way, but counted back from the moment he grabs it
+        side = self.small in (8.4, 8.6, 8.7)          # the cheese from the side: the same way, but counted back from the moment he grabs it
         if self.way is None: self.way = [], 10 if side else 50, np.full(self.n0, -1)
         won, back, k0 = self.way; got = [bool(self.did[e]) for e in i if k0[e] >= .6 * back and self.level[e] == self.small]; won += got; k0[i] = -1
         if len(won) >= 60 and got:
             rate = np.mean(won[-120:]); self.says = self.says + 1
-            if self.says % 25 == 0 or rate > .6: print(f"    {('shaker' if self.small == 8.6 else 'cheese') + ' from the side, before the grab' if side else 'waiting'}: up to {back * DT:.1f} s, the longest ones work {rate:.0%}", flush=True)
-            if rate > .6 and back < (120 if side else self.WAIT): back = min(back + (4 if side else 12), 120 if side else self.WAIT); won = []
+            if self.says % 25 == 0 or rate > .6: print(f"    {'the knob, both ways' if self.small == 8.7 else ('shaker' if self.small == 8.6 else 'cheese') + ' from the side, before the grab' if side else 'waiting'}: up to {back * DT:.1f} s, the longest ones work {rate:.0%}", flush=True)
+            if rate > .6 and back < (60 if self.small == 8.7 else 120 if side else self.WAIT): back = min(back + (4 if side else 12), 60 if self.small == 8.7 else 120 if side else self.WAIT); won = []
             self.way = won[-120:], back, k0
 
     def how_far(self, i):
-        if self.small in (8.3, 8.4, 8.6): return self.how_long(i)
+        if self.small in (8.3, 8.4, 8.6, 8.7): return self.how_long(i)
         """laying the cheese on, learned backwards: when more than 60% of his furthest starts work, they move two moments further back"""
         if self.way is None: self.way = [], 10 if self.small == 8.2 else 2, np.full(self.n0, -1)
         won, back, k0 = self.way; got = [bool(self.did[e]) for e in i if k0[e] >= .6 * back and self.level[e] == (8.2 if self.small == 8.2 else 6)]; won += got; k0[i] = -1
@@ -192,7 +201,7 @@ class GrillEnv(FrankEnv):
             self.way = won[-120:], back, k0
 
     def put_food(self, i):
-        self.how_far(i); k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; self.counted[i] = False; self.furthest[i] = 0; self.touched[i] = False; f.pose = self.pose()
+        self.how_far(i); k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; self.off = np.resize(self.off, self.n0).copy(); self.off[i] = False; self.turned = np.resize(self.turned, self.n0).copy(); self.turned[i] = False; self.kept = np.resize(self.kept, self.n0).copy(); self.kept[i] = 0; self.counted[i] = False; self.furthest[i] = 0; self.touched[i] = False; f.pose = self.pose()
         self.s[i, 1 + 21] = 0; lv = np.full(k, float(self.small or 10))
         if self.practice and self.alone:             # one brain per job: his other jobs have their own frozen brains, so every try is about this one. a quarter of them on its own smaller steps
             mine = {3: [1, 2], 5: [4.4, 4.5, 4.6], 7: [6, 6.7, 6.8], 8.4: [7], 8.6: [3]}.get(self.small)
@@ -220,6 +229,12 @@ class GrillEnv(FrankEnv):
                 return
             K = z["put_k"]; j = r.choice(np.flatnonzero(K <= self.way[1])); self.way[2][e] = K[j]; self.s[e] = z["put"][j]; self.mid[e] = z["put_job"][j]
             for q in self.KEEP: getattr(f, q)[e] = z["put|" + q][j]
+            return
+        if kind == "knob_ends":                      # right where his other jobs ended, half on, half off. practice: first with his tongue still close to the knob, then further from the turning
+            self.off[e] = r.random() < .5; w = "off" if self.off[e] else "on"; way = self.practice and self.small == 8.7 and r.random() < .7; n = f"knob_{w}" + ("_way" if way else "")
+            j = r.choice(np.flatnonzero(z[n + "_k"] <= self.way[1])) if way else r.integers(len(z[n])); self.s[e] = z[n][j]; self.mid[e] = 0
+            for q in self.KEEP: getattr(f, q)[e] = z[n + "|" + q][j]
+            if way: self.way[2][e] = z[n + "_k"][j]
             return
         if kind == "season_side":                    # he just flipped the patty and the shakers stand or lie where he put them, on his left. practice: first just before the grab, then further back
             way = self.practice and self.small == 8.6 and r.random() < .7; n = "season_way" if way else kind
@@ -279,6 +294,8 @@ class GrillEnv(FrankEnv):
         """the cheese: where exactly it has to go, how it lies, if it's moving, and whether he already let go of it. before, he couldn't see how high it was over the patty"""
         o = np.zeros((self.n, 15)); on = self.job == 4; dn = self.down()
         if dn.any(): o += self.see_spot() * dn[:, None]
+        if self.see_knob or self.small == 8.7:
+            k = self.job == 0; a = self.qpos[:, 21]; o[k, 0] = (a[k] - .8) * 2; o[k, 1] = np.where(self.off, -1, 1)[k]; o[k, 2] = np.clip(self.qvel[k, 20], -3, 3) / 3; o[k, 3] = self.knob_there()[k]; o[k, 4] = np.clip(self.chase()[3][k], -.02, .2) * 5; o[k, 5] = np.minimum(self.kept, self.STAY)[k] / self.STAY
         if not on.any(): return o
         o0 = o.copy(); c, p, q = self.loose(3), self.loose(2), self.qpos[:, 3:7]; go = p[:, :3] - c[:, :3]; go[:, 2] += .021; gap = self.chase()[3]
         o[:, 0:3] = np.clip(unturn(q, go), -.2, .2) * 10; o[:, 3] = np.clip(-go[:, 2], -.05, .15) * 15; o[:, 4] = np.clip(gap, -.02, .2) * 5; o[:, 5] = self.on_patty(); o[:, 6] = gap > .008
@@ -312,7 +329,8 @@ class GrillEnv(FrankEnv):
         same = self.which(self.job) == self.key          # the patty can tip onto its other side while he salts it. that side is another job, it isn't progress on this one
         busy = self.open_now(); carrying = np.isin(self.job, (1, 2, 4)); turning = self.job == 3
         _, _, _, gap, _ = self.chase()
-        dn = self.down(); laid = dn | (self.job == 4) & self.on_patty()          # the cheese is where it belongs: from here on, being close to it or sticking to it pays nothing
+        dn = self.down(); kn = self.level == 8.7; self.turned |= kn & self.knob_there(); laid = dn | (self.job == 4) & self.on_patty() | self.turned          # the knob: once it was turned, coming close to it and sticking to it never pays again in this try. he could go back and forth for more
+        # the cheese is where it belongs: from here on, being close to it or sticking to it pays nothing
         r += np.where(wait | hold | laid | (busy > .5) & (self.job == 3), 0, np.clip(self.closeness() - phi0, -15, 15))
         far = np.linalg.norm(self.carry(), axis=1)       # keeping hold of it pays near the patty, parking with it somewhere else doesn't
         r += np.where(wait, -.15, np.where(carrying & hold & (self.job != 4) & ~dn, .15 * np.exp(-(far / .06) ** 2), np.where((turning | (self.job == 4)) & hold | laid, 0, .15))) * self.sticky * (gap < .02)
@@ -331,11 +349,11 @@ class GrillEnv(FrankEnv):
         r += np.where(wait, 1.5 * c * cooks * (.1 + .9 * still) * (1 - .4 * np.clip(self.qpos[:, 20] / TONGUE_OUT, 0, 1)) * (1 - .4 * self.sticky) - .3 * np.maximum(d1 - .6, 0), 0)                             # nothing to do but stay close and keep calm
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         self.settle(); r += np.where((np.isin(self.job, (3, 4)) | dn & self.down()) & self.there, .3 * (self.lies > 0) - (.5 * self.sticky) * (gap < .01), 0)      # it's where it belongs: let go of it
-        away = self.going(); r += np.where((self.job == 4) | dn & self.dn0, np.clip(away - self.away0, -20, 20), 0); self.away0 = away; self.dn0 = dn          # letting go of it there pays, and so does pulling his tongue back. grabbing it again costs the same
-        old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old) & same
+        away = self.going(); r += np.where((self.job == 4) | kn | dn & self.dn0, np.clip(away - self.away0, -20, 20), 0); self.away0 = away; self.dn0 = dn          # letting go of it there pays, and so does pulling his tongue back. grabbing it again costs the same
+        self.kept = np.where(kn & self.knob_there() & (gap > .008) & (np.abs(self.qvel[:, 20]) < .3), self.kept + 1, 0); old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old) & same
         # every job counts once a try, salt and pepper once a side. he flicked the stove off and on 45 times in one try and got paid every time
         i, k = np.arange(self.n), self.key; again = hit & self.counted[i, k]; self.counted[i, k] |= hit; hit &= ~again
-        r += np.where(old == 3, 60, 30) * hit                                             # finishing has to be worth more than hanging around
+        r += np.where((old == 3) | kn, 60, 30) * hit                                             # finishing has to be worth more than hanging around
         return hit, r
 
     def shaker(self): return np.where((self.job == 2)[:, None], self.loose(1), self.loose(0))
@@ -351,7 +369,7 @@ class GrillEnv(FrankEnv):
         """was that step really done? the planner also changes its mind when he knocks something over, that isn't a win"""
         i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]; put = (self.level <= 8) | (self.level == 8.6) | (self.lies >= CALM)
         return np.select([job == 0, job == 1, job == 2, job == 3, job == 4, job == 5],
-                         [f.stove, (s[:, 0] >= SEASONED) & put, (s[:, 1] >= SEASONED) & put, (up * self.side < -.8) & self.in_pan() & (self.lies >= CALM), self.on_patty() & (self.lies >= CALM), f.patty[i, 1 - top] >= COOKED]).astype(bool)
+                         [np.where(self.level == 8.7, self.kept >= self.STAY, f.stove), (s[:, 0] >= SEASONED) & put, (s[:, 1] >= SEASONED) & put, (up * self.side < -.8) & self.in_pan() & (self.lies >= CALM), self.on_patty() & (self.lies >= CALM), f.patty[i, 1 - top] >= COOKED]).astype(bool)
 
     def after(self, hit, r):
         """follow the plan, and end the try when it's done or can't be saved"""

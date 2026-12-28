@@ -36,8 +36,8 @@ QUIET = float(os.environ.get("FRANK_QUIET", .66))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
-JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "season2": 8.6, "side": 8.4}
-def job_of(step): return "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "season2": 8.6, "stove": 8.7, "side": 8.4}
+def job_of(step): return "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}
@@ -258,7 +258,7 @@ def main():
                             note("passed the job", rate=round(float(r), 3), clean=round(float(clean), 3)); tell(f"frank passed a job: {job}. {r:.0%} of 200 tries, {clean:.0%} with no broken rules. that brain is frozen now.", key=f"job-{job}")
                             nxt = next((j for j in JOB_STEP if not t.get(j, {}).get("frozen")), None)
                             if nxt:
-                                (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=JOB_STEP[nxt]))); shutil.copy(RUNS / "team" / t[nxt]["file"], RUNS / "go_back.pt"); print(f"next job: {nxt}", flush=True); return
+                                (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=JOB_STEP[nxt]))); shutil.copy(RUNS / "team" / t[nxt].get("start", t[nxt]["file"]), RUNS / "go_back.pt"); print(f"next job: {nxt}", flush=True); return
                             print("every job passed. next: all of them one after another", flush=True)
                 elif not job and r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
                     shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0; status(rate=whole, calm=c, step=next_step(lesson, step), step_name=STEPS[lesson][next_step(lesson, step)]["name"], step_rate=None)
