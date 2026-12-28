@@ -625,6 +625,11 @@ CHANGES = [
          tell="Agent B's idea: a small bottle that works like the shaker. Pick it up, tip it, shake, put it down. He never practised this, his seasoning brains do it.",
          did="Ketchup on the bottom half, then mustard on the top half. Honest notes: he makes a big mess, often half of it lands on the counter. The bottles lie on their side afterwards. In this lesson the buns aren't toasted and already lie next to their bottles, cut side up.", kind="a new lesson, no new practice",
          before="never done", after="161 of 400 whole tries, ketchup alone 66%, mustard alone 66%", worked="yes"),
+    dict(id="L10-passed", short=dict(wrong="", did="Eight clean tries out of 20 on camera.", before="", after="8 of 20", worked="passed"), lesson=10, title="the sauce passed", at="dec 28, 5:10 pm", frog="the switcher with all his brains",
+         wrong="Ketchup on one half and mustard on the other, in one go.",
+         tell="He had never practised it. The brains that season the patty did it.",
+         did="Agent E filmed 20 tries in a row and counted every one. Since then he practises ketchup with a brain of its own, and a copy practises mustard, so the whole burger gets a better chance.", kind="passed by the rule of 3 clean ones",
+         before="161 of 400 without a camera", after="8 of 20 on camera", worked="yes, passed"),
 ]
 
 TECH = {
