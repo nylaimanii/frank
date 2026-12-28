@@ -12,7 +12,7 @@ footage/clips_hidden.json   everything else we ever filmed. nothing is deleted
 import argparse, fcntl, json
 from pathlib import Path
 import fails, montage
-from frank.jobs import JOBS as JOB_ORDER, NAMES as JOB_NAMES
+from frank.jobs import NAMES as JOB_NAMES
 from frank.lessons import BY_ID, LESSONS
 
 ROOT = Path(__file__).resolve().parent
@@ -124,7 +124,7 @@ def main():
     except (OSError, ValueError): laps = []
     try: cut = [e for e in [json.loads((FOOT / "rough_cut.json").read_text())] if there(e)]       # montage.py writes this
     except (OSError, ValueError): cut = []
-    done = {j: JOB_ORDER.index(j) for j in {r["job"] for r in by.values() if r.get("job")}}      # the jobs he passed go above everything, the one furthest along the burger first, 3 clips each
+    done = {j: json.loads((ROOT / "runs" / "jobs" / f"{j}_tries.json").read_text())["team"]["t"] for j in {r["job"] for r in by.values() if r.get("job")}}      # the jobs he passed go above everything, the newest pass first, 3 clips each
     new = [clean(e) for j in sorted(done, key=done.get, reverse=True) for p in sorted([p for p in picks if by[p["run"]].get("job") == j and not p.get("off") and (p.get("score") or 0) >= GOOD], key=lambda p: -p["score"])[:3] for e in rows(p, by[p["run"]]) if there(e)]
     best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); big = [dict(e, group="the big one") for e in laps if e["moment"] == BIG]; show = new + big + best + [e for e in laps if e["moment"] != BIG] + cut + rest
     try: known = json.loads(KEEP.read_text())
