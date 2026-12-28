@@ -280,7 +280,7 @@ function script(l) {              // one lesson. the words are redrawn when they
   const known = (x, tail) => x == null ? 'not known' : x + tail;
   const h = v => v == null ? 'not known' : v < 72 ? v + ' hours' : `${num(Math.round(v))} hours, about ${num(Math.round(v / 24))} days`, m = v => v == null || v < 120 ? known(v, ' minutes') : `${(v / 60).toFixed(1)} hours`;
   const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', h(t.hours)], ['real time', m(t.minutes)]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
-  W.push(nums, P(l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${pct(l.pass_at)}.`));
+  W.push(nums, P(l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id === 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${l.id === 8 && data.job?.whole ? ` So far ${data.job.whole.clean} out of ${data.job.whole.tries}.` : ''}`));
   const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), stuck = pts.filter(p => /stuck/.test(p.kind)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
   part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
@@ -349,7 +349,7 @@ async function poll() {
   $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || (data.progress.some(q => q.lesson === st.lesson) ? 0 : null))}` : ready ? 'resting' : `next up: ${st.title}`;
   $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
   const j = data.job, a = j?.ago, was = !a ? '' : a.job ? `, an hour ago ${pct(a.rate)} on ${a.job}` : `, ${pct(a.rate)} an hour ago${a.same ? '' : ' on another step'}`;
-  $('#job').textContent = !j ? '' : `${j.name}: ${j.done ? 'passed, ' : ''}${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
+  $('#job').textContent = !j ? '' : `${j.name}: ${j.done ? 'passed, ' : ''}${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.whole ? `whole patty: ${j.whole.clean} clean out of ${j.whole.tries}. ` : ''}${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
   $('#now').hidden = $('#whole').hidden = !!j && !!on && !!ready;      // one line is enough while he's training
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;

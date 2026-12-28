@@ -79,15 +79,17 @@ class Watch:
         if free < DISK or free > DISK + 2: self.alert("disk", free < DISK, "under 10 GB left on this mac. delete something big.")
 
     def progress(self, j=None):
-        """Nyla's rule: no 5 points in 40 minutes goes to A in NOTES.md. She only gets a text after 2 hours, or when he passes a job."""
+        """Nyla's rule: no 5 points in 40 minutes goes to A in NOTES.md. She only gets a text after 2 hours, or when he passes a job.
+        The patty's small jobs are not polished one by one anymore (her plan of dec 28), so no notes and no pass texts for those. The whole patty counts."""
         j = j or jobs.look()
         if not j: return
         clear(*[f"job {x}" for x in j["undone"]])      # a pass A took back. when he passes it again she hears it again
         for job, t in j["passed"].items():
-            if time.time() - t < 3600: say("job", job=job, left=j["left"], called=jobs.nice(job, rows(RUNS / "steps.jsonl")))
+            if job == "patty" and j["whole"] and time.time() - t < 3600: say("patty", n=j["whole"]["tries"], left=j["left"]); continue
+            if job not in jobs.PARTS and time.time() - t < 3600: say("job", job=job, left=j["left"], called=jobs.nice(job, rows(RUNS / "steps.jsonl")))
         key = f"flat {j['job']} {int(j.get('since') or 0)}"
         clear(*[k for k in told() if k.startswith("flat ") and k != key])
-        if n := int(j["flat"] // jobs.NOTE):
+        if not j["part"] and (n := int(j["flat"] // jobs.NOTE)):
             with _told() as d: new = d.get("_flat note") != [key, n]; d["_flat note"] = [key, n]
             if new: jobs.tell_a(j)
         if j["flat"] >= jobs.TEXT: say("flat", job=j["job"], rate=j["best"], since=j["since"], called=j["name"])

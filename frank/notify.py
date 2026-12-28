@@ -2,6 +2,7 @@
 
   say("passed", lesson=4, total=81200)      he passed a lesson
   say("job", job="season")                  he passed one job of the burger
+  say("patty", n=40)                        3 clean whole patties, and out of how many
   say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
   say("trainer") say("camera") say("crash") something stopped
   say("video", what="the walking time lapse")   a big video is ready. `what` is 5 words max
@@ -84,6 +85,9 @@ LINES = {
         "frank passed {job}. {left} left. he's calling it talent.",
         "frank passed {job}. {left} left. please don't encourage him.",
         "frank passed {job}. {left} left. he'd like a day off."],
+    "patty": [
+        "frank made 3 clean patties in {n} tries. {left} left till the burger.",
+        "3 clean patties in {n} tries. {left} left. frank only remembers the 3."],
     "flat": [
         "no progress on {job} for 2 hours. best is {pct}. frank's not worried.",
         "2 hours on {job}, no better. best is {pct}. frank's thrilled anyway.",
@@ -182,13 +186,14 @@ def _log(text, needs_you, key):
 JOB_WORDS = dict(season="seasoning", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting", side="the side cheese", season2="the other side", stove="the stove", flip="the flip", cheese="the cheese", buns="the buns", sauce="the sauce", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
 
 
-def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None, called=None):
+def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None, called=None, n=None):
     """Texts her, once per thing. Returns True if it went out."""
     f = {}
     if lesson in WORDS: f["can"], f["on"] = WORDS[lesson]
     if total and kind == "passed" and (n := lesson_tries(lesson, total)): f["n"] = f"{n:,}"
     if rate is not None: f["pct"] = f"{rate:.0%}"
     if what: f["what"] = what
+    if n: f["n"] = f"{n:,}"
     if job: f["job"] = JOB_WORDS.get(job) or (called if called and len(called.split()) < 5 else job)      # long names don't fit in 15 words
     if left is not None: f["left"] = f"{left} job" + "s" * (left != 1)
     key = " ".join(str(x) for x in (kind, lesson, what, job, since and int(since)) if x is not None)

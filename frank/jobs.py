@@ -6,10 +6,12 @@ He's flat while no quiz is 5 points better than the last time he went up. Only t
 import json, os, re, time
 from pathlib import Path
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = ["season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side", "buns", "sauce", "stack", "plate"]
+JOBS = ["patty", "buns", "sauce", "stack", "plate"]      # what's left till the burger, nyla's plan of dec 28
+PARTS = {"season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side"}      # the patty's own small jobs. they don't have to pass one by one anymore, the whole patty has to work 3 times
+CLEAN, PLAN = 3, 1798483800      # clean whole patties he needs. tries from before the plan (1:50 pm) were the old recipe with two shakers
 NAMES = dict(season="seasoning the patty", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on and off", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", sauce="the sauce",
              stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
-WITHIN = {8: ["season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
+WITHIN = {8: ["patty"], 9: ["buns", "sauce"], 10: ["stack", "plate"]}      # which lesson needs which jobs
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
 NOTE, TEXT = 40 * 60, 2 * 3600
 
@@ -42,6 +44,15 @@ def team():
     except (OSError, ValueError, AttributeError): return {}
 
 
+def patties():
+    """The whole patties in front of the camera, counted by jobpass.py: how many were clean, out of how many. None when there are none with the new recipe yet."""
+    for n in ("whole_tries.part", "whole_tries.json"):
+        try: ts = [x for x in json.loads((RUNS / "jobs" / n).read_text())["tries"] if x.get("made", 0) > PLAN]
+        except (OSError, ValueError, KeyError): continue
+        good = [x["made"] for x in ts if x.get("good") and not x.get("broken")]
+        if ts: return dict(clean=len(good), tries=len(ts), need=CLEAN, t=sorted(good)[CLEAN - 1] if len(good) >= CLEAN else None)
+
+
 def doubted():
     """Jobs with a frozen brain that got under 80% on starts it had never seen. E marks their clips, see UNSURE in catalog.py."""
     try: d = json.loads((RUNS.parent / "footage" / "clips.json").read_text()); d = d if isinstance(d, list) else d.get("clips", [])
@@ -57,6 +68,7 @@ def passed(recs, st):
         if r.get("what") == "passed the job" and job_of(r) not in ("patty", "burger") and job_of(r) not in now: out[job_of(r)] = r["t"]
     out |= {j: x.get("t", 0.) for j, x in now.items() if x.get("frozen")}
     for j in doubted(): out.pop(j, None)
+    if (p := patties()) and p["t"]: out["patty"] = p["t"]
     for l in st.get("passed", []):
         for j in WITHIN.get(l, []): out.setdefault(j, 0.)
     return out
@@ -82,7 +94,7 @@ def look(now=None, recs=None, st=None):
     back = max((r["t"] for r in qs if r["job"] != job), default=0)
     if job not in passed(recs, st) and job != "patty": mine = [r for r in mine if r["t"] > back]
     done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in {*JOBS, job} - {"patty", "burger"}), passed=done, undone=[j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in JOBS), whole=patties(), part=job in PARTS, passed=done, undone=[j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
