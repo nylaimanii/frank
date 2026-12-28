@@ -179,10 +179,12 @@ class GrillEnv(FrankEnv):
     def in_the_pan(self):
         """practice only: the shaker he should put back landed in the pan. that moment is kept, so he can practise getting it out again, and after 5 s of it just lying there the try is over"""
         if self.oops is None: self.oops = [], np.zeros(self.n0, int)
+        if self.again is None: self.again = np.zeros(self.n0, bool)
         bank, lay = self.oops; p = self.shaker(); lay[:] = np.where(self.down() & (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) < .175) & (self.chase()[3] > .008) & (self.t > 1), lay + 1, 0)
-        for e in np.flatnonzero((lay == 12) & (self.fd.patty.max(1) < 1)): bank.append((self.s[e].copy(), int(self.job[e]), {q: np.array(getattr(self.fd, q)[e], copy=True) for q in self.KEEP}))
+        for e in np.flatnonzero((lay == 12) & (self.fd.patty.max(1) < 1) & ~self.again & (np.linalg.norm(self.loose(2)[:, :2] - PAN[:2], axis=1) < .05)):          # only real mistakes with the patty still in the middle of the pan, and none from a try that began in one: those piled up until 9 in 10 had the patty next to the pan
+            bank.append((self.s[e].copy(), int(self.job[e]), {q: np.array(getattr(self.fd, q)[e], copy=True) for q in self.KEEP}))
         del bank[:-400]; self.sat |= lay > 5 / DT; lay[self.sat] = 0
-    oops, out = None, 0
+    oops, again, out = None, None, 0
     WAIT = 370                                   # the whole wait in moments (.04 s), from the click of the stove until the first side is done
     def how_long(self, i):
         """waiting, learned backwards: first only the last 2 seconds of cooking. when more than 60% of his longest waits work, they get half a second longer"""
@@ -234,10 +236,11 @@ class GrillEnv(FrankEnv):
     def partway(self, e, kind=None):
         """one try that starts in the middle. the food gets the values it would have had by then"""
         r, f, z = self.rng, self.fd, self.poses; self.eased[e] = True
+        if self.again is not None: self.again[e] = False
         kind = kind or r.choice(["salt_near", "salt_held", "salt_over", "flip_near", "flip_held", "cheese_near", "cheese_held", "knob"], p=[.17, .12, .14, .14, .15, .1, .1, .08])
         if self.level[e] == 8.2 and self.practice and self.small == 8.2 and r.random() < .8:       # practice: he starts just after a calm letting go, then further and further back. quizzes: always right where his own job ended
-            if self.oops and len(self.oops[0]) > 20 and r.random() < .3:       # his own mistake: the shaker lies in the pan, now get it out
-                s, job, food = self.oops[0][r.integers(len(self.oops[0]))]; self.s[e] = s; self.mid[e] = job; self.way[2][e] = -1
+            if self.oops and len(self.oops[0]) > 20 and r.random() < .1:       # his own mistake: the shaker lies in the pan, now get it out
+                s, job, food = self.oops[0][r.integers(len(self.oops[0]))]; self.s[e] = s; self.mid[e] = job; self.way[2][e] = -1; self.again[e] = True
                 for q in self.KEEP: getattr(f, q)[e] = food[q]
                 return
             K = z["put_k"]; j = r.choice(np.flatnonzero((K <= self.way[1]) & self.put_fine())); self.way[2][e] = K[j]; self.s[e] = z["put"][j]; self.mid[e] = z["put_job"][j]

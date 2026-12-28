@@ -445,6 +445,11 @@ CHANGES = [
          tell="Agent B moved the other shaker away by script, and the same brain went from about 55 to 72%.",
          did="Putting the shaker down only counts more than 12 cm from the other one. So he has to pass that job a third time. A job now also needs 400 tries he has never seen, because the quiz with the same 200 starts could pass a lucky brain.", kind="a harder rule",
          before="61% by the new rule", after="not measured yet", worked="not checked yet"),
+    dict(id="L08-badstarts", short=dict(wrong="A lot of his practice began in a mess he couldn't fix.", did="Broken starts aren't saved anymore, and saved mistakes are 1 in 10 of those starts.", before="61%", after="72%", worked="yes, on a copy"), lesson=8, title="practice that began in a mess", at="dec 28, 3:51 am", frog="copies of frank, then the real one",
+         wrong="Putting the shaker down got up to 74% and then fell back to 61%. He practises getting the shaker out of the pan from his own mistakes. But tries that began in a mistake were saved as new mistakes, so the broken ones piled up. In the end about 9 in 10 of them had the patty lying next to the pan.",
+         tell="Agent C found it by watching failed tries. It was a bug in agent A's code, not frank.",
+         did="Only a fresh mistake with the patty still in the pan gets saved, and it's used in 1 of 10 of those starts, not 3. He went on from his own brain of 3:33 am, from before he fell back. Three things that did not win on copies: a sharper reward near the goal (67%), more leg variety (68%), and ending a try early when the shaker is out of reach (67%).", kind="a bug fixed",
+         before="61% of 1,000 new tries, and 62% after 8 more minutes with the bug", after="72% of 1,000 new tries on a copy after 8 minutes with the fix", worked="yes, on a copy. one run"),
 ]
 
 TECH = {
