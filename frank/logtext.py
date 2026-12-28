@@ -380,6 +380,16 @@ CHANGES = [
          tell="When he should put it down, in about 2 of 3 failed tries he never let go. He held it over the patty until it was too salty or time ran out.",
          did="A new job: put the shaker back on the counter and let go. He learns it backwards, from just after letting go to the whole thing. His legs do their own work in those starts, a script moved the tongue. Also, half of his practice was still going to jobs that are already frozen. Now all of it goes to the job he's on.", kind="a new job",
          before="8%, from where his seasoning really ends", after="19 and 20% in the first quizzes. With a script on his tongue, nearly finished tries work 84% of the time, so his body can do it", worked="not checked yet"),
+    dict(id="L08-pan", short=dict(wrong="He drops the shaker in the pan and can't get it out.", did="He practises from his own mistakes: the shaker lies in the pan, get it out.", before="71 to 81%", after="not measured yet", worked="not checked yet"), lesson=8, title="get that shaker out of the pan", at="dec 27, 11:32 pm", frog="the real frank",
+         wrong="Putting the shaker down went from 19 to 78% in 25 minutes and then hovered between 71 and 81%.",
+         tell="Agent C and agent A both watched the failed tries. The biggest reason: he lets go too early, the shaker lands in the pan, and then he just looks at it.",
+         did="When a shaker lands in the pan, that moment is saved, and about a quarter of his practice starts from moments like that. A practice try ends after 5 seconds of it just lying there. The quiz is the same: the same brain scores 71 and 70% before and after the change.", kind="practice",
+         before="between 71 and 81%", after="not measured yet. Getting it out of the pan works in 47% of practice tries so far", worked="not checked yet"),
+    dict(id="L08-stoveoff", short=dict(wrong="The patty burns while he seasons the second side.", did="Tried a smarter plan on a copy: stove off after the flip, on again later.", before="burnt or too salty 115 of 300", after="82 of 300, but fewer finished patties", worked="not yet"), lesson=8, title="turn the stove off first?", at="dec 27, 11:32 pm", frog="a copy",
+         wrong="After the flip he has about 20 seconds to season, put both shakers down and get the cheese on, or the patty burns.",
+         tell="Agent B counted it: burnt patties are the biggest reason whole patties fail, 65 of 300.",
+         did="A real cook turns the stove off for that. Frank could already do it in 86% of the tries without practice. But the plan also means more steps, so it isn't in the real kitchen yet. He has to learn to wait first.", kind="testing on a copy",
+         before="115 of 300 burnt or too salty, 23 finished", after="82 of 300 burnt or too salty, 15 finished", worked="not yet"),
 ]
 
 TECH = {

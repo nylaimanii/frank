@@ -147,6 +147,13 @@ class GrillEnv(FrankEnv):
 
     BACK = 76                                    # the cheese's way down: that many moments (.04 s) before letting go is the very start of it
     alone = False
+    def in_the_pan(self):
+        """practice only: the shaker he should put back landed in the pan. that moment is kept, so he can practise getting it out again, and after 5 s of it just lying there the try is over"""
+        if self.oops is None: self.oops = [], np.zeros(self.n0, int)
+        bank, lay = self.oops; p = self.shaker(); lay[:] = np.where(self.down() & (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) < .175) & (self.chase()[3] > .008) & (self.t > 1), lay + 1, 0)
+        for e in np.flatnonzero((lay == 12) & (self.fd.patty.max(1) < 1)): bank.append((self.s[e].copy(), int(self.job[e]), {q: np.array(getattr(self.fd, q)[e], copy=True) for q in self.KEEP}))
+        del bank[:-400]; self.sat |= lay > 5 / DT; lay[self.sat] = 0
+    oops = None
     def how_far(self, i):
         """laying the cheese on, learned backwards: when more than 60% of his furthest starts work, they move two moments further back"""
         if self.way is None: self.way = [], 10 if self.small == 8.2 else 2, np.full(self.n0, -1)
@@ -180,6 +187,10 @@ class GrillEnv(FrankEnv):
         r, f, z = self.rng, self.fd, self.poses; self.eased[e] = True
         kind = kind or r.choice(["salt_near", "salt_held", "salt_over", "flip_near", "flip_held", "cheese_near", "cheese_held", "knob"], p=[.17, .12, .14, .14, .15, .1, .1, .08])
         if self.level[e] == 8.2 and self.practice and self.small == 8.2 and r.random() < .8:       # practice: he starts just after a calm letting go, then further and further back. quizzes: always right where his own job ended
+            if self.oops and len(self.oops[0]) > 20 and r.random() < .3:       # his own mistake: the shaker lies in the pan, now get it out
+                s, job, food = self.oops[0][r.integers(len(self.oops[0]))]; self.s[e] = s; self.mid[e] = job; self.way[2][e] = -1
+                for q in self.KEEP: getattr(f, q)[e] = food[q]
+                return
             K = z["put_k"]; j = r.choice(np.flatnonzero(K <= self.way[1])); self.way[2][e] = K[j]; self.s[e] = z["put"][j]; self.mid[e] = z["put_job"][j]
             for q in self.KEEP: getattr(f, q)[e] = z["put|" + q][j]
             return
@@ -305,6 +316,7 @@ class GrillEnv(FrankEnv):
         lost = (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > np.where(self.job == 3, .2, .3)) | (p[:, 2] < C.TOP - .1) | (ch[:, 2] < C.TOP - .1) | (self.loose(0)[:, 2] < C.TOP - .1) | (self.loose(1)[:, 2] < C.TOP - .1)
         ruined = (self.fd.patty > 1.4).any(1) | (self.fd.season > 1.4).any((1, 2))
         s = np.where(self.job == 2, self.fd.season[np.arange(self.n), self.patty()[0], 1], self.fd.season[np.arange(self.n), self.patty()[0], 0]); pour = np.isin(self.job, (1, 2)) & (self.held > 0) & (s <= self.salt0 + 1e-4)
-        self.dry = np.where(pour, self.dry + 1, 0); self.salt0 = s; self.sat = (self.dry > DRY / DT) & (self.practice > 0); self.dry[self.sat | (self.t <= 1)] = 0       # practice only: holding the shaker for 4 s and nothing comes out
+        self.dry = np.where(pour, self.dry + 1, 0); self.salt0 = s; self.sat = (self.dry > DRY / DT) & (self.practice > 0); self.dry[self.sat | (self.t <= 1)] = 0
+        if self.practice and self.small == 8.2: self.in_the_pan()       # practice only: holding the shaker for 4 s and nothing comes out
         r -= DROP * (lost | ruined); r += 40 * self.good_
         return self.good_ | self.did | lost | ruined | ((self.idle > STALL / DT) & (self.practice > 0))
