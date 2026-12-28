@@ -191,6 +191,8 @@ export function act(run, past = {}) {
       }
     }
   }
+  // it didn't work and he's having another go at the same thing (meta.retry, in seconds). a short stop, and then that was the plan all along. some get nothing
+  (run.meta?.retry ?? []).forEach((t, k) => { const how = deal(k, 'away', 'none', 'cam', 'none', 'away'); if (how !== 'none' && t < last - 1 && !beat(t, [.35, 'freeze'], how === 'cam' && !behind(t + .8) ? [.9, 'stare'] : [.9, 'away']) && mood[at(t + .1)] === 'focus' && mood[at(t + 1.2)] === 'focus') { put(t + .1, t + 1.2, 'stuck'); beats.push(t + .8); } });      // his tongue is busy, so only his eyes come over
   // ---- the kitchen, as he sees it. things only count when he's really near them
   const see = (i, g) => { const p = run.pos[i][0], v = unrot(run.quat[i][0], [g[0] - p[0], g[1] - p[1], g[2] - p[2]]); return [Math.hypot(g[0] - p[0], g[1] - p[1]), Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1]))]; };
   const spot = d => i => d.pos[Math.min(i, d.pos.length - 1)], near = (g, r, from = 1.05, side = 0) => { let any = null; for (let i = at(from); i < at(last) - fps; i++) { const [d, y] = see(i, g(i)); if (d < r && Math.abs(y) < 1.9 && Math.abs(y) > side && mood[i] === 'focus') { const j = Math.min(n - 1, i + 15), q = run.pos[j][0], p = run.pos[i][0]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < .13) return i * dt; any ??= i * dt; } } return any; };      // rather when he's not mid jump
@@ -218,7 +220,7 @@ export function act(run, past = {}) {
     if (end && end.type !== 'out') {
       const z = (d, i) => spot(d)(i)[2], up = i => { const [, x, y] = run.quat[i][0]; return 1 - 2 * (x * x + y * y); }, t = Math.min(letGo(end.t, stop), end.t + .6), j = at(t + .5), k0 = at(end.t);
       const sees = g => { const [d, y] = see(j, g(j)); return d < 1.3 && Math.abs(y) < 2.3; }, f = food[Math.min(k0 + 2, food.length - 1)], most = v => Math.max(0, ...(v ?? []).flat());
-      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).filter(([k]) => !won || !/^(salt|pepper)/.test(k)).sort(([a]) => a === 'patty' ? -1 : 0)[0];      // it's seasoned. where the shaker went isn't his problem
+      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|shaker|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).filter(([k]) => !won || !/^(salt|pepper|shaker)/.test(k)).sort(([a]) => a === 'patty' ? -1 : 0)[0];      // it's seasoned. where the shaker went isn't his problem
       const ruined = !lost && !won && props.patty && f && (most(f.patty_sides) >= 1.38 || most(f.season) >= 1.38), g = lost ? spot(lost[1]) : ruined ? spot(props.patty) : null;
       const clear = () => { for (const l of [beats, nods]) for (let i = l.length; i--;) if (l[i] >= end.t) l.splice(i, 1); for (let i = slowly.length; i--;) if (Math.max(...slowly[i]) >= end.t) slowly.splice(i, 1); looks.fill(0, k0); aims.fill(undefined, k0); };
       if (up(j) > .3 && up(n - 1) > .3) {
