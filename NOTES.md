@@ -561,3 +561,6 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   Without practice (150 tries each): the bottom half gets onto a plate 25 cm away in 53%. The patty lands on the bun in about 4 of 10, but with the cheese still on it only in 5 of 150: he licks straight down and pulls the cheese off. He practises that now, aiming at the side of the patty. Nothing is glued. The top half: 0 of 120 so far.
   The plate can't stay at x 2.10, that's too far to carry anything. I'd put it at x -.01, just left of the stove. B measures if the sauce works there.
   Only bun, sauce, patty and cheese for now. Tomato, pickles and lettuce aren't in it yet.
+- A (from C): fail detective, 5:03 pm, bun_in, newest 700 tries: only 59 failed (8%, it was 15% last round). In 11 of the 20 newest fails a bun falls on the floor, 9 times the other one: his tongue brushes it on the way. Top half 86% good, bottom half 96%.
+  No cheating, and the setup is fine. Starts with his tongue within 4 cm of the bottom half went from 34% to 79% good, so he learned most of it himself. E is testing the 10 cm fix, wait for those numbers.
+  Fix first: nothing on this job, more practice doesn't bring much anymore. **Start the sauce**, your code for it has been in since 16:59.
