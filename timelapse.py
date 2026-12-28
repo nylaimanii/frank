@@ -42,12 +42,13 @@ def journey():
     return sorted(T, key=lambda m: (m["attempt"], m["tape"]))
 
 
+KINDS = {8: ["raw", "cooked"], 9: ["new", "one done"]}
 FOODS = ["tomato", "lettuce", "pickle"]      # about 10 tries of the same food in a row, else it flickers. the last ones have the food of the moment that comes next
 food_of = lambda i: next((k[:-2] for k in json.loads((RUNS / f"{i}.json").read_text())["props"] if k.endswith("_0")), None)
 
 
 def did(m):
-    return bool(m.get("good")) if m["lesson"] == 7 and "good" in m and m["tape"] else len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1)
+    return bool(m.get("good")) if m["lesson"] >= 7 and "good" in m and m["tape"] else len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1)
 
 
 def ends(m):
@@ -58,23 +59,28 @@ def ends(m):
 def KNIFE(): return lapse.knife_rows()
 
 
+@functools.lru_cache
+def STEPS_OF(L): return [dict(m, attempt=m["try"], tape=True, good=lapse.got_it(m)) for m in tape.index(L) if m["seconds"] >= .3]
+
+
 def tally(T, a, b):
     """What really happened in the saved tries from a to b. Not just the ones shown."""
     if T and T[-1]["lesson"] == 7: T = [m for m in T if m["lesson"] != 7] + [dict(m, attempt=m["try"], tape=True) for m in KNIFE()]      # count all of them, also the ones that didn't fit in memory
+    if T and T[-1]["lesson"] in KINDS: T = STEPS_OF(T[-1]["lesson"])
     S = [m for m in T if a <= m["attempt"] <= b]
     if not S: return ""
-    n = len(S); fell = sum(ends(m)[0] == "flipped" for m in S); off = sum(ends(m)[0] == "out" for m in S); good = sum(len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1) if m["lesson"] != 7 else bool(m.get("good")) for m in S); pc = lambda x: f"{100 * x / n:.0f}%"
-    return f"out of {n:,} saved tries here, he falls in {pc(fell)}" + (f", goes off the edge in {pc(off)}" if off else "") + f", and does what he has to in {pc(good)}"
+    n = len(S); fell = sum(ends(m)[0] == "flipped" for m in S); off = sum(ends(m)[0] == "out" for m in S); good = sum(len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1) if m["lesson"] < 7 else bool(m.get("good")) for m in S); pc = lambda x: f"{100 * x / n:.0f}%"
+    return f"out of {n:,} saved tries here, he falls in {pc(fell)}" + (f", goes off the edge in {pc(off)}" if off else "") + f", and does {"the step he is practising" if S[0]["lesson"] in KINDS else "what he has to"} in {pc(good)}"
 
 
-def fly(T, a, b, plan, before, after, rng, ban, food=None):
+def fly(T, a, b, plan, before, after, rng, ban, food=None, kinds=FOODS):
     """The tries between two moments: one per slot, picked so each starts where the last one ended. before and after are the states at both ends."""
     pool = [m for m in T if a < m["attempt"] < b and m["id"] not in ban and m["seen"].mean() > .3]
     if len(pool) < 3: return []
     if len(plan) > len(pool): head, tail = len(AFTER), len(BEFORE); n = max(0, len(pool) - head - tail); plan = plan[:head][:len(pool)] + plan[head:head + n] + (plan[-tail:] if len(pool) > head + tail else [])
     cuts = np.linspace(0, len(pool), len(plan) + 1).astype(int); layers = []
     for x, ((n, v), i, j) in enumerate(zip(plan, cuts[:-1], cuts[1:])):
-        win = pool[i:max(j, i + 1)]; block = food and FOODS[(FOODS.index(food) + (len(plan) - 1 - x) // 10) % 3]; win = [m for m in win if m.get("food") == block] or win if food else win; one = win[rng.integers(len(win))]; kind = "did" if did(one) else ends(one)[0]; win = [win[x] for x in rng.permutation(len(win))[:40]]; S = []; span = n * v / FPS      # the kind of ending is drawn at random, so what you see fits what really happened
+        win = pool[i:max(j, i + 1)]; block = food and kinds[(kinds.index(food) + (len(plan) - 1 - x) // 10) % len(kinds)]; win = [m for m in win if m.get("food") == block] or win if food else win; one = win[rng.integers(len(win))]; kind = "did" if did(one) else ends(one)[0]; win = [win[x] for x in rng.permutation(len(win))[:40]]; S = []; span = n * v / FPS      # the kind of ending is drawn at random, so what you see fits what really happened
         for m in win:
             end, t = ends(m); last = m["seconds"] - .04
             starts = ({max(0, round(last - span, 2))} if m["tape"] and did(m) and m["lesson"] >= 5 else set()) | {round(x, 2) for x in rng.uniform(0, max(.01, last - span), 6)} | {0.} | ({max(0, round(min(t, last) - span + (0 if m["tape"] else .25), 2))} if end != "fine" else set()) | {max(0, round(h - span * .6, 2)) for h in m["hits"][:3]}
@@ -100,7 +106,7 @@ def fly(T, a, b, plan, before, after, rng, ban, food=None):
 
 
 def plan(key, ban=(), slots=SLOTS):
-    slots = 280 if key == 7 else slots
+    slots = 280 if key in (7, 8) else slots
     T = journey() if key == "journey" else load(key); M = MOMENTS[str(key)]; by = {m["id"]: m for m in T}; rng = np.random.default_rng(7); ids, frames, codes = [], [], []; idx = {}
     def put(m, t): ids.append(m["id"]) if m["id"] not in idx else None; idx.setdefault(m["id"], len(ids) - 1); frames.append([idx[m["id"]], round(float(t), 3)])
     state = lambda m, t: tuple(m[k][min(int(t * 50), len(m["up"]) - 1)][None] if k != "up" else np.array([m[k][min(int(t * 50), len(m["up"]) - 1)]]) for k in ("s", "fwd", "up"))
@@ -112,7 +118,7 @@ def plan(key, ban=(), slots=SLOTS):
         codes.append(dict(start=start, stop=len(frames), first_try=m["attempt"], last_try=m["attempt"], text=x["text"], moment=True))
         if k + 1 == len(M): break
         nx = M[k + 1]; n = max(len(AFTER) + len(BEFORE) + 4, int(slots * w[k])); start = len(frames)
-        path = fly(T, m["attempt"], nx["m"]["attempt"], AFTER + [FLY] * (n - len(AFTER) - len(BEFORE)) + BEFORE, state(m, z), state(nx["m"], nx["from"]), rng, set(ban) | {y["id"] for y in M}, food_of(nx["id"]) if nx["m"]["lesson"] == 7 else None)
+        path = fly(T, m["attempt"], nx["m"]["attempt"], AFTER + [FLY] * (n - len(AFTER) - len(BEFORE)) + BEFORE, state(m, z), state(nx["m"], nx["from"]), rng, set(ban) | {y["id"] for y in M}, food_of(nx["id"]) if nx["m"]["lesson"] == 7 else nx.get("pan"), KINDS.get(nx["m"]["lesson"], FOODS))
         for (f, v), (q, s, e, *_) in path:
             for i in range(f): put(q, s + (e - s) * i / max(1, f - 1) if f * v / FPS > e - s else s + i * v / FPS)
         if path: codes.append(dict(start=start, stop=len(frames), first_try=path[0][1][0]["attempt"], last_try=path[-1][1][0]["attempt"], text=tally(T, m["attempt"] + 1, nx["m"]["attempt"] - 1), moment=False))
@@ -170,6 +176,7 @@ def _open(i):
             time.sleep(3)
     if lapse.pad(run["meta"]["lesson"], dict(end=run["meta"]["end"], hits=[e["t"] for e in run["meta"]["events"] if e["type"] == "reached"])):
         n = len(run["pos"]); grow = lambda o: o + [o[-1]] * lapse.PAD if isinstance(o, list) and len(o) == n else {k: grow(v) for k, v in o.items()} if isinstance(o, dict) else o; run = {k: v if k == "meta" else grow(v) for k, v in run.items()}
+    if (run.get("props") or {}).get("pepper", dict(pos=[[0, 0, 0]]))["pos"][0][2] < -1: run["props"].pop("pepper")          # the one shaker recipe: the second one isn't in the kitchen
     t.write_text(json.dumps(run, separators=(",", ":"))); t.replace(f)
 
 
@@ -211,9 +218,9 @@ def laps(entry=None, key=None, score=None):
 
 def entry(key, p):
     who = "The real frank." if p["frank"] == "first" else "This is a second frank, trained from zero the same way, because the real one wasn't saving every try yet."
-    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why="You can see him get better with the sound off." + (" From try 254,000 to 1,227,638 he mostly practises small steps, starting next to the knife, so the numbers there aren't his test score." if key in (7, "journey") else ""),
+    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why=("You can see him get better with the sound off." if key not in KINDS else "He practises this in small steps, so most tries start right at the stove, in the middle of the recipe.") + (" From try 254,000 to 1,227,638 he mostly practises small steps, starting next to the knife, so the numbers there aren't his test score." if key in (7, "journey") else ""),
                 watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], timecodes=p["codes"], lesson=7 if key == "journey" else key, tries=p["last"], angle="wide", angle_why="one locked camera, close enough to see what he's doing", slow=1, speed="5x, normal speed for the big moments", posed=False, fact=None, step=None, extra=False, run=None,
-                secs=round(len(p["frames"]) / FPS, 1), frank=p["frank"], unfinished=False, before_tongue_fix="partly" if key in (7, "journey") else True, score=None)
+                secs=round(len(p["frames"]) / FPS, 1), frank=p["frank"], unfinished=False, before_tongue_fix="partly" if key in (7, "journey") else key not in KINDS, score=None)
 
 
 def firsts(key):

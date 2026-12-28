@@ -27,6 +27,19 @@ def one(m, raw):
 
 KNIFE_FULL = 1227638                          # from here on he practises the whole knife test, starting from the floor
 HELD = (5, 6, 9)                             # knife steps where the food is already on his tongue when it starts
+def got_it(m):
+    """The patty and bun steps: a practice try ends the moment he has done the step."""
+    return bool(m.get("good")) or m["end"] == "time" and bool(m["hits"]) and m["hits"][-1] >= m["seconds"] - .09
+
+
+def look_of(m):
+    """What is in the pan when it starts, so the ones that look alike can go together."""
+    f = m.get("food0") or {}
+    if m["lesson"] == 8: return "cooked" if max(f.get("patty", [0])) > .55 else "raw"
+    if m["lesson"] == 9: return "one done" if f.get("toast", [0])[0] >= .6 else "new"
+    return m.get("food")
+
+
 MANY = 12000                                 # more than this don't fit in memory, so every few of them, evenly
 
 
@@ -48,7 +61,7 @@ def practice(L, second, keep=()):
             try: p, q, a = one(m, zlib.decompress(f.read(m["size"])))
             except (zlib.error, ValueError): continue
             if pad(L, m): p, q = np.concatenate([p, np.repeat(p[-1:], PAD, 0)]), np.concatenate([q, np.repeat(q[-1:], PAD, 0)])
-            out.append(dict(id=f"lapse/P{2 if second else 1}_L{L:02d}_{m['try']:07d}", lesson=L, attempt=m["try"], pos=p, quat=q, seconds=len(p) / HZ, end=m["end"], hits=[h for h in m["hits"] if h > .2], got=m["got"], good=m.get("good"), food=m.get("food"), tape=True))
+            out.append(dict(id=f"lapse/P{2 if second else 1}_L{L:02d}_{m['try']:07d}", lesson=L, attempt=m["try"], pos=p, quat=q, seconds=len(p) / HZ, end=m["end"], hits=[h for h in m["hits"] if h > .2], got=m["got"], good=got_it(m) if L >= 8 else m.get("good"), food=look_of(m), tape=True))
     return out
 
 
@@ -63,7 +76,7 @@ def recorded(L, second):
 
 
 CAMS = {1: dict(pos=[.3, -2.3, .6], at=[.3, 0, .12], fov=33), 2: dict(pos=[-.8, -2.9, .8], at=[-.6, -.4, .1], fov=31), 3: dict(pos=[.1, -2.8, .75], at=[.1, .1, .15], fov=27), 4: dict(pos=[0, -2.5, .8], at=[0, -.15, .1], fov=31),
-        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-1.65, 1.14, 1.29], at=[-0.91, 0.4, 0.35], fov=31, face=.25), "journey": dict(pos=[-1.35, 1.35, 1.5], at=[-.36, .22, .1], fov=46, far=2.65)}
+        5: dict(pos=[.6, 1.25, 1.2], at=[-.95, .2, .2], fov=48, far=2.4), 6: dict(pos=[-.8, .45, 1.22], at=[.35, .3, .3], fov=42), 7: dict(pos=[-1.65, 1.14, 1.29], at=[-0.91, 0.4, 0.35], fov=31, face=.25), 8: dict(pos=[.12, 2.0, 1.42], at=[.25, .62, .43], fov=22, face=.1), 9: dict(pos=[.98, 1.85, 1.42], at=[.42, .62, .42], fov=33, face=.1), "journey": dict(pos=[-1.35, 1.35, 1.5], at=[-.36, .22, .1], fov=46, far=2.65)}
 
 
 def look(m, cam):

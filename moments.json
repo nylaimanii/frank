@@ -329,5 +329,71 @@
    "text": "walks up and cuts the tomato twice. this is one of his last wins before he passed at try 1,501,519",
    "hold": 1.0
   }
+ ],
+ "8": [
+  {
+   "id": "L08_0236427264",
+   "from": 1.0,
+   "to": 4.6,
+   "text": "one of his first tries with the patty. he loses the pepper, looks at us and sinks down behind the stove",
+   "hold": 0,
+   "pan": "cooked"
+  },
+  {
+   "id": "L08_0245145600",
+   "from": 0.2,
+   "to": 4.1,
+   "text": "flips the patty by accident and falls over",
+   "hold": 0,
+   "pan": "cooked"
+  },
+  {
+   "id": "L08_0268173312",
+   "from": 0,
+   "to": 3.3,
+   "text": "salts the patty over the fire",
+   "hold": 0,
+   "pan": "cooked"
+  },
+  {
+   "id": "L08_0272670720",
+   "from": 0,
+   "to": 1.6,
+   "text": "throws the cheese over his own head",
+   "hold": 0.4,
+   "pan": "cooked"
+  },
+  {
+   "id": "L08_0336814080",
+   "from": 9.2,
+   "to": 12.9,
+   "text": "tumbles over and lands on his back",
+   "hold": 0,
+   "pan": "raw"
+  },
+  {
+   "id": "L08_0468910080",
+   "from": 0,
+   "to": 3.6,
+   "text": "grabs the patty and flips it. he passed the flip a few thousand tries later",
+   "hold": 0.3,
+   "pan": "cooked"
+  },
+  {
+   "id": "L08_0590438400",
+   "from": 11.6,
+   "to": 15.3,
+   "text": "the patty flies past his head and rolls away",
+   "hold": 0,
+   "pan": "raw"
+  },
+  {
+   "id": "L08_0613539840",
+   "from": 0,
+   "to": 2.3,
+   "text": "one of his last practice flips, in a bit over a second",
+   "hold": 1.0,
+   "pan": "cooked"
+  }
  ]
 }
