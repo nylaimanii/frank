@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RUNS = ROOT / "runs"
 CRASH_GAP = 600      # two crashes closer than this are "in a row"
+STUCK_GAP = 12 * 3600      # stuck on the same lesson again sooner than this only shows on the page
 
 
 def _env():
@@ -181,11 +182,14 @@ def say(kind, lesson=None, total=None, rate=None, what=None, detail=""):
         if key in d: return False
         text = line(kind, f, d.setdefault("_used", {}).setdefault(kind, []))
         if not text: print("no line fits", kind, f, flush=True); return False
-        d[key] = time.time()
+        d[key] = time.time(); quiet = False
+        if kind == "stuck":
+            quiet = time.time() - d.get(f"_text {key}", 0) < STUCK_GAP
+            if not quiet: d[f"_text {key}"] = time.time()
         if kind == "passed": d.pop(f"stuck {lesson}", None)
     if detail: print(detail, flush=True)
     _log(text, kind in NEEDS, key)
-    return send(text)
+    return False if quiet else send(text)
 
 
 def tell(text, needs_you=False, key=None):
