@@ -50,6 +50,9 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 ## the patty
 Film it from behind the pan (`az` -170, `el` 38 to 42). Face, tongue, shaker and patty are all in the frame. From the kitchen side you only see his back.
 
+## practice copies
+Cheats found on a test copy of him go in `runs/copies/`, with the tag "practice copy". No try number in the corner, "practice copy" in the title, never in the rough cut or a time lapse.
+
 ## the time lapse
 `timelapse.py` makes it. The big moments are picked by hand in `moments.json`, the tries in between are picked so each one starts where the last one ended.
 

@@ -70,21 +70,28 @@ def log_links(runs, listed):
         t = f.with_suffix(".tmp"); t.write_text(json.dumps(d, indent=1)); t.replace(f)      # the log page wants one clip each, and only if it's really from around then. fixes were tested on copies, so they have no clip there
 
 
+def copies():
+    """Runs from a practice copy, not the real frank. They live in runs/copies, have no try number, and never go in the rough cut."""
+    out = {}
+    for f in sorted((ROOT / "runs" / "copies").glob("*.json")): m = json.loads(f.read_text())["meta"]; out[f"copies/{f.stem}"] = dict(m, id=f"copies/{f.stem}", attempt=0, steps=TONGUE_FIX + 1, copy=True)
+    return out
+
+
 def rows(p, r):
     """The main clip and the full wide of one pick."""
-    name = f"picks/L{p['lesson']:02d}_{r['attempt']:06d}_{p['name']}"; at = p["at"]; secs = round(p["to"] - p["from"], 1); out = []
+    name = f"picks/L{p['lesson']:02d}_{"copy" if r.get("copy") else format(r["attempt"], "06d")}_{p['name']}"; at = p["at"]; secs = round(p["to"] - p["from"], 1); out = []
     for shot, file, wide in (("near", f"{name}.mp4", None), ("wide", f"{name}_full.mp4", f"{name}.mp4")):
         job = dict(id=r["id"], shot=shot, at=at, to=p["to"], slow=1, width=1920, height=1080, out=str(FOOT / file), **{"from": p["from"]})
         if shot == "near" and p.get("cam"): job["cam"] = p["cam"]
         out.append(dict(file=file, moment=p["name"], wide=wide, group=TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", whole kitchen"), what=p["what"], why=p["why"],
-                        watch=[dict(t=round(at - p["from"], 1), see="the moment")], lesson=p["lesson"], tries=tries(r), angle="wide" if not wide else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
-                        slow=1, speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 else None, job=job))
+                        watch=[dict(t=round(at - p["from"], 1), see="the moment")], lesson=p["lesson"], tries=None if r.get("copy") else tries(r), copy=bool(r.get("copy")), angle="wide" if not wide else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
+                        slow=1, speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 and not r.get("copy") else None, job=job))
     return out
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--write", action="store_true"); ap.add_argument("--best", action="store_true"); ap.add_argument("--refilm", metavar="NAME"); a = ap.parse_args()
-    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); runs = fails.index(); by = {r["id"]: r for r in runs}; montage.CLIPS.mkdir(parents=True, exist_ok=True)
+    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); runs = fails.index(); by = {r["id"]: r for r in runs} | copies(); montage.CLIPS.mkdir(parents=True, exist_ok=True)
     picks = [p for p in json.loads(PICKS.read_text()) if p["run"] in by]; picks.sort(key=lambda p: (not p.get("best"), p.get("best") or 0, -p["lesson"])); every = [e for p in picks for e in rows(p, by[p["run"]])]
     todo = [e for e in every if (not a.best or e["best"]) and (not (FOOT / e["file"]).exists() or a.refilm and a.refilm in e["file"])]
     if todo and not a.write:
@@ -109,7 +116,7 @@ def main():
 
 def story(best, laps, rest):
     out = ["# the story, in order", "", "Everything is real training, at real speed. Only the time lapses are sped up. Tries are counted from his very first one, across all lessons. Files are in footage/, and every clip has a whole kitchen version with _full in its name.", ""]
-    def line(e): return [f"- **{e['title']}** ({e['type']}, try {e['tries']:,}, {e['secs']:.0f} s) `{e['file']}`", f"  - what: {e['what']}", f"  - why it's here: {e['why']}", f"  - the moment is at {e['watch'][0]['t']:.1f} s"]
+    def line(e): return [f"- **{e['title']}** ({e['type']}, {'a practice copy, not the real frank' if e.get('copy') else 'try ' + format(e['tries'], ',')}, {e['secs']:.0f} s) `{e['file']}`", f"  - what: {e['what']}", f"  - why it's here: {e['why']}", f"  - the moment is at {e['watch'][0]['t']:.1f} s"]
     out += [f"## {TOP}", ""] + [l for e in best if not e["wide"] for l in line(e)] + [""]
     if laps:
         import timelapse; out += ["## time lapses", ""] + [l for e in laps for l in [f"- **{e['title']}** ({e['secs']:.0f} s) `{e['file']}`", *(f"  - {x}" for x in timelapse.lines(e["timecodes"]))]] + [""]
