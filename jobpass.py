@@ -3,6 +3,7 @@
   python jobpass.py flip            record 20 tries in a row into runs/jobs/ (flip_01.json to flip_20.json), and print how every one went
   python jobpass.py whole           the whole patty from the real beginning, all his brains taking turns: records until 3 good ones, however many tries that takes, and at least 20
   python jobpass.py whole --again   the recipe changed: the old tries get another name and stay on the page as the old recipe, then record new ones
+  python jobpass.py buns            the same for both bun halves, toasted and out of the pan
   python jobpass.py --todo          jobs with a frozen brain that aren't on the page yet
 
 That brain does its job by itself, from the same starts as its quiz. Nothing is thrown away: flip_tries.json has all 20, the bad ones too.
@@ -14,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 TEAM, OUT = ROOT / "runs" / "team", ROOT / "runs" / "jobs"
 STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8), "bun_in": (9, 9.1), "bun_out": (9, 9.2)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+WHOLES = {"whole": (8, "the whole patty"), "buns": (9, "both buns")}      # start to finish, all his brains taking turns
 N, SEED, ENV = 20, 5000, None
 
 
@@ -21,7 +23,7 @@ def one(a):
     """One try, exactly like the quiz: no practice noise, the same kind of start. The real life rules watch every moment of it."""
     job, k, file = a; import torch, numpy as np; torch.set_num_threads(1)
     from frank import recorder; from frank.lessons import BY_ID, STEPS; from frank.rules import Watch; from frank.team import Team, load
-    whole = job == "whole"; lesson, step = (8, None) if whole else STEP[job]; recorder.STEP = None if whole else STEPS[lesson][step]; brain = Team.from_runs(Path(file)) if whole else load(file); real, seen = ENV or recorder.Env, {}; globals()['ENV'] = real
+    whole = job in WHOLES; lesson, step = (WHOLES[job][0], None) if whole else STEP[job]; recorder.STEP = None if whole else STEPS[lesson][step]; brain = Team.from_runs(Path(file), lesson=lesson) if whole else load(file); real, seen = ENV or recorder.Env, {}; globals()['ENV'] = real
     def watched(*x, **y):
         if not whole: y.setdefault("small", STEPS[lesson][step]["level"])      # the recorder only passes the step on for some lessons
         e = real(*x, **y)
@@ -36,7 +38,7 @@ def one(a):
         e.step = step_; return e
     recorder.Env = watched
     run = recorder.play(brain, lesson, BY_ID[lesson].get("seconds", 10), SEED + k)
-    m = recorder._meta(run, lesson, 0, 0, "the whole patty, a different brain for every job" if whole else "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update({} if whole else dict(step=STEPS[lesson][step]["name"])); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=sha(file), seed=SEED + k)
+    m = recorder._meta(run, lesson, 0, 0, WHOLES[job][1] + ", a different brain for every job" if whole else "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update({} if whole else dict(step=STEPS[lesson][step]["name"])); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=sha(file), seed=SEED + k)
     if whole: m["stove"] = seen["knob"].log
     if job == "wait": m["patty_up"], m["patty_moved"] = patty_moved(run, m["events"][-1]["t"])
     recorder._write(f"jobs/{job}_{k:02d}", m, run); return m
@@ -63,17 +65,17 @@ def sha(file):
     f = Path(file); return hashlib.sha256(b"".join(x.read_bytes() for x in (sorted(f.iterdir()) if f.is_dir() else [f]))).hexdigest()[:12]
 
 
-def whole(good=3, least=N, most=300, again=False):
+def whole(job="whole", good=3, least=N, most=300, again=False):
     """The whole patty hasn't passed, so tries one after another until 3 are good, and always at least 20, so the rate next to them means something. The number of tries it took is part of the clip, so every one is kept and counted."""
     import multiprocessing as mp
-    log = OUT / "whole_tries.json"
-    if again and log.exists(): keep_old("whole")
-    assert not log.exists() and not log.with_suffix(".part").exists(), "already recorded"; mine = OUT / "whole_team"; mine.mkdir(parents=True); team = json.loads((TEAM / "team.json").read_text()); t = time.time()
+    log = OUT / f"{job}_tries.json"
+    if again and log.exists(): keep_old(job)
+    assert not log.exists() and not log.with_suffix(".part").exists(), "already recorded"; mine = OUT / f"{job}_team"; mine.mkdir(parents=True); team = json.loads((TEAM / "team.json").read_text()); t = time.time()
     for f in {x["file"] for x in team.values()} | {"knife.pt"}: (mine / f).write_bytes((TEAM / f).read_bytes())
     (mine / "team.json").write_text(json.dumps(team, indent=1)); ms, again = [], []; import subprocess; code = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()      # the same brains do something else when his senses change, so a try can only be done over with this code
     with mp.get_context("spawn").Pool(2) as pool:          # 2 at a time, he's practising
-        for m in pool.imap(one, [("whole", k, str(mine)) for k in range(1, most + 1)]):          # in order, so the count is honest
-            (again if any(same(m["id"], x["id"]) for x in ms) else ms).append(m); log.with_suffix(".part").write_text(json.dumps(dict(job="whole", code=code, team=team, tries=ms, repeats=again), indent=1))
+        for m in pool.imap(one, [(job, k, str(mine)) for k in range(1, most + 1)]):          # in order, so the count is honest
+            (again if any(same(m["id"], x["id"]) for x in ms) else ms).append(m); log.with_suffix(".part").write_text(json.dumps(dict(job=job, code=code, team=team, tries=ms, repeats=again), indent=1))
             print(m["id"], "DID IT" if m["good"] else "didn't", m["end"], m["events"][-1]["t"], [(e.get("what"), e["t"]) for e in m["events"] if e["type"] == "reached"], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", "stove on by", [(x["t"], x["by"]) for x in m["stove"] if x["on"]], flush=True)
             if sum(x["good"] and not x["broken"] for x in ms) >= good and len(ms) >= least: break
         pool.terminate()
@@ -109,7 +111,7 @@ def main():
     for j, x in team.items():      # a pass can be taken back when a rule gets harder. then he isn't on the page as passed, and the next pass gets 20 new tries
         if not x.get("frozen") and (OUT / f"{j}_on_the_page.txt").exists(): (OUT / f"{j}_on_the_page.txt").rename(OUT / f"{j}_taken_back.txt")
     if "--todo" in sys.argv: print(*[j for j, x in team.items() if x.get("frozen") and not (OUT / f"{j}_on_the_page.txt").exists()]); return
-    if sys.argv[1] == "whole": return whole(again="--again" in sys.argv)
+    if sys.argv[1] in WHOLES: return whole(sys.argv[1], again="--again" in sys.argv)
     job = sys.argv[1]; x = team[job]; assert x.get("frozen"), f"{job} hasn't passed"
     if (OUT / f"{job}_taken_back.txt").exists(): keep_old(job)
     d = OUT; log = d / f"{job}_tries.json"; assert not log.exists(), "already recorded. never record again until it looks good, 20 tries are 20 tries"
