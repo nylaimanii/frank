@@ -247,7 +247,7 @@ class GrillEnv(FrankEnv):
             for q in self.KEEP: getattr(f, q)[e] = z["put|" + q][j]
             return
         if kind == "knob_ends":                      # right where his other jobs ended, half on, half off. practice: first with his tongue still close to the knob, then further from the turning
-            self.off[e] = r.random() < .5; w = "off" if self.off[e] else "on"; way = self.practice and self.small == 8.7 and r.random() < .7; n = f"knob_{w}" + ("_way" if way else "")
+            self.off[e] = r.random() < .5; w = "off" if self.off[e] else "on"; way = self.practice and self.small == 8.7 and r.random() < .7; n = f"knob_{w}" + ("_way" if way else ""); n = "quiz_" + n if not self.practice and "quiz_" + n in z else n
             j = r.choice(np.flatnonzero(z[n + "_k"] <= self.way[1])) if way else r.integers(len(z[n])); self.s[e] = z[n][j]; self.mid[e] = 0
             for q in self.KEEP: getattr(f, q)[e] = z[n + "|" + q][j]
             if way: self.way[2][e] = z[n + "_k"][j]
@@ -262,13 +262,13 @@ class GrillEnv(FrankEnv):
             self.front0 = np.resize(self.front0, self.n0).copy(); self.front0[e] = self.s[e, 1 + (23 if self.mid[e] == 2 else 30)] < REACH_Y
             return
         if kind == "cheese_side":                    # he just put the pepper down on the left, the cheese is on his right. practice: moments from his own good tries, first just before the grab, then further back
-            way = self.practice and self.small == 8.4 and r.random() < .7; n = "side_way" if way else kind
+            way = self.practice and self.small == 8.4 and r.random() < .7; n = "side_way" if way else "quiz_cheese_side" if not self.practice and "quiz_cheese_side" in z else kind
             j = r.choice(np.flatnonzero(z["side_way_k"] <= self.way[1])) if way else r.integers(len(z[n])); self.s[e] = z[n][j]; self.mid[e] = 4
             for q in self.KEEP: getattr(f, q)[e] = z[n + "|" + q][j]
             if way: self.way[2][e] = z["side_way_k"][j]
             return
         if kind.startswith("wait_"):                 # right where he turned the stove on, or let go of the cheese. all of them ends of his own tries
-            if not self.practice: kind = "wait_stove"         # the quiz is only the long one. after the cheese it takes 2 s and nearly always works, that would only make the number look better
+            if not self.practice: kind = "quiz_wait_stove" if "quiz_wait_stove" in z else "wait_stove"         # the quiz is only the long one. after the cheese it takes 2 s and nearly always works, that would only make the number look better
             j = r.integers(len(z[kind])); self.s[e] = z[kind][j]; self.mid[e] = 0
             for q in self.KEEP: getattr(f, q)[e] = z[kind + "|" + q][j]
             if self.practice and self.small == 8.3 and kind == "wait_stove" and r.random() < .8:       # practice: the patty is already partly cooked, so the wait is shorter. quizzes: always the whole wait
@@ -315,11 +315,21 @@ class GrillEnv(FrankEnv):
         if dn.any(): o += self.see_spot() * dn[:, None]
         if self.see_knob or self.small == 8.7:
             k = self.job == 0; a = self.qpos[:, 21]; o[k, 0] = (a[k] - .8) * 2; o[k, 1] = np.where(self.off, -1, 1)[k]; o[k, 2] = np.clip(self.qvel[k, 20], -3, 3) / 3; o[k, 3] = self.knob_there()[k]; o[k, 4] = np.clip(self.chase()[3][k], -.02, .2) * 5; o[k, 5] = np.minimum(self.kept, self.STAY)[k] / self.STAY
+        sh = np.isin(self.job, (1, 2)) & ~dn
+        if (self.see_other and (self.small or 9) > 8.8 or self.small in (8.6, 8.8)) and sh.any(): o += self.see_neighbour() * sh[:, None]
         if not on.any(): return o
         o0 = o.copy(); c, p, q = self.loose(3), self.loose(2), self.qpos[:, 3:7]; go = p[:, :3] - c[:, :3]; go[:, 2] += .021; gap = self.chase()[3]
         o[:, 0:3] = np.clip(unturn(q, go), -.2, .2) * 10; o[:, 3] = np.clip(-go[:, 2], -.05, .15) * 15; o[:, 4] = np.clip(gap, -.02, .2) * 5; o[:, 5] = self.on_patty(); o[:, 6] = gap > .008
         o[:, 7:10] = unturn(q, C._turn(c[:, 3:], np.tile([0., 0, 1], (self.n, 1)))); o[:, 10:13] = np.clip(unturn(q, self.qvel[:, 39:42]), -1, 1); o[:, 13] = np.minimum(self.lies, CALM) / CALM
         return np.where(on[:, None], np.nan_to_num(o), o0)
+
+    see_other = False          # team.py turns it on when the seasoning brains in the team know these senses
+    def see_neighbour(self):
+        """while he seasons: where the OTHER shaker is. he has to leave it standing, and he never saw it: moving only that one changed none of his senses (agent B). the last place stays 0, team.py reads it as 'put it down'"""
+        o = np.zeros((self.n, 15)); q = self.qpos[:, 3:7]; p, me = self.other(), self.shaker(); tip = self.chase()[2]; v = np.where((self.job == 2)[:, None], self.qvel[:, 21:24], self.qvel[:, 27:30])
+        o[:, 0:3] = np.clip(unturn(q, p[:, :3] - self.qpos[:, :3]), -.8, .8) * 1.5; o[:, 3:6] = np.clip(unturn(q, p[:, :3] - tip), -.3, .3) * 4; o[:, 6:9] = np.clip(unturn(q, p[:, :3] - me[:, :3]), -.3, .3) * 4
+        o[:, 9] = np.clip(REACH_Y - p[:, 1], -.1, .15) * 8; o[:, 10:13] = np.clip(unturn(q, v), -1, 1); o[:, 13] = C._up(p[:, 3:])
+        return np.nan_to_num(o)
 
     def see_spot(self):
         """the shaker is done: the same places in what he sees, now for where it goes back. all zero until then"""

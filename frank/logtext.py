@@ -490,6 +490,16 @@ CHANGES = [
          tell="It sounded obvious, and it didn't help.",
          did="The new order of jobs on 600 tries each, same starts. Fewer burned, but he lost about as many on the two extra knob turns. Not used.", kind="a test on a copy",
          before="180 of 600 whole patties", after="166 of 600", worked="no"),
+    dict(id="L08-first", short=dict(wrong="He couldn't feel the other shaker, and lost tries for knocking it.", did="Now he feels where it is.", before="44%", after="52% before the new sense, no effect seen yet", worked="slowly, by practice"), lesson=8, title="seasoning the first side", at="dec 28, 7:03 am", frog="the real frank and copies",
+         wrong="Most whole tries end on the first side. In 16% of his tries he gets enough salt on and loses at that very moment, because he pushed the other shaker away.",
+         tell="Agent B moved only the other shaker and nothing in his senses changed. He was losing for something he couldn't notice. Agent A had checked everything else first.",
+         did="A new sense for the other shaker. On two copies it made no difference after 20 minutes (45 and 47%, he had 45%). Ending a practice try the moment the other shaker is out of reach didn't win either (51 and 45%). Plain practice got him from 44 to 52% in an hour, so that goes on, with the sense, and without copies slowing the mac down. Two copies also lost 8 minutes because agent A started them with an empty brain.", kind="a missing sense",
+         before="44% of 500 different starts", after="52% of 500 different starts, from practice alone", worked="slowly"),
+    dict(id="L08-side-back", short=dict(wrong="The cheese from the side only passed on a few starts.", did="The pass is taken back.", before="83%", after="72%", worked="taken back"), lesson=8, title="the cheese pass is taken back", at="dec 28, 7:03 am", frog="the real frank",
+         wrong="The old quiz had only 42 different starts. On 231 new ones he never practised from he gets 72%.",
+         tell="That's why agent B made separate quiz starts. The other new numbers: waiting 80%, seasoning the second side 60%, not 70.",
+         did="The cheese has to be passed again after the first side. Quizzes for waiting, the second side, the cheese and the first side now only use starts he never practises from.", kind="a stricter quiz",
+         before="83% of 42 different starts", after="72% of 231 new ones", worked="taken back"),
 ]
 
 TECH = {

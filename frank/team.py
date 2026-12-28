@@ -30,8 +30,8 @@ class Team:
 
     @classmethod
     def from_runs(cls, folder=RUNS / "team"):
-        d = json.loads((folder / "team.json").read_text()); side = d.pop("side", {}); d["season"] = d.pop("first", d["season"]); d.setdefault("walk", d.pop("knife", dict(file="knife.pt"))); d["cheese"] = side if side.get("frozen") else d["cheese"]; s2 = d.get("season2", {}); d["season2"] = s2 if s2.get("frozen") else d["season"]; files = {x["file"] for x in d.values()}      # side: the cheese when it isn't straight ahead. once that passed, it does all the cheese
-        from .grill import GrillEnv; GrillEnv.see_knob = bool(d["stove"].get("frozen"))       # the new stove brain feels how far the knob is turned, the old one never did
+        d = json.loads((folder / "team.json").read_text()); side = d.pop("side", {}); d["season"] = d.pop("first", d["season"]); d.setdefault("walk", d.pop("knife", dict(file="knife.pt"))); d["cheese"] = side if side.get("frozen") else d["cheese"]; s2 = d.get("season2", {}); d["season2"] = s2 if s2.get("frozen") or s2.get("sees") else d["season"]; files = {x["file"] for x in d.values()}      # side: the cheese when it isn't straight ahead. once that passed, it does all the cheese
+        from .grill import GrillEnv; GrillEnv.see_other = bool(d["season"].get("sees")); GrillEnv.see_knob = bool(d["stove"].get("frozen"))       # the new stove brain feels how far the knob is turned, the old one never did
         have = {f: load(folder / f) for f in files}; return cls({job: have[x["file"]] for job, x in d.items()})
 
     def _each(self, o, f, size):
