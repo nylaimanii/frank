@@ -405,6 +405,16 @@ CHANGES = [
          tell="Agent B showed by script that just standing still works in about 90% of tries. At first he didn't learn at all: when he knocked the stove off, the try ended like the time was up, and he got credit for what might come next. Turning it on again looked great to him.",
          did="Waiting is a job now, learned backwards from the last 2 seconds of cooking. Knocking the stove off ends the try with nothing more to earn.", kind="a new job",
          before="0% for the whole wait, and 23 of 243 short ones", after="after four minutes: 63 of 243 short ones", worked="not checked yet"),
+    dict(id="L08-waitcheat", short=dict(wrong="He 'waited' while playing with the patty.", did="Lifting the patty out of the pan ends the try.", before="43%, mostly with the patty on his tongue", after="about 33%, honestly", worked="yes"), lesson=8, title="that's not waiting, frank", at="dec 28, 12:30 am", frog="the real frank",
+         wrong="His best waiting brain got up to 43%. In 88% of the tries it passed, he had picked the patty up with his tongue in the meantime.",
+         tell="Agent E saw it in a clip: the patty was in the air for almost 4 seconds and still counted. Agent B measured it: it was typically stuck to his tongue for 12 seconds.",
+         did="If the patty is out of the pan for more than .3 seconds, the try is over, in practice and in the quiz. That best score doesn't count anymore. He went on from his newest brain, which had learned to do it more fairly.", kind="closing a loophole",
+         before="43% with the loophole", after="31 to 36% without it", worked="yes"),
+    dict(id="L08-knobopen", short=dict(wrong="The wait began the moment the stove clicked on, his tongue still on the knob.", did="The stove job only ends when the knob is well past the click.", before="33% waited well", after="34%", worked="only a little closer to real"), lesson=8, title="turn it on properly first", at="dec 28, 12:30 am", frog="the real frank",
+         wrong="Agent C saw it: most lost waits end because the stove goes off again, half of those within .12 seconds.",
+         tell="His stove brain turns the knob further by itself in 93% of tries, we just stopped it too early.",
+         did="The stove counts as done when the knob is well past the click or has stayed on for half a second. New waiting starts come from those real endings. It hardly changed his score, so the starts weren't the main problem. His legs are: they never stop stepping. Standing still by script works in 92%.", kind="a fairer start",
+         before="30 and 35%", after="36 and 31%", worked="no real change"),
 ]
 
 TECH = {

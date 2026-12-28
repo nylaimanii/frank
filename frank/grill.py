@@ -61,7 +61,9 @@ class GrillEnv(FrankEnv):
         ok = lambda v: ((v >= .6) & (v <= 1.4)).reshape(self.n, -1).all(1)
         self.good_ = ok(f.patty) & ok(f.season) & (f.melt >= .6)
         # a flip is only over when the patty lies there upside down, and the cheese when it lies on the patty: let go of, and still for a moment. In the air doesn't count
-        b = self.busy_with; b = np.where((b == 3) | (b == 4) | self.down() & (b == self.job), b, -1); return np.where((b >= 0) & (self.lies < CALM), b, job)
+        b = self.busy_with; b = np.where((b == 3) | (b == 4) | self.down() & (b == self.job), b, -1); job = np.where((b >= 0) & (self.lies < CALM), b, job)
+        # the stove is only done when the knob is well past the click, or has stayed on for half a second. right at the click his tongue was still on it and pulled it off again. only when he does several jobs in a row
+        return np.where((self.busy_with == 0) & (self.level > 8) & f.stove & (self.qpos[:, 21] < 1.2) & (self.burning < 12), 0, job)
 
     def settle(self):
         """how long the patty or the cheese has been lying where it belongs, not held and not moving"""
@@ -146,14 +148,14 @@ class GrillEnv(FrankEnv):
     ONE = 8.5                                    # up to here he only has to finish the one thing he started on. from 9 on, everything that's left
 
     BACK = 76                                    # the cheese's way down: that many moments (.04 s) before letting go is the very start of it
-    alone = False
+    alone, burning = False, 0          # burning: how long the stove has been on, in moments of .04 s
     def in_the_pan(self):
         """practice only: the shaker he should put back landed in the pan. that moment is kept, so he can practise getting it out again, and after 5 s of it just lying there the try is over"""
         if self.oops is None: self.oops = [], np.zeros(self.n0, int)
         bank, lay = self.oops; p = self.shaker(); lay[:] = np.where(self.down() & (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) < .175) & (self.chase()[3] > .008) & (self.t > 1), lay + 1, 0)
         for e in np.flatnonzero((lay == 12) & (self.fd.patty.max(1) < 1)): bank.append((self.s[e].copy(), int(self.job[e]), {q: np.array(getattr(self.fd, q)[e], copy=True) for q in self.KEEP}))
         del bank[:-400]; self.sat |= lay > 5 / DT; lay[self.sat] = 0
-    oops = None
+    oops, out = None, 0
     WAIT = 370                                   # the whole wait in moments (.04 s), from the click of the stove until the first side is done
     def how_long(self, i):
         """waiting, learned backwards: first only the last 2 seconds of cooking. when more than 60% of his longest waits work, they get half a second longer"""
@@ -284,7 +286,7 @@ class GrillEnv(FrankEnv):
 
     # ---- what pays
     def cook(self):
-        self.was = self.fd.season.copy(); h = self.hole; self.moved = np.linalg.norm(h - self.hole0, axis=1) / DT; self.hole0 = h; self.fd.step(DT, self.pose(), knob=self.qpos[:, 21])
+        self.was = self.fd.season.copy(); h = self.hole; self.moved = np.linalg.norm(h - self.hole0, axis=1) / DT; self.hole0 = h; self.fd.step(DT, self.pose(), knob=self.qpos[:, 21]); self.burning = np.where(self.fd.stove, self.burning + 1, 0)
 
     def work(self, act, prev, d0, d1, phi0, c):
         i, wait, f = np.arange(self.n), self.job == 5, self.fd; hold = self.held > 0
@@ -307,7 +309,8 @@ class GrillEnv(FrankEnv):
         r += over * np.clip((.6 - ups) / .3, 0, 1) * .5 * shake + 40 * np.minimum(grew, .05) * over       # holding it there without shaking pays next to nothing
         r -= 30 * np.maximum(f.season - np.maximum(self.was, 1.15), 0).sum((1, 2))            # way too much salt
         cooks = f.stove & self.in_pan() & (np.abs(self.patty()[2]) > .8)          # waiting only pays while the patty is really cooking, so he can't make it last. calm, and the tongue in and not sticky, pays the most
-        r += np.where(wait, .5 * c * cooks * (1 - .4 * np.clip(self.qpos[:, 20] / TONGUE_OUT, 0, 1)) * (1 - .4 * self.sticky) - .3 * np.maximum(d1 - .6, 0), 0)                             # nothing to do but stay close and keep calm
+        still = np.exp(-2 * (act[:, :LEGS] ** 2).mean(1))          # legs too: his tongue already behaves, but his legs keep stepping, and that costs him the stove. held still by a script he passes 88%, by himself 0
+        r += np.where(wait, 1.5 * c * cooks * (.1 + .9 * still) * (1 - .4 * np.clip(self.qpos[:, 20] / TONGUE_OUT, 0, 1)) * (1 - .4 * self.sticky) - .3 * np.maximum(d1 - .6, 0), 0)                             # nothing to do but stay close and keep calm
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         self.settle(); r += np.where((np.isin(self.job, (3, 4)) | dn & self.down()) & self.there, .3 * (self.lies > 0) - (.5 * self.sticky) * (gap < .01), 0)      # it's where it belongs: let go of it
         away = self.going(); r += np.where((self.job == 4) | dn & self.dn0, np.clip(away - self.away0, -20, 20), 0); self.away0 = away; self.dn0 = dn          # letting go of it there pays, and so does pulling his tongue back. grabbing it again costs the same
@@ -335,7 +338,8 @@ class GrillEnv(FrankEnv):
     def after(self, hit, r):
         """follow the plan, and end the try when it's done or can't be saved"""
         self.did |= hit & (self.level <= self.ONE) | self.good_ & (self.level == 8.3)
-        off = (self.level == 8.3) & (self.plan() != 5) & ~self.did          # he only had to wait, and now there's something to do again: he hit the knob or moved the patty. in quizzes too
+        self.out = np.where((self.level == 8.3) & (self.t > 1) & ~self.in_pan(), self.out + 1, 0)          # waiting is leaving the patty alone. picking it up to play with it isn't waiting, also when it goes on cooking after
+        off = (self.level == 8.3) & ((self.plan() != 5) | (self.out > .3 / DT)) & ~self.did          # he only had to wait, and now there's something to do again: he hit the knob or moved the patty. in quizzes too
         change = np.flatnonzero((self.plan() != self.job) & ~hit)
         if len(change): idle = self.idle[change].copy(); self.new_target(change); self.idle[change] = idle      # changing the plan isn't progress: the clock goes on
         self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]; self.look_there()
