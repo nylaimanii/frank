@@ -480,6 +480,16 @@ CHANGES = [
          tell="Agent B found it. The switcher picks walking when the salt is next and he feels it's more than 45 cm away or not in front of him. From the middle of the lesson he already finishes 29% of whole patties (115 of 400).",
          did="Walking is in the switcher now. He gets to the pepper in 39% instead of 26%. Most tries still end on the first side, so that's the next job, practised from how he really arrives, with quiz starts he never practises from.", kind="a missing job",
          before="0 of 400 whole patties", after="1 of 300, not enough to call it better", worked="a little"),
+    dict(id="L08-side", short=dict(wrong="After the shakers the cheese is on his other side, and he missed it.", did="Its own job, from where he really ends up.", before="62%", after="about 80%", worked="probably"), lesson=8, title="the cheese from the side", at="dec 28, 5:59 am", frog="the real frank",
+         wrong="His cheese brain learned with the cheese straight ahead. In the real order it's on his right.",
+         tell="He passed it in about 8 minutes. But the quiz has only 42 different starts, agent E counted them, so the number can be off by 5 points either way.",
+         did="Moments from his own good tries, first just before the grab, then further back. The last quiz of every job now nudges each start a little, so he can't pass on repeats.", kind="a new job",
+         before="62% of 42 different starts", after="83% of the same 42, and 80% with every start nudged", worked="probably. it gets checked again with more starts"),
+    dict(id="L08-stoveoff", short=dict(wrong="The patty burns while he does the second side.", did="A copy turned the stove off after the flip, and on again after the cheese.", before="30%", after="28%", worked="no"), lesson=8, title="stove off after the flip", at="dec 28, 5:59 am", frog="the switcher with all his brains, on a copy",
+         wrong="From the middle of the lesson he finishes 30% of the patties. A lot of them burn.",
+         tell="It sounded obvious, and it didn't help.",
+         did="The new order of jobs on 600 tries each, same starts. Fewer burned, but he lost about as many on the two extra knob turns. Not used.", kind="a test on a copy",
+         before="180 of 600 whole patties", after="166 of 600", worked="no"),
 ]
 
 TECH = {

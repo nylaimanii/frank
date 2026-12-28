@@ -43,20 +43,23 @@ def team():
     except (OSError, ValueError): return {}
 
 
-def test(brain, lesson, n=48, seed=12345, step=None):
+def test(brain, lesson, n=48, seed=12345, step=None, nudge=0.):
     """Pop quiz with no practice noise. Pass = hit the goal without falling out or flipping. step = a smaller step of the lesson, None = all of it"""
     if lesson == 7:                      # three rooms side by side, one per food. if the step is about one food, all three have that one
         p = STEPS[7][step] if step else dict(asks=CHOP, level=None); a = p["asks"]
         with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda k: quiz(brain, lesson, n // 3, seed + (31 * k if len(a) == 1 else 0), a[k % len(a)], p["level"], p.get("near")), range(3))), 0))
-    return quiz(brain, lesson, n, seed, small=STEPS[lesson][step]["level"] if step else None)
+    return quiz(brain, lesson, n, seed, small=STEPS[lesson][step]["level"] if step else None, nudge=nudge)
 
 
-def quiz(brain, lesson, n, seed, food=None, small=None, near=None):
+def quiz(brain, lesson, n, seed, food=None, small=None, near=None, nudge=0.):
+    """nudge: a little random push on his own muscles in the first .2 s, so no two tries are the same. a big quiz repeats the same starts many times, and without it he does exactly the same thing again"""
+    push = np.random.default_rng(seed)
     env = Env(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food, small=small, near=near)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
-    for _ in range(env.T):
+    for k in range(env.T):
         with torch.no_grad():
             a = brain.dist(torch.from_numpy(env.obs())).mean.numpy()
+        if nudge and k < 5: a = a + push.normal(0, nudge, a.shape).astype(a.dtype)
         _, fail, over, info = env.step(a)
         calm.append(info["calm"][~done].mean() if (~done).any() else np.nan)
         ok |= env.good() & ~done
@@ -246,8 +249,8 @@ def main():
             if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
                 r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
                 job = job_of(step) if lesson == 8 and team() else None
-                if job and step == JOB_STEP[job] and not team().get(job, {}).get("frozen"):       # one brain per job. this one only counts with two quizzes, the second one 1,000 more tries, and no broken rules, then it's frozen and the next job starts from the best brain for it
-                    if r >= PASS_STEP and test(brain, lesson, 1000, 1000 + int(time.time()) % 100000, step)[0] >= PASS_STEP:
+                if job and step == JOB_STEP[job] and not team().get(job, {}).get("frozen"):       # one brain per job. this one only counts with two quizzes, the second one 1,000 more tries, every start nudged a little, and no broken rules, then it's frozen and the next job starts from the best brain for it
+                    if r >= PASS_STEP and test(brain, lesson, 1000, 1000 + int(time.time()) % 100000, step, nudge=.1)[0] >= PASS_STEP:
                         from .rules import honest
                         w, clean, bad = honest(brain, lesson, 120, seed=int(time.time()) % 100000, small=STEPS[lesson][step]["level"])
                         with open(RUNS / "rules.jsonl", "a") as f: f.write(json.dumps(dict(t=time.time(), steps=steps, attempts=attempts, lesson=lesson, job=job, passed=round(float(w), 3), clean=round(float(clean), 3), ok=bool(clean >= PASS_STEP), broken=bad)) + "\n")
