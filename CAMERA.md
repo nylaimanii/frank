@@ -47,6 +47,9 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 - Go back to an early fail near the end. The callback is the payoff.
 - The final burger is mostly long, smooth shots. Slow, steady, quiet. He's an expert now and the camera knows it.
 
+## the patty
+Film it from behind the pan (`az` -170, `el` 38 to 42). Face, tongue, shaker and patty are all in the frame. From the kitchen side you only see his back.
+
 ## the time lapse
 `timelapse.py` makes it. The big moments are picked by hand in `moments.json`, the tries in between are picked so each one starts where the last one ended.
 
