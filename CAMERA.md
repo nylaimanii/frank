@@ -50,6 +50,9 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 ## the patty
 Film it from behind the pan (`az` -170, `el` 38 to 42). Face, tongue, shaker and patty are all in the frame. From the kitchen side you only see his back.
 
+## tall clips for Shorts
+`shorts.py` films the 10 best moments again at 1080x1920 into `video/shorts/top10/`. A tall picture makes him small and lets the fridge in, so it goes closer, and the knife ones film from behind the counter. When the top 10 changes, run it again and look at them.
+
 ## practice copies
 Cheats found on a test copy of him go in `runs/copies/`, with the tag "practice copy". No try number in the corner, "practice copy" in the title, never in the rough cut or a time lapse.
 
