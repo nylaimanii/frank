@@ -292,6 +292,11 @@ class RulesTest(unittest.TestCase):
 
 
 class Loose(unittest.TestCase):
+    def test_the_tongue_doesnt_go_through_the_cheese(self):
+        """it pulled from 2 mm away with nothing pushing back, the 20 g slice jumped onto the tongue and hung on it like on a skewer"""
+        m = O.build(["stove", "cheese"]); at = [i for i in range(m.npair) if {m.geom(m.pair_geom1[i]).name, m.geom(m.pair_geom2[i]).name} == {"tongue_tip", "cheese"}]
+        self.assertEqual(len(at), 1); self.assertEqual(m.pair_gap[at[0]], 0)
+
     def test_everything_on_the_counter_stays_put(self):
         names = ["bun_board", "bottom", "top", "ketchup", "mustard", "salt", "pepper", "plate"]; w = World(names).run(3)
         for n in w.at.free: self.assertLess(w.moved(n), .02, n)
