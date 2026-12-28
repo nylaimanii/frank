@@ -56,7 +56,7 @@ def patties(name="whole"):
 
 def recipes():
     """{lesson: its clean ones on camera}, for the lessons that pass with 3 of them."""
-    return {8: patties(), 9: patties("buns"), 10: patties("sauce")}
+    return {8: patties(), 9: patties("buns"), 10: patties("sauce"), 11: patties("stack"), 12: patties("burger")}
 
 
 def doubted():
