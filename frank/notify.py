@@ -20,7 +20,7 @@ Put these in a file called .env (never commit it):
 import contextlib, fcntl, json, os, random, re, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
-RUNS = ROOT / "runs"
+RUNS = Path(os.environ.get("FRANK_RUNS", ROOT / "runs"))      # a test writes in its own folder, never on the page
 CRASH_GAP = 600      # two crashes closer than this are "in a row"
 
 
