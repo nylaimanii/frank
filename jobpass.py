@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TEAM, OUT = ROOT / "runs" / "team", ROOT / "runs" / "jobs"
-STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
 N, SEED, ENV = 20, 5000, None
 
 
@@ -40,10 +40,24 @@ def patty_moved(run, end):
     return round(max(float(x[2] - a[2]) for x in p) * 100, 1), round(max(((x[0] - a[0]) ** 2 + (x[1] - a[1]) ** 2) ** .5 for x in p) * 100, 1)
 
 
+def keep_old(job):
+    """The pass was taken back and now he passed again: the old 20 tries get another name, nothing is deleted, and the picks keep pointing at them."""
+    n = next(i for i in range(1, 99) if not (OUT / f"{job}_old{i}_tries.json").exists()); new = f"{job}_old{n}_"
+    for f in sorted(OUT.glob(f"{job}_*")):
+        if not f.name.startswith(f"{job}_old"): f.rename(OUT / (new + f.name[len(job) + 1:]))
+    p = OUT.parent.parent / "footage" / "picks.json"; P = json.loads(p.read_text())
+    for x in P:
+        if x["run"].startswith(f"jobs/{job}_") and not x["run"].startswith(f"jobs/{job}_old"): x["run"] = "jobs/" + new + x["run"][len(f"jobs/{job}_"):]
+    t = p.with_suffix(".tmp"); t.write_text(json.dumps(P, indent=1)); t.replace(p)
+
+
 def main():
     team = json.loads((TEAM / "team.json").read_text())
+    for j, x in team.items():      # a pass can be taken back when a rule gets harder. then he isn't on the page as passed, and the next pass gets 20 new tries
+        if not x.get("frozen") and (OUT / f"{j}_on_the_page.txt").exists(): (OUT / f"{j}_on_the_page.txt").rename(OUT / f"{j}_taken_back.txt")
     if "--todo" in sys.argv: print(*[j for j, x in team.items() if x.get("frozen") and j != "stove" and not (OUT / f"{j}_on_the_page.txt").exists()]); return
     job = sys.argv[1]; x = team[job]; assert x.get("frozen"), f"{job} hasn't passed"
+    if (OUT / f"{job}_taken_back.txt").exists(): keep_old(job)
     d = OUT; log = d / f"{job}_tries.json"; assert not log.exists(), "already recorded. never record again until it looks good, 20 tries are 20 tries"
     d.mkdir(parents=True, exist_ok=True); mine = d / f"{job}_brain.pt"; mine.write_bytes((TEAM / x["file"]).read_bytes()); t = time.time()
     ms = [one((job, k, str(mine))) for k in range(1, N + 1)]

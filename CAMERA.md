@@ -117,3 +117,4 @@ Waiting has one more check: `jobpass.py wait` prints how far the patty went up a
 3. In `picks.json`: `run: "jobs/JOB_07"`, `from`, `to` (the end of the try), `slowmo: [from, to]` around the moment. The `why` says it's that job's brain by itself, how many of the 20 it got, and how the try starts.
 4. `catalog.py` films a wide, the whole kitchen and a slow mo. Watch them, score them, `catalog.py --write`, look at the page, then `say("video", what="flipping the patty")` texts her. Then write `runs/jobs/JOB_on_the_page.txt`.
 No try number on these, they aren't practice.
+If a pass is taken back because a rule got harder, the clips move under "he has to do this again" by themselves. Say in the `why` which clips would still count. When he passes again, `jobpass.py JOB` keeps the old 20 tries as `JOB_old1_NN` and records 20 new ones. Give the new picks new names.
