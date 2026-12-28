@@ -276,7 +276,8 @@ function script(l) {              // one lesson. the words are redrawn when they
   const wk = JSON.stringify([l, l.id === 1 && log.before_mac]); if (wk === k.wk) return k.el; k.wk = wk;
   const t = l.totals ?? {}, pts = l.points ?? [], end = pts.find(p => p.kind === 'passed'), W = [], last = l.line?.at(-1)?.[1], part = (title, ...kids) => W.push(el('h3', '', title), ...kids), P = (x, c = '') => el('p', c, x);
   const known = (x, tail) => x == null ? 'not known' : x + tail;
-  const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', known(t.hours, ' hours')], ['real time', known(t.minutes, ' minutes')]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
+  const h = v => v == null ? 'not known' : v < 72 ? v + ' hours' : `${num(Math.round(v))} hours, about ${num(Math.round(v / 24))} days`, m = v => v == null || v < 120 ? known(v, ' minutes') : `${(v / 60).toFixed(1)} hours`;
+  const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', h(t.hours)], ['real time', m(t.minutes)]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
   W.push(nums, P(l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${pct(l.pass_at)}.`));
   const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), stuck = pts.filter(p => /stuck/.test(p.kind)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
