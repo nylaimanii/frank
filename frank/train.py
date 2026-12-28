@@ -36,8 +36,8 @@ QUIET = float(os.environ.get("FRANK_QUIET", .66))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
-JOB_STEP = {"season": 3, "flip": 5, "cheese": 7}
-def job_of(step): return None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2}
+def job_of(step): return "putdown" if step == 8.2 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}
@@ -154,6 +154,7 @@ def main():
         if lesson == 8 and team(): extra = {"3": 0}      # his other brains are frozen, so there's nothing to review: all of them practise this one job
         elif extra and lesson > 7: extra.setdefault(str(lesson - 1), .1)      # the lesson he just passed is the one he'd forget first
         plan = {}; recorder.STEP = None
+        from .grill import GrillEnv; GrillEnv.alone = lesson == 8 and bool(team())
         if lesson in STEPS and (RUNS / "step.json").exists():
             p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p.get("foods"))
         return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra, **plan,
@@ -187,7 +188,7 @@ def main():
     if REMEMBER and (RUNS / "remember.pt").exists() and not team():       # his own brain from when he passed the last lesson
         ck = torch.load(RUNS / "remember.pt", weights_only=True); elder = Brain(OBS, ACT); grow(ck, elder); elder.load_state_dict(ck["brain"]); print("he remembers how he did it when he passed", flush=True)
     while True:
-        if (lesson, step) in ((7, 4.75), (8, 4.1), (8, 6)) and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
+        if (lesson, step) in ((7, 4.75), (8, 4.1), (8, 6), (8, 8.2)) and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
         loose = step
         O, A, L, R, D, V = [], [], [], [], [], []
         for _ in range(H):
@@ -244,7 +245,7 @@ def main():
             if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
                 r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
                 job = job_of(step) if lesson == 8 and team() else None
-                if job and step == JOB_STEP[job]:       # one brain per job. this one only counts with two quizzes and no broken rules, then it's frozen and the next job starts from the best brain for it
+                if job and step == JOB_STEP[job] and not team().get(job, {}).get("frozen"):       # one brain per job. this one only counts with two quizzes and no broken rules, then it's frozen and the next job starts from the best brain for it
                     if r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
                         from .rules import honest
                         w, clean, bad = honest(brain, lesson, 120, seed=int(time.time()) % 100000, small=STEPS[lesson][step]["level"])
@@ -258,7 +259,7 @@ def main():
                             if nxt:
                                 (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=JOB_STEP[nxt]))); shutil.copy(RUNS / "team" / t[nxt]["file"], RUNS / "go_back.pt"); print(f"next job: {nxt}", flush=True); return
                             print("every job passed. next: all of them one after another", flush=True)
-                elif r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
+                elif not job and r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
                     shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0; status(rate=whole, calm=c, step=next_step(lesson, step), step_name=STEPS[lesson][next_step(lesson, step)]["name"], step_rate=None)
                     (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=next_step(lesson, step)))); step, last = read_step(), None; env = classroom()
                 if it % 180: continue

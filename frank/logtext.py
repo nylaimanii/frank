@@ -370,6 +370,16 @@ CHANGES = [
          tell="This one passed at the very first quiz after the switch, so nearly all of the skill came from the copy, not from new practice. It was right at the bar already.",
          did="Seasoning has its own brain now, and it's frozen. He went on to the cheese by himself.", kind="how he learns",
          before="the copy's brain: 80, 79 and 83%", after="84% of 200 tries, then a second quiz of at least 80%, then 82% of 120 tries with no broken rules. The flip was checked again too: 85% of 240 tries with no broken rules. These are tries that start at that job, not the whole patty", worked="yes"),
+    dict(id="L08-cheesepass", short=dict(wrong="Cheese was just under the bar.", did="He started from the copy's brain and practised the cheese for ten minutes.", before="81, 74 and 76%", after="84%, 85% with no broken rules", worked="yes"), lesson=8, title="he passed the cheese", at="dec 27, 11:09 pm", frog="the real frank, with the brain of a copy",
+         wrong="The copy's brain got the cheese on in about 3 of 4 tries.",
+         tell="After the switch he practised it for about ten minutes. It went 78, 82, 74, 75, 76, 77, then 83 and 84%.",
+         did="Cheese has its own brain now, and it's frozen. The trainer let it practise one more round after that and saved it again, at 87% with 81% clean. That's fixed: a frozen brain can't be saved over anymore.", kind="how he learns",
+         before="81, 74 and 76%", after="84% of 200 tries, and 85% of 120 tries with no broken rules. The brain he uses now, saved one round later: 87%, and 81% with no broken rules", worked="yes"),
+    dict(id="L08-putdown", short=dict(wrong="He seasons right, then flings the shaker on the floor or keeps shaking.", did="Putting the shaker down is its own job with its own brain.", before="8%", after="20% so far", worked="not checked yet"), lesson=8, title="put the shaker down, frank", at="dec 27, 11:09 pm", frog="the real frank and a copy",
+         wrong="Every job passes by itself, but the whole patty was still 0%. In 300 whole patties, something landed on the floor in about half of them, and it was nearly always a shaker. The seasoning quiz never saw it, because it ends the moment there's enough salt.",
+         tell="When he should put it down, in about 2 of 3 failed tries he never let go. He held it over the patty until it was too salty or time ran out.",
+         did="A new job: put the shaker back on the counter and let go. He learns it backwards, from just after letting go to the whole thing. His legs do their own work in those starts, a script moved the tongue. Also, half of his practice was still going to jobs that are already frozen. Now all of it goes to the job he's on.", kind="a new job",
+         before="8%, from where his seasoning really ends", after="19 and 20% in the first quizzes. With a script on his tongue, nearly finished tries work 84% of the time, so his body can do it", worked="not checked yet"),
 ]
 
 TECH = {

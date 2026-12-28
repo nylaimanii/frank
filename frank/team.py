@@ -10,7 +10,7 @@ from .brain import Brain, grow
 from .env import OBS, ACT
 
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait"}      # the numbers are grill.py's jobs
+JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait", 6: "putdown"}      # 6: enough salt or pepper is on it, the shaker has to go back on the counter. the numbers are grill.py's jobs
 JOB_AT = OBS - 15 - 18      # where he feels which job is next, the first six of see_more()
 assert OBS == 121, "his senses changed, check JOB_AT"
 
@@ -34,7 +34,7 @@ class Team:
     def _each(self, o, f, size):
         """only the brain whose job it is gets asked. never two at once"""
         job = o[:, JOB_AT:JOB_AT + 6]; assert bool((job.sum(1) == 1).all()), "he has to be on exactly one job"
-        job = job.argmax(1); out = torch.zeros(len(o), *size)
+        job = torch.where(o[:, -1] > .5, 6, job.argmax(1)); out = torch.zeros(len(o), *size)
         for name, b in self.brains.items():
             m = torch.zeros(len(o), dtype=torch.bool)
             for k, n in JOBS.items():
