@@ -253,8 +253,8 @@ function logPage() {
 
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
-function reading(c) {             // the clips of one lesson, oldest try first, then practice copies, the time lapse last
-  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || !!a.copy - !!b.copy || (a.tries ?? 0) - (b.tries ?? 0));
+function reading(c) {             // the clips of one lesson, oldest try first, then the jobs he passed, then practice copies, the time lapse last
+  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || !!a.copy - !!b.copy || !!a.job_passed - !!b.job_passed || (a.tries ?? 0) - (b.tries ?? 0));
 }
 function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
   let k = sections.get(l.id);
@@ -268,7 +268,7 @@ function script(l) {              // one lesson. the words are redrawn when they
     k.at = c.file; k.v.src = vid(c.file) + (go ? '' : '#t=0.1'); if (go) k.v.play().catch(() => { }); show();
   };
   const show = () => {
-    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}` : 'no clip yet'; k.v.hidden = !c;
+    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? ` Only this job, not the whole lesson.${/practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}` : 'no clip yet'; k.v.hidden = !c;
     k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
   };
   const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what, c.made]));
@@ -346,7 +346,7 @@ async function poll() {
   const score = r => r == null ? 'no quiz yet' : Math.round(r * 100) + '%';
   $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || (data.progress.some(q => q.lesson === st.lesson) ? 0 : null))}` : ready ? 'resting' : `next up: ${st.title}`;
   $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
-  const j = data.job, a = j?.ago, was = !a ? '' : a.job ? `, an hour ago he was on ${a.job}` : `, ${pct(a.rate)} an hour ago${a.same ? '' : ' on another step'}`;
+  const j = data.job, a = j?.ago, was = !a ? '' : a.job ? `, an hour ago ${pct(a.rate)} on ${a.job}` : `, ${pct(a.rate)} an hour ago${a.same ? '' : ' on another step'}`;
   $('#job').textContent = !j ? '' : `${j.name}: ${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
   $('#now').hidden = $('#whole').hidden = !!j && !!on && !!ready;      // one line is enough while he's training
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
