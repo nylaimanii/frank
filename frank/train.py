@@ -36,8 +36,8 @@ QUIET = float(os.environ.get("FRANK_QUIET", .66))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
-JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "side": 8.4}
-def job_of(step): return "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "season2": 8.6, "side": 8.4}
+def job_of(step): return "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}
