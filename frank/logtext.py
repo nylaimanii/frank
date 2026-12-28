@@ -425,6 +425,16 @@ CHANGES = [
          tell="Agent A first blamed his tongue, and that was wrong. With his legs held still for only that first moment, he loses the stove in 3% instead of 29%. But he hardly ever tried quieter legs: his practice had so little variety that he couldn't find out they work.",
          did="Two copies of him practised for nine minutes. One with normal variety in all tries, the other also with a bit more in his legs. The second one passed and is his waiting brain now. We didn't make his legs quiet by hand, he learned it.", kind="testing on copies",
          before="76% of 800 new tries", after="84% of 800 new tries, and 85% of 240 with no broken rules. The other copy got to 82% in its last quiz", worked="yes"),
+    dict(id="L08-putfrontpass", short=dict(wrong="He tossed the shaker to the back of the counter.", did="Practised again with the stricter rule.", before="23%", after="81%, 83% with no broken rules", worked="yes"), lesson=8, title="the shaker stays in reach", at="dec 28, 2:04 am", frog="the real frank",
+         wrong="With the stricter rule his old brain only got 23%.",
+         tell="He passed it in about half an hour. The trainer's own quiz always uses the same 200 starts, so agent A checked him on 2,000 tries he had never seen.",
+         did="More practice from his own endings. Nothing got easier.", kind="practice",
+         before="23%", after="83% of 120 tries with no broken rules, and 81% of 2,000 new tries", worked="yes"),
+    dict(id="L08-freeplace", short=dict(wrong="We told him to put the salt right next to the pepper.", did="Now he puts it in a free place.", before="salt to pepper 25%", after="49%", worked="yes"), lesson=8, title="too close together", at="dec 28, 2:04 am", frog="the real frank",
+         wrong="On the first side, going from the salt to the pepper worked in only 25% of the tries. In 25 of 86 lost ones he knocked the salt off the counter while he reached for the pepper.",
+         tell="That was our plan, not his mistake: the salt's place was 4 cm from where the pepper usually stands.",
+         did="If the other shaker is within 8 cm, his goes to the free place furthest away. He still puts it there himself, with the same brain.", kind="a better plan",
+         before="28 of 114 tries, 25%", after="53 of 109 tries, 49%", worked="yes"),
 ]
 
 TECH = {

@@ -112,9 +112,15 @@ class GrillEnv(FrankEnv):
         return a & (self.fd.season[i, self.key // 6, np.clip(self.job - 1, 0, 1)] >= SEASONED)
 
     SPOT = np.array([[.07, .74, 0], [.155, .74, 0]]) + [0, 0, C.TOP + .038]          # where the salt and the pepper go back: left of the pan. in front of the pan there is no counter, only the floor
+    FREE = np.array([.07, .155, -.02])          # places in the front of the counter, left of the pan
+    def spots(self):
+        """where this shaker goes back: his usual place, unless the other one is standing within 8 cm of it. then the free place furthest from it. he knocked the salt down when he reached for the pepper right next to it"""
+        me = np.where(self.job == 2, 1, 0); o = np.where((self.job == 2)[:, None], self.loose(0), self.loose(1)); g = self.SPOT[me].copy()
+        near = np.linalg.norm(o[:, :2] - g[:, :2], axis=1) < .08; far = self.FREE[np.abs(self.FREE[None] - o[:, :1]).argmax(1)]; g[:, 0] = np.where(near, far, g[:, 0]); return g
+
     def look_there(self):
         """the shaker is done: he turns to where it goes back, like he turns to anything else he goes to"""
-        d = self.down(); self.target[d] = self.SPOT[np.where(self.job == 2, 1, 0), :2][d]
+        d = self.down(); self.target[d] = self.spots()[np.arange(self.n), :2][d]
 
     def other_safe(self):
         """the other shaker is still on the counter or in the pan, and not falling. twice it was already on its way down when the put-down counted"""
@@ -123,7 +129,7 @@ class GrillEnv(FrankEnv):
 
     def shaker_down(self):
         """the shaker he used: is it back on the counter, beside the pan? and how much putting it down pays so far"""
-        p = self.shaker(); go = self.SPOT[np.where(self.job == 2, 1, 0)] - p[:, :3]; out = np.linalg.norm(p[:, :2] - PAN[:2], axis=1); up = p[:, 2] - C.TOP; gap = self.chase()[3]
+        p = self.shaker(); go = self.spots()[np.arange(self.n)] - p[:, :3]; out = np.linalg.norm(p[:, :2] - PAN[:2], axis=1); up = p[:, 2] - C.TOP; gap = self.chase()[3]
         there = (out > .175) & (p[:, 1] > .66) & (up > 0) & (up < .05) & (p[:, 1] < REACH_Y) & (p[:, 0] > -.1) & self.other_safe(); side = np.clip(1 - np.linalg.norm(go[:, :2], axis=1) / .4, 0, 1)
         side = np.where(there, 1, side); low = side ** 2 * (1 - np.clip((up - .04) / .2, 0, 1))          # anywhere in the front of the counter is fine, it does not have to be exactly that spot
         return there, 40 * side + 15 * low + (there & (gap > .008)) * (10 + 80 * np.clip(gap, 0, .1))
@@ -281,7 +287,7 @@ class GrillEnv(FrankEnv):
 
     def see_spot(self):
         """the shaker is done: the same places in what he sees, now for where it goes back. all zero until then"""
-        o = np.zeros((self.n, 15)); p, q = self.shaker(), self.qpos[:, 3:7]; go = self.SPOT[np.where(self.job == 2, 1, 0)] - p[:, :3]; gap = self.chase()[3]; there = self.shaker_down()[0]
+        o = np.zeros((self.n, 15)); p, q = self.shaker(), self.qpos[:, 3:7]; go = self.spots()[np.arange(self.n)] - p[:, :3]; gap = self.chase()[3]; there = self.shaker_down()[0]
         v = np.where((self.job == 2)[:, None], self.qvel[:, 27:30], self.qvel[:, 21:24])
         o[:, 0:3] = np.clip(unturn(q, go), -.4, .4) * 5; o[:, 3] = np.clip(-go[:, 2], -.05, .2) * 10; o[:, 4] = np.clip(gap, -.02, .2) * 5; o[:, 5] = there; o[:, 6] = gap > .008
         o[:, 7:10] = unturn(q, C._turn(p[:, 3:], np.tile([0., 0, 1], (self.n, 1)))); o[:, 10:13] = np.clip(unturn(q, v), -1, 1); o[:, 13] = np.minimum(self.lies, CALM) / CALM; o[:, 14] = 1
