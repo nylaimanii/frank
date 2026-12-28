@@ -105,3 +105,5 @@ From the first five fails (tries 1, 25,686, 36,498, 45,910 and 50,604).
 
 ## The solid blade
 The trainer restarted at 5:20 am on Dec 27 with the blade fix (`e628d6a`). The first saved try after that is 704,198. Before it, the knife could slide sideways through food. When he makes good cuts again, use wins from after 704,198 and let them replace 437,807. The first good one is 712,746, it took the place of 278,998.
+
+**Where a clip may end.** Recordings made before the recorder fix (commit 8032305, and the trainer restart after it) go on for 1.8 s after a finished try with his brain switched off. In those, end the clip at the `time` event, and never show a fall or a drop that comes after it.
