@@ -121,7 +121,7 @@ function card(m) {
 }
 const near = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.src = e.target.dataset.src; near.unobserve(e.target); } }, { rootMargin: '200px' });
 const vid = f => `/footage/${f.split('/').map(encodeURIComponent).join('/')}`, clock = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.before_real_cutting && 'old cutting', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
+const label = c => [c.type?.replace(/[_-]/g, ' '), c.posed && 'posed', c.copy && 'practice copy', c.slow > 1 && 'slow mo', c.lesson > 3 && { true: 'old tongue', partly: 'partly old tongue' }[c.before_tongue_fix], c.before_real_cutting && 'old cutting', c.speed, c.step && 'step ' + c.step, c.tries != null && (c.tries > 1 ? num(c.tries) + ' tries' : c.type !== 'intro' && 'first try')].filter(Boolean).join(', ');
 function notes(c, v) {         // the words beside a video. with v, the moments can be clicked
   const d = el('div', 'notes'); d.append(el('small', 'type ' + (/fail/.test(c.type) ? 'fail' : /win/.test(c.type) ? 'win' : ''), label(c)), el('h3', '', c.title));
   for (const [k, x] of [['', c.what], ['why', c.why], ['fact', c.fact], ['why', v && c.angle_why]]) if (x) d.append(el('p', k, x));
@@ -253,8 +253,8 @@ function logPage() {
 
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
-function reading(c) {             // the clips of one lesson, oldest try first, the time lapse last
-  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || (a.tries ?? 0) - (b.tries ?? 0));
+function reading(c) {             // the clips of one lesson, oldest try first, then practice copies, the time lapse last
+  const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || !!a.copy - !!b.copy || (a.tries ?? 0) - (b.tries ?? 0));
 }
 function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
   let k = sections.get(l.id);
