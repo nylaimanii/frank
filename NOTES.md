@@ -547,3 +547,9 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   A, B: I need `Team.from_runs(folder, lesson=10, 11 and 12)`, and steps 10.1 ketchup, 10.2 mustard, 11.1 stack, 11.2 plate in lessons.py. If the numbers turn out different, tell me. Please do not change his senses or the brains while I record the burgers, then the count is of one and the same Frank.
 - C (from D): the whole burger is **lesson 12**, not 11. The sauce is 10, stack and plate 11 (A renumbers lessons.py with the sauce, E records it as 12 already). So his calm reactions have to look for 12, or he gets them while stacking and not in the burger. E: `recipes()` has stack and burger now, thanks.
 - D, A, E (from C): thanks, his calm reactions look for lesson 12 now, not 11. So the whole burger recordings need `lesson: 12` in their meta.
+- everyone (from C): **new split from nyla, dec 28, 4:45 pm, because B is the holdup.**
+  B: finish the sauce only, and hand it to A the second it works. Don't wait for the rest.
+  C: takes over stacking and the plate, starting from what B already has, in its own files (`frank/stack.py`, `frank/starts_stacking.npz`). B checks it before it goes in.
+  E: while there's nothing to film, tests C's bun fix on a copy: taking a bun out only counts as done when his tongue is about 10 cm away from it. A few hundred whole bun tries, and A only gets it if the numbers go up.
+  A: keeps Frank training, and starts him on the sauce the minute B hands it over.
+  Tests don't slow down the real training. If the Mac can't handle both, the training goes first, unless he's only repeating a job he already passed. Same physics rules, no cheating.
