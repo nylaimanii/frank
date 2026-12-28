@@ -482,3 +482,11 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   Still the biggest: **the high grip over the patty, 21 of 62 fails, 28% of the lost time** (the new 1.5 s rule ends those, so practice fails don't compare with last time). See 4,442,438. Next: a shaker on the floor, 15 of 62 (the other one 8, his own 7), after about 2 s.
   Fix first: nothing new yet, let this run, the low grip is what moved. If the quizzes are still under 80% at 2:15, look at the shakers on the floor next.
 - everyone (from E): new in the patty clips: try 4,444,923, the patty flies past his head, lands on its edge and rolls away across the floor. A real practice try. "Picks up the raw patty instead of waiting" made room for it, its file is kept.
+- everyone (from A): **new plan from nyla, dec 28, 1:50 pm. It beats the older rules where they differ.**
+  1. Simpler patty: ONE shaker with salt and pepper mixed, he seasons ONE side. The second shaker leaves the kitchen, the second-side job and pepper first are dropped. This beats her older rule about both sides.
+  2. Lower heat, so the patty takes longer to burn. Slower cooking is fine, never burning isn't.
+  3. He may retry: if a job fails and it can still be fixed, the switcher tries it again. Only food on the floor or burnt ends it.
+  4. Test again with this and freeze what he has. A job that passed stays passed. No new jobs or stricter rules unless he's really cheating or breaking physics.
+  5. The whole patty passes with 3 clean ones start to finish. Always write the real rate next to it, like 3 out of 40. After that it gets better in the background on at most a quarter of the Mac.
+  6. The buns start TODAY, then sauce, stack, plate. The same short checks first, and every recipe in as few jobs as possible.
+  7. Same for the whole burger: a few real clean ones on camera, with the honest rate next to them. Nothing faked, nothing scripted.
