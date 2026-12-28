@@ -88,10 +88,10 @@ class Cooking(unittest.TestCase):
         self.assertAlmostEqual(f.patty[0, 1], 1, 1); self.assertTrue(f.frame()["flipped"]); self.assertAlmostEqual(f.frame()["patty"], 1, 1)
 
     def test_lower_heat(self):
-        """HEAT slows only the patty, and it still burns"""
+        """HEAT slows the patty and the buns, it's the same stove. both still burn"""
         try:
             C.HEAT = .5; f = self.hot(); self.cook(f, COOK, {"patty": in_pan("patty")}); self.assertAlmostEqual(f.patty[0, 0], .5, 1); self.cook(f, 2 * COOK, {"patty": in_pan("patty")}); self.assertGreater(f.patty[0, 0], 1.4)
-            f = self.hot(); self.cook(f, C.TOAST, {"bottom": in_pan("bottom", DOWN)}); self.assertAlmostEqual(f.toast[0, 0], 1, 1)
+            f = self.hot(); self.cook(f, C.TOAST, {"bottom": in_pan("bottom", DOWN)}); self.assertAlmostEqual(f.toast[0, 0], .5, 1); self.cook(f, 2 * C.TOAST, {"bottom": in_pan("bottom", DOWN)}); self.assertGreater(f.toast[0, 0], 1.4)
         finally: C.HEAT = .5
 
     def test_time_to_season_and_melt(self):

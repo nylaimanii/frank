@@ -298,6 +298,7 @@ export function makeKitchen() {
       else if (it.parts?.some((p, i) => P[`${name}_${i}`])) { put(it.group, [0, 0, 0]); it.parts.forEach((p, i) => { const d = P[`${name}_${i}`]; p.visible = !!d; if (d) loose.push([p, d]); }); }
     }
     both = !P.pepper && (!!P.salt || (run.meta?.lesson ?? 0) >= 9); plain.visible = !both; mixed.visible = both; if (both) items.pepper.group.visible = false;      // one shaker for salt and pepper. older runs keep their two
+    pan.rotation.z = (run.meta?.lesson ?? 0) >= 9 ? 1.2 : 0;      // the buns lie right of the pan, so its handle points to the back. the handle is only drawn, nothing may go through it
     jr.scale.z = P.jar ? 1 : 1.27;       // the loose jar from objects.py is shorter than the one that stands still
     door.quaternion.identity(); kn.quaternion.identity(); kn2.forEach(k => k.quaternion.identity());
     for (const [name, o] of [['fridge_door', door], ['knife', kn], ['knob', kn2[0]]]) if (P[name]) hung.push([o, P[name]]);

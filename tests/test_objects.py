@@ -346,5 +346,17 @@ class Loose(unittest.TestCase):
         self.assertLess(np.linalg.norm(d.qpos[p:p + 3] - start), .05); self.assertLess(np.abs(d.qvel[v:v + 6]).max(), .01)
 
 
+class Buns(unittest.TestCase):
+    def test_planner(self):
+        """stove, bottom in, wait, out, top in, wait, out. only from where things are, so a job that failed comes again"""
+        from frank.buns import BunEnv, SPOTS, HALF, DOWN
+        e = BunEnv(1, 9, 20, seed=0, threads=1); s = e.s[0]; f = e.fd; job = lambda: tuple(int(x[0]) for x in e.next())
+        def put(k, xy, z, q): a = 1 + 36 + 7 * k; s[a:a + 2] = xy; s[a + 2] = z + HALF[k]; s[a + 3:a + 7] = q
+        side = lambda k, q=None: put(k, SPOTS[k], C.TOP + .005, DOWN[k] if q is None else q); pan = lambda k, q=None: put(k, C.PAN[:2], C.PAN[2], DOWN[k] if q is None else q)
+        side(0); side(1); self.assertEqual(job(), (0, 0, 0)); f.stove[:] = True; self.assertEqual(job(), (4, 0, 0)); pan(0); self.assertEqual(job(), (5, 0, 0)); pan(0, DOWN[1]); self.assertEqual(job(), (4, 0, 0))      # upside down: again
+        pan(0); f.toast[0, 0] = .7; self.assertEqual(job(), (4, 0, 1)); side(0); self.assertEqual(job(), (4, 1, 0)); pan(1); self.assertEqual(job()[0], 5); f.toast[0, 1] = 1; self.assertEqual(job(), (4, 1, 1)); e.busy_with[:] = -1; e.plan(); self.assertFalse(e.good_[0])
+        side(1); e.plan(); self.assertTrue(e.good_[0]); f.toast[0, 0] = 1.5; e.plan(); self.assertFalse(e.good_[0])
+
+
 ITEMS_LIFT = ["bottom", "top", "ketchup", "mustard", "salt", "pepper", "cheese", "patty"]
 if __name__ == "__main__": unittest.main()

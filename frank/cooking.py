@@ -129,7 +129,7 @@ def fixed_xml(names=tuple(FIXED)):
 # ---- cooking. seconds are toy seconds, so a try doesn't take all day
 PAN_HEATS, PAN_COOLS = 2., 10.
 COOK, TOAST, MELT = 16., 8., 4.        # seconds on a hot pan to be perfect. twice that and it's burnt. the patty is slow so he has time to season and add cheese
-HEAT = .5                              # how fast the patty cooks and burns. lower = more time for him, but it still burns if he leaves it there
+HEAT = .5                              # how fast the patty cooks and the buns toast, and burn. lower = more time for him, but it still burns if he leaves it there
 SHAKE, SQUIRT = .5, .5                 # seasoning a second when shaken properly, seconds of spilling that ruins the plate
 SAUCE_R, BLOB = .050, .020             # how far out sauce counts, how fat a line of it is. wide nozzle, a frog can't draw thin lines
 _u = np.linspace(-1, 1, 11)
@@ -222,7 +222,7 @@ class Food:
             if name in pose:
                 p, q = pose[name]; cut_down = _up(q) * (-1, 1)[k] > .8
                 on = self._in_pan(p, ITEMS[name]["size"][1]) & cut_down
-                self._cook(self.toast, np.full(self.n, k), on * fire * dt / TOAST)
+                self._cook(self.toast, np.full(self.n, k), on * fire * HEAT * dt / TOAST)
         for k, v in (squeeze or {}).items(): self._sauce(dt, k, np.asarray(v, float))
         self.juice = [[] for _ in range(self.n)]; was = {k: v.copy() for k, v in self.cuts.items()}
         for k, v in (cuts or {}).items(): self.cuts[k] |= np.asarray(v, bool)

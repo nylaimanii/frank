@@ -36,8 +36,9 @@ QUIET = float(os.environ.get("FRANK_QUIET", .66))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
-JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "stove": 8.7, "first": 8.8, "side": 8.4}      # first: seasoning when he has just walked up. the biggest hole in the whole lesson, so it goes before the last one. dec 28: the second side is gone, he seasons one side
-def job_of(step): return "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else "first" if step == 8.8 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "stove": 8.7, "first": 8.8, "side": 8.4}
+JOBS_IN = {8: JOB_STEP, 9: {"bun_in": 9.1, "bun_out": 9.2}}; JOB_STEP = {**JOB_STEP, **JOBS_IN[9]}      # which jobs are new in which lesson. the buns also use his stove, waiting and walking brains      # first: seasoning when he has just walked up. the biggest hole in the whole lesson, so it goes before the last one. dec 28: the second side is gone, he seasons one side
+def job_of(step): return "bun_in" if step == 9.1 else "bun_out" if step == 9.2 else "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else "first" if step == 8.8 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}
@@ -101,6 +102,10 @@ def main():
         if (RUNS / "go_back.pt").exists():         # put an older brain here to go back to it once. the counts of steps and tries go on, he really did those
             ck = torch.load(RUNS / "go_back.pt", weights_only=True); grow(ck, brain); brain.load_state_dict(ck["brain"]); opt.load_state_dict(ck["opt"])
             (RUNS / "go_back.pt").rename(RUNS / "went_back.pt"); print(f"went back to his brain from {ck['steps']:,} steps", flush=True)
+    if (RUNS / "passed_lesson.json").exists():          # nyla, dec 28: a whole recipe passes with 3 clean ones on camera, not with a quiz of 200. {"lesson": 8, "why": "10 clean of 20"}
+        d = json.loads((RUNS / "passed_lesson.json").read_text())
+        if d["lesson"] == lesson: passed.append(lesson); shutil.copy(SAVE, RUNS / f"brain_L{lesson}_passed.pt"); lesson += 1; print(f"passed lesson {d['lesson']}: {d['why']}", flush=True)
+        (RUNS / "passed_lesson.json").rename(RUNS / f"passed_lesson_{d['lesson']}.json")
     if args.lesson: lesson = args.lesson
     if not BY_ID[lesson]["ready"] and not args.lesson:
         print(f"lesson {lesson} ({BY_ID[lesson]['title']}) isn't built yet, so frank is waiting", flush=True); return
@@ -113,7 +118,7 @@ def main():
 
     def status(**kw):
         tmp = RUNS / "status.tmp"
-        tmp.write_text(json.dumps(dict(lesson=lesson, title=BY_ID[lesson]["title"], **({"job": job_of(step) or "patty"} if lesson == 8 else {}), steps=steps, attempts=attempts,
+        tmp.write_text(json.dumps(dict(lesson=lesson, title=BY_ID[lesson]["title"], **({"job": job_of(step) or "patty"} if lesson in JOBS_IN else {}), steps=steps, attempts=attempts,
                                        passed=passed, updated=time.time(), **kw)))
         tmp.rename(RUNS / "status.json")
 
@@ -125,7 +130,7 @@ def main():
 
     def note(what, **kw):
         """everything about steps, best versions and going back, for the log"""
-        with open(RUNS / "steps.jsonl", "a") as f: f.write(json.dumps(dict(what=what, lesson=lesson, **({"job": job_of(step) or "patty"} if lesson == 8 else {}), step=step, steps=steps, attempts=attempts, t=time.time(), **kw)) + "\n")
+        with open(RUNS / "steps.jsonl", "a") as f: f.write(json.dumps(dict(what=what, lesson=lesson, **({"job": job_of(step) or "patty"} if lesson in JOBS_IN else {}), step=step, steps=steps, attempts=attempts, t=time.time(), **kw)) + "\n")
         print(f"  {what} {kw}", flush=True)
 
     def scores():
@@ -154,10 +159,10 @@ def main():
     def classroom():
         try: extra = json.loads((RUNS / "extra.json").read_text())      # {"5": .25} = a quarter of the frogs practise lesson 5 again
         except (OSError, ValueError): extra = None
-        if lesson == 8 and team(): extra = {"3": 0}      # his other brains are frozen, so there's nothing to review: all of them practise this one job
+        if lesson in JOBS_IN and team(): extra = {"3": 0}      # his other brains are frozen, so there's nothing to review: all of them practise this one job
         elif extra and lesson > 7: extra.setdefault(str(lesson - 1), .1)      # the lesson he just passed is the one he'd forget first
         plan = {}; recorder.STEP = None
-        from .grill import GrillEnv; GrillEnv.alone = lesson == 8 and bool(team())
+        from .grill import GrillEnv; GrillEnv.alone = lesson in JOBS_IN and bool(team())
         if lesson in STEPS and (RUNS / "step.json").exists():
             p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p.get("foods"))
         return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra, **plan,
@@ -248,7 +253,7 @@ def main():
         if it % 60 == 0:
             if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
                 r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
-                job = job_of(step) if lesson == 8 and team() else None
+                job = job_of(step) if lesson in JOBS_IN and team() else None
                 if job and step == JOB_STEP[job] and not team().get(job, {}).get("frozen"):       # one brain per job. this one only counts with two quizzes, the second one 1,000 more tries, every start nudged a little, and no broken rules, then it's frozen and the next job starts from the best brain for it
                     if r >= PASS_STEP and test(brain, lesson, 1000, 1000 + int(time.time()) % 100000, step, nudge=.1)[0] >= PASS_STEP:
                         from .rules import honest
@@ -259,7 +264,7 @@ def main():
                             t = team(); shutil.copy(SAVE, RUNS / "team" / f"{job}.pt"); t[job] = dict(file=f"{job}.pt", rate=round(float(r), 3), clean=round(float(clean), 3), steps=steps, attempts=attempts, t=time.time(), frozen=True)
                             (RUNS / "team" / "team.tmp").write_text(json.dumps(t, indent=1)); (RUNS / "team" / "team.tmp").rename(RUNS / "team" / "team.json")
                             note("passed the job", rate=round(float(r), 3), clean=round(float(clean), 3)); tell(f"frank passed a job: {job}. {r:.0%} of 200 tries, {clean:.0%} with no broken rules. that brain is frozen now.", key=f"job-{job}")
-                            nxt = next((j for j in JOB_STEP if not t.get(j, {}).get("frozen")), None)
+                            nxt = next((j for j in JOBS_IN[lesson] if not t.get(j, {}).get("frozen")), None)
                             if nxt:
                                 (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=JOB_STEP[nxt]))); shutil.copy(RUNS / "team" / t[nxt].get("start", t[nxt]["file"]), RUNS / "go_back.pt"); print(f"next job: {nxt}", flush=True); return
                             print("every job passed. next: all of them one after another", flush=True)
@@ -268,13 +273,13 @@ def main():
                     (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=next_step(lesson, step)))); step, last = read_step(), None; env = classroom()
                 if it % 180: continue
             who = brain
-            if lesson == 8 and team():       # the whole lesson is done by all his brains together, the one he's training included
+            if lesson in JOBS_IN and team():       # the whole lesson is done by all his brains together, the one he's training included
                 from .team import Team
-                who = Team.from_runs()
+                who = Team.from_runs(lesson=lesson)
                 if job_of(step): who.brains[{"side": "cheese", "first": "season"}.get(job_of(step), job_of(step))] = brain
             rate, calm = test(who, lesson, QUIZ); whole = rate
             kept = {}
-            if lesson > 3 and it % 180 == 0 and not (lesson == 8 and team()):      # does he still know the old lessons?
+            if lesson > 3 and it % 180 == 0 and not (lesson in JOBS_IN and team()):      # does he still know the old lessons?
                 with ThreadPoolExecutor(4) as pool: old = dict(zip(range(3, lesson), pool.map(lambda l: round(test(brain, l, 100, 4321)[0], 3), range(3, lesson))))
                 kept = dict(kept=old[3], old=old); print("  still knows " + ", ".join(f"lesson {l}: {v:.0%}" for l, v in old.items()), flush=True)
             with open(RUNS / "progress.jsonl", "a") as f:
