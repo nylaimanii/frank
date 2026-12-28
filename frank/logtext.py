@@ -455,6 +455,11 @@ CHANGES = [
          tell="Close to the bar he kept shaking himself off his best: 78%, then 71% a few minutes later.",
          did="A copy went on from his best brain with much smaller learning steps for 8 minutes. That brain is the one that's frozen now. One check of 240 tries gave 79%, so agent A ran one last test of 1,000, decided before: 83%, no broken rules. Medium steps did not win (74%). From now on the last quiz of every job is 1,000 new tries.", kind="a stricter quiz",
          before="78% of 2,000 new tries", after="81% of 2,000 new tries", worked="yes"),
+    dict(id="L08-season2-apart", short=dict(wrong="The second side was flat because the shakers stood too close together.", did="He practises it from how the new shaker job really ends.", before="46%", after="68% with the same brain", worked="yes"), lesson=8, title="the second side, with space", at="dec 28, 4:25 am", frog="the real frank",
+         wrong="Seasoning the second side was stuck at 38 to 50%.",
+         tell="Agent B ran the jobs in a row again, with the new way of putting the shaker down. Without any extra practice the same brain got much better, because nothing stands in its way anymore.",
+         did="New practice starts, taken from those real endings, shakers typically 14 cm apart. The quiz uses them too. It is easier now because his own shaker job got better, not because the rule changed. The old and new numbers can't be compared as learning.", kind="better starting positions",
+         before="46% and 47% of 400 new tries each", after="69% of 1,000 new tries, the same brain", worked="yes"),
 ]
 
 TECH = {
