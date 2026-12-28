@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TEAM, OUT = ROOT / "runs" / "team", ROOT / "runs" / "jobs"
-STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8), "bun_in": (9, 9.1), "bun_out": (9, 9.2)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
 N, SEED, ENV = 20, 5000, None
 
 
@@ -23,6 +23,7 @@ def one(a):
     from frank import recorder; from frank.lessons import BY_ID, STEPS; from frank.rules import Watch; from frank.team import Team, load
     whole = job == "whole"; lesson, step = (8, None) if whole else STEP[job]; recorder.STEP = None if whole else STEPS[lesson][step]; brain = Team.from_runs(Path(file)) if whole else load(file); real, seen = ENV or recorder.Env, {}; globals()['ENV'] = real
     def watched(*x, **y):
+        if not whole: y.setdefault("small", STEPS[lesson][step]["level"])      # the recorder only passes the step on for some lessons
         e = real(*x, **y)
         if whole: e.film = False; e.reset(np.arange(1))      # for films he always starts in the same spot, then every whole try is the same one. the quiz's own random starts, in the filmed kitchen
         w = Watch(e); go, over = e.step, [False]; seen["w"] = w; seen["good"] = False
@@ -35,7 +36,7 @@ def one(a):
         e.step = step_; return e
     recorder.Env = watched
     run = recorder.play(brain, lesson, BY_ID[lesson].get("seconds", 10), SEED + k)
-    m = recorder._meta(run, lesson, 0, 0, "the whole patty, a different brain for every job" if whole else "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=sha(file), seed=SEED + k)
+    m = recorder._meta(run, lesson, 0, 0, "the whole patty, a different brain for every job" if whole else "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update({} if whole else dict(step=STEPS[lesson][step]["name"])); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=sha(file), seed=SEED + k)
     if whole: m["stove"] = seen["knob"].log
     if job == "wait": m["patty_up"], m["patty_moved"] = patty_moved(run, m["events"][-1]["t"])
     recorder._write(f"jobs/{job}_{k:02d}", m, run); return m
