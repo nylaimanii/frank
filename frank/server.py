@@ -57,7 +57,9 @@ def need(st):
     told = notify.told()
     a = next((a for a in reversed(rows(RUNS / "alerts.jsonl")) if a.get("needs_you")), None)
     if not a or a["t"] <= told.get("_ok", 0) or ("key" in a and a["key"] not in told): return None
-    if a.get("key") == "stuck 8" and (p := jobs.patties()) and p["t"]: return None      # the patty passed on 3 clean ones, the trainer doesn't know that rule
+    if m := re.match(r"stuck[ -](\d+)$", a.get("key") or ""):      # the trainer only sees the old 80% rule. a recipe with 3 clean ones is passed, and so is a job he only keeps practising
+        p = (jobs.recipes()).get(int(m[1])); j = job()
+        if p and p["t"] or j and j["done"]: return None
     # he moved on by himself
     if st and (a.get("key") == "crash" or "isn't built yet" in a["text"]) and st["updated"] > a["t"] + 60: return None
     return a

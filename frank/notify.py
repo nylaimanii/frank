@@ -62,7 +62,7 @@ def clear(*keys):
 WORDS = {1: ("walk", "walking"), 2: ("stay in the kitchen", "staying in the kitchen"), 3: ("find everything", "finding things"),
          4: ("grab things", "grabbing things"), 5: ("open things", "opening things"), 6: ("turn on the stove", "the stove"),
          7: ("use a knife", "the knife"), 8: ("cook a patty", "the patty"), 9: ("toast buns", "the buns"),
-         10: ("stack a burger", "stacking the burger"), 11: ("make a whole burger", "the whole burger"), 12: ("cook calmly", "staying calm")}
+         10: ("do the sauce", "the sauce"), 11: ("stack a burger", "stacking the burger"), 12: ("make a whole burger", "the whole burger"), 13: ("cook calmly", "staying calm")}
 LINES = {
     "passed": [
         "frank can {can} now. took him {n} tries. proud, i guess.",
@@ -184,7 +184,7 @@ def _log(text, needs_you, key):
 
 
 # how a text says each job
-JOB_WORDS = dict(season="seasoning", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting", side="the side cheese", season2="the other side", stove="the stove", flip="the flip", cheese="the cheese", buns="the buns", bun_in="putting the buns in", bun_out="taking the buns out", sauce="the sauce", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
+JOB_WORDS = dict(season="seasoning", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting", side="the side cheese", season2="the other side", stove="the stove", flip="the flip", cheese="the cheese", buns="the buns", bun_in="putting the buns in", bun_out="taking the buns out", sauce="the sauce", ketchup="the ketchup", mustard="the mustard", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
 
 
 def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None, called=None, n=None, good=None):

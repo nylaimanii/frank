@@ -254,7 +254,7 @@ function logPage() {
 // ---- what nyla reads while she records. every word and number comes from frank's log and clips.json
 const sections = new Map(), top = el('p', 'sum', "frank time adds up all the copies practicing at once. real time is only the training, not the waiting.");
 const whole = x => !/a whole patty|start to finish/.test(x.group ?? '') ? 0 : /old recipe/.test(x.group) ? 1 : 2;      // all his jobs in a row, so it comes after them
-const cooking = ['season', 'first', 'putdown', 'stove', 'wait', 'flip', 'season2', 'cheese', 'side', 'buns', 'bun_in', 'bun_out', 'sauce', 'stack', 'plate'];
+const cooking = ['season', 'first', 'putdown', 'stove', 'wait', 'flip', 'season2', 'cheese', 'side', 'buns', 'bun_in', 'bun_out', 'ketchup', 'mustard', 'sauce', 'stack', 'plate'];
 function reading(c) {             // the clips of one lesson, oldest try first, then the jobs he passed, then practice copies, the time lapse last
   const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || whole(a) - whole(b) || !!a.copy - !!b.copy || cooking.indexOf(a.job_passed) - cooking.indexOf(b.job_passed) || (a.tries ?? 0) - (b.tries ?? 0));
 }
@@ -350,7 +350,7 @@ async function poll() {
   $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || (data.progress.some(q => q.lesson === st.lesson) ? 0 : null))}` : ready ? 'resting' : `next up: ${st.title}`;
   $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
   const j = data.job, a = j?.ago, was = !a ? '' : a.job ? `, an hour ago ${pct(a.rate)} on ${a.job}` : `, ${pct(a.rate)} an hour ago${a.same ? '' : ' on another step'}`;
-  $('#job').textContent = !j ? '' : `${j.name}: ${j.done ? 'passed, ' : ''}${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.whole && j.part ? `whole patty: ${j.whole.t ? 'passed, ' : ''}${j.whole.clean} clean out of ${j.whole.tries}. ` : ''}${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
+  $('#job').textContent = !j ? '' : `${j.name}: ${j.done ? 'passed, ' : ''}${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${j.done ? j.next ? `, keeps practicing until ${j.next} is ready` : '' : was}. ${j.whole && j.part ? `whole patty: ${j.whole.t ? 'passed, ' : ''}${j.whole.clean} clean out of ${j.whole.tries}. ` : ''}${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
   $('#now').hidden = $('#whole').hidden = !!j && !!on && !!ready;      // one line is enough while he's training
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;
