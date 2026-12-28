@@ -120,12 +120,13 @@ class GrillEnv(FrankEnv):
         i = np.arange(self.n); a = np.isin(self.job, (1, 2)) & (self.level > 8) & (self.level != 8.6)
         return a & (self.fd.season[i, self.key // 6, np.clip(self.job - 1, 0, 1)] >= SEASONED)
 
-    SPOT = np.array([[.07, .74, 0], [.155, .74, 0]]) + [0, 0, C.TOP + .038]          # where the salt and the pepper go back: left of the pan. in front of the pan there is no counter, only the floor
-    FREE = np.array([.07, .155, -.02])          # places in the front of the counter, left of the pan
+    SPOT = np.array([[-.02, .74, 0], [.155, .74, 0]]) + [0, 0, C.TOP + .038]          # where the salt and the pepper go back: left of the pan. in front of the pan there is no counter, only the floor
+    FREE = np.linspace(-.07, .165, 24); APART = .12          # places in the front of the counter, left of the pan. and how far apart the two shakers have to stand: 8 cm apart he seasons the second side in 47%, 14 cm apart in 62%, because he knocks the other one over when he reaches for his
+    def other(self): return np.where((self.job == 2)[:, None], self.loose(0), self.loose(1))
     def spots(self):
-        """where this shaker goes back: his usual place, unless the other one is standing within 8 cm of it. then the free place furthest from it. he knocked the salt down when he reached for the pepper right next to it"""
-        me = np.where(self.job == 2, 1, 0); o = np.where((self.job == 2)[:, None], self.loose(0), self.loose(1)); g = self.SPOT[me].copy()
-        near = np.linalg.norm(o[:, :2] - g[:, :2], axis=1) < .08; far = self.FREE[np.abs(self.FREE[None] - o[:, :1]).argmax(1)]; g[:, 0] = np.where(near, far, g[:, 0]); return g
+        """where this shaker goes back: his usual place, unless the other one is too close to it. then the free place furthest from it"""
+        me = np.where(self.job == 2, 1, 0); o = self.other(); g = self.SPOT[me].copy()
+        near = np.linalg.norm(o[:, :2] - g[:, :2], axis=1) < self.APART + .02; far = self.FREE[np.abs(self.FREE[None] - o[:, :1]).argmax(1)]; g[:, 0] = np.where(near, far, g[:, 0]); return g
 
     def look_there(self):
         """the shaker is done: he turns to where it goes back, like he turns to anything else he goes to"""
@@ -144,7 +145,7 @@ class GrillEnv(FrankEnv):
     def shaker_down(self):
         """the shaker he used: is it back on the counter, beside the pan? and how much putting it down pays so far"""
         p = self.shaker(); go = self.spots()[np.arange(self.n)] - p[:, :3]; out = np.linalg.norm(p[:, :2] - PAN[:2], axis=1); up = p[:, 2] - C.TOP; gap = self.chase()[3]
-        there = (out > .175) & (p[:, 1] > .66) & (up > 0) & (up < .05) & (p[:, 1] < REACH_Y) & (p[:, 0] > -.1) & self.other_safe(); side = np.clip(1 - np.linalg.norm(go[:, :2], axis=1) / .4, 0, 1)
+        there = (out > .175) & (p[:, 1] > .66) & (up > 0) & (up < .05) & (p[:, 1] < REACH_Y) & (p[:, 0] > -.1) & (np.linalg.norm((p - self.other())[:, :2], axis=1) > self.APART) & self.other_safe(); side = np.clip(1 - np.linalg.norm(go[:, :2], axis=1) / .4, 0, 1)
         side = np.where(there, 1, side); low = side ** 2 * (1 - np.clip((up - .04) / .2, 0, 1))          # anywhere in the front of the counter is fine, it does not have to be exactly that spot
         return there, 40 * side + 15 * low + (there & (gap > .008)) * (10 + 80 * np.clip(gap, 0, .1))
 
@@ -223,6 +224,13 @@ class GrillEnv(FrankEnv):
             elif self.rng.random() < self.practice: self.partway(e)
         f.stove[i] = self.qpos[i, 21] > .8; f.lit[i] |= f.stove[i]
 
+    fine_ = None
+    def put_fine(self):
+        """practice starts where he just let go: only the ones where the shaker lies in a good place, the others can't be won anymore. from further back all of them"""
+        if self.fine_ is None:
+            z = self.poses; q = z["put"][:, 1:]; d = np.linalg.norm(q[:, 22:24] - q[:, 29:31], axis=1); y = np.where(z["put_job"] == 2, q[:, 30], q[:, 23]); self.fine_ = (z["put_k"] > 6) | (d > self.APART) & (y < REACH_Y)
+        return self.fine_
+
     def partway(self, e, kind=None):
         """one try that starts in the middle. the food gets the values it would have had by then"""
         r, f, z = self.rng, self.fd, self.poses; self.eased[e] = True
@@ -232,7 +240,7 @@ class GrillEnv(FrankEnv):
                 s, job, food = self.oops[0][r.integers(len(self.oops[0]))]; self.s[e] = s; self.mid[e] = job; self.way[2][e] = -1
                 for q in self.KEEP: getattr(f, q)[e] = food[q]
                 return
-            K = z["put_k"]; j = r.choice(np.flatnonzero(K <= self.way[1])); self.way[2][e] = K[j]; self.s[e] = z["put"][j]; self.mid[e] = z["put_job"][j]
+            K = z["put_k"]; j = r.choice(np.flatnonzero((K <= self.way[1]) & self.put_fine())); self.way[2][e] = K[j]; self.s[e] = z["put"][j]; self.mid[e] = z["put_job"][j]
             for q in self.KEEP: getattr(f, q)[e] = z["put|" + q][j]
             return
         if kind == "knob_ends":                      # right where his other jobs ended, half on, half off. practice: first with his tongue still close to the knob, then further from the turning

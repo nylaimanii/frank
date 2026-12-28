@@ -435,6 +435,16 @@ CHANGES = [
          tell="That was our plan, not his mistake: the salt's place was 4 cm from where the pepper usually stands.",
          did="If the other shaker is within 8 cm, his goes to the free place furthest away. He still puts it there himself, with the same brain.", kind="a better plan",
          before="28 of 114 tries, 25%", after="53 of 109 tries, 49%", worked="yes"),
+    dict(id="L08-season2", short=dict(wrong="After the flip he can't season the second side.", did="The second side is its own job, and it only counts if he leaves the other shaker in reach.", before="45% (39 to 45% by the stricter rule)", after="43%", worked="not yet"), lesson=8, title="the second side", at="dec 28, 3:06 am", frog="the real frank and a copy",
+         wrong="Going from the flip to a seasoned second side hardly ever works. While he does the salt, he pushes the pepper away or knocks it off the counter.",
+         tell="Agent A first tested from old starting positions and got 1%, which was far too gloomy. From his real endings of now, both shakers get done in 19% of the tries, and in 23% with the stove switched off by script.",
+         did="Its own job with its own brain, starting from real flip endings. Then the stricter rule. More variety in his legs, which had worked for waiting, made it worse here: a copy got 29% on new tries, he got 43%.", kind="a new job",
+         before="45% by the first rule. By the stricter one the brain he went on with had 32% of 600 new tries", after="43% of 600 new tries, and then he stayed flat", worked="not yet"),
+    dict(id="L08-apart", short=dict(wrong="The two shakers stand too close together.", did="He has to put them more than 12 cm apart.", before="61%", after="not measured yet", worked="not checked yet"), lesson=8, title="give the shakers some space", at="dec 28, 3:06 am", frog="the real frank",
+         wrong="The second side stayed flat at about 43%. When he reaches for one shaker he knocks the other one over.",
+         tell="Agent B moved the other shaker away by script, and the same brain went from about 55 to 72%.",
+         did="Putting the shaker down only counts more than 12 cm from the other one. So he has to pass that job a third time. A job now also needs 400 tries he has never seen, because the quiz with the same 200 starts could pass a lucky brain.", kind="a harder rule",
+         before="61% by the new rule", after="not measured yet", worked="not checked yet"),
 ]
 
 TECH = {
