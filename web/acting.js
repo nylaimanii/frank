@@ -217,12 +217,12 @@ export function act(run, past = {}) {
     if (end && end.type !== 'out') {
       const z = (d, i) => spot(d)(i)[2], up = i => { const [, x, y] = run.quat[i][0]; return 1 - 2 * (x * x + y * y); }, t = Math.min(letGo(end.t, stop), end.t + .6), j = at(t + .5), k0 = at(end.t);
       const sees = g => { const [d, y] = see(j, g(j)); return d < 1.3 && Math.abs(y) < 2.3; }, f = food[Math.min(k0 + 2, food.length - 1)], most = v => Math.max(0, ...(v ?? []).flat());
-      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).sort(([a]) => a === 'patty' ? -1 : 0)[0];
+      const lost = Object.entries(props).filter(([k, d]) => /^(patty|cheese|salt|pepper|tomato|lettuce|pickle|top|bottom)/.test(k) && z(d, n - 1) < .12 && z(d, at(end.t - 1.2)) > .3).filter(([k]) => !won || !/^(salt|pepper)/.test(k)).sort(([a]) => a === 'patty' ? -1 : 0)[0];      // it's seasoned. where the shaker went isn't his problem
       const ruined = !lost && !won && props.patty && f && (most(f.patty_sides) >= 1.38 || most(f.season) >= 1.38), g = lost ? spot(lost[1]) : ruined ? spot(props.patty) : null;
       const clear = () => { for (const l of [beats, nods]) for (let i = l.length; i--;) if (l[i] >= end.t) l.splice(i, 1); for (let i = slowly.length; i--;) if (Math.max(...slowly[i]) >= end.t) slowly.splice(i, 1); looks.fill(0, k0); aims.fill(undefined, k0); };
       if (up(j) > .3 && up(n - 1) > .3) {
         if (g && stop - t > 1.2 && mood[at(t + .6)] !== 'sad' && sees(g) && (won || ruined || lost[0] === 'patty' || mood[at(t + .6)] !== 'focus' && deal(0, 1, 0, 1, 0, 0, 1))) {
-          const m = t + (ruined ? .95 : 1.15), long = stop - m < .55 || deal(1, 0, 1, 0);      // sometimes he can't take his eyes off it at all
+          const m = t + (behind(t + .9) ? .8 : ruined ? .95 : 1.15), long = stop - m < .55 || !behind(m) && deal(1, 0, 1, 0);      // sometimes he can't take his eyes off it at all
           clear(); put(end.t, t + .4, 'freeze'); put(t + .4, long ? stop : m, ruined ? 'watch' : 'loss'); aims.fill(g, at(t), long ? n : at(m)); if (!long) { put(m, stop, 'stare'); slowly.push([m, m + .4]); }
         } else if (won && lost) { clear(); put(end.t, stop, 'focus'); }                // it counted, but now it's on the floor. nothing to be smug about
       } else if (won) { clear(); let i = k0; while (i < n && up(i) > .3) i++; put(end.t, i * dt, 'panic', .6); put(i * dt, stop, 'dizzy'); }      // it worked, and then he fell over
