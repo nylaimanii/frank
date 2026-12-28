@@ -246,6 +246,11 @@ class GrillEnv(FrankEnv):
             K = z["put_k"]; j = r.choice(np.flatnonzero((K <= self.way[1]) & self.put_fine())); self.way[2][e] = K[j]; self.s[e] = z["put"][j]; self.mid[e] = z["put_job"][j]
             for q in self.KEEP: getattr(f, q)[e] = z["put|" + q][j]
             return
+        real = {5: "flip_real", 8.2: "put_real"}.get(self.small) if self.level[e] == self.small else None
+        if real and real in z and (not self.practice or self.small == 8.2 or r.random() < .5):       # right where his own job before it ended in the real lesson, with the food as it was. quizzes: starts he never practises from
+            n = real if self.practice else "quiz_" + real; J = z[n + "_job"]; j = r.choice(np.flatnonzero(J == r.choice(np.unique(J)))); self.s[e] = z[n][j]; self.mid[e] = J[j]
+            for q in self.KEEP: getattr(f, q)[e] = z[n + "|" + q][j]
+            return
         if kind == "knob_ends":                      # right where his other jobs ended, half on, half off. practice: first with his tongue still close to the knob, then further from the turning
             self.off[e] = r.random() < .5; w = "off" if self.off[e] else "on"; way = self.practice and self.small == 8.7 and r.random() < .7; n = f"knob_{w}" + ("_way" if way else ""); n = "quiz_" + n if not self.practice and "quiz_" + n in z else n
             j = r.choice(np.flatnonzero(z[n + "_k"] <= self.way[1])) if way else r.integers(len(z[n])); self.s[e] = z[n][j]; self.mid[e] = 0

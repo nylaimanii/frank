@@ -500,6 +500,21 @@ CHANGES = [
          tell="That's why agent B made separate quiz starts. The other new numbers: waiting 80%, seasoning the second side 60%, not 70.",
          did="The cheese has to be passed again after the first side. Quizzes for waiting, the second side, the cheese and the first side now only use starts he never practises from.", kind="a stricter quiz",
          before="83% of 42 different starts", after="72% of 231 new ones", worked="taken back"),
+    dict(id="L08-clean-grab", short=dict(wrong="His tongue hits the other shaker on the way to his own.", did="Copies got a reward for a clean grab.", before="51%", after="48 and 51%", worked="no"), lesson=8, title="hitting the wrong shaker", at="dec 28, 7:57 am", frog="copies of frank",
+         wrong="On the first side he moves the other shaker in about 6 of 10 tries. Then he gets 35%. When it stays put he gets 73%. Half of those hits come in the first 0.3 seconds, when his tongue shoots out.",
+         tell="The two shakers start 9 cm apart in the kitchen.",
+         did="A one-time reward for grabbing his shaker while the other one stays where it stood, and on one copy more practice from where he really arrives. After 19 minutes he hit the other one just as often, 57 to 59%. The real frank was flat for 45 minutes too, so this job pauses at 51%.", kind="tests on copies",
+         before="51% of 1,000 tries", after="48% and 51%", worked="no"),
+    dict(id="L08-real-starts", short=dict(wrong="The flip and the shaker job passed from starts that were too neat.", did="Both passes are taken back, and he practises from where he really is.", before="flip 87%, shaker 81%", after="flip about 60%, shaker about 74%", worked="taken back"), lesson=8, title="two more passes taken back", at="dec 28, 7:57 am", frog="the real frank",
+         wrong="In the real order he comes to the flip crouched from waiting, with a sticky tongue and the shakers close to the pan. He never practised the flip from there.",
+         tell="Agent B tested both jobs from where his own earlier jobs really end. Agent E got 71% on the shaker job in the filmed kitchen as well, for a reason that isn't clear yet.",
+         did="Half of his flip practice now starts from real situations, and so does part of the shaker practice. The quizzes only use real starts he never practises from. The rules for passing are the same.", kind="a stricter quiz",
+         before="flip 87% and shaker 81% on the old quizzes", after="flip 59 to 64% and shaker 72 to 75% on the new ones", worked="taken back, both are practised again"),
+    dict(id="L08-hold-knob", short=dict(wrong="His tongue drags the knob back when he lets go.", did="On a copy he had to stay on the job until it was on for a second.", before="31%", after="26%", worked="no"), lesson=8, title="holding on to the knob", at="dec 28, 7:57 am", frog="the switcher with all his brains, on a copy",
+         wrong="Most of the lost waits are the stove going off again.",
+         tell="On the waiting alone it looked great, 78 to 87%. On whole patties it lost, because he already turns the stove on again by himself when it goes off.",
+         did="600 tries each, starting at the knob. Not used.", kind="a test on a copy",
+         before="183 of 600 whole patties", after="154 of 600", worked="no"),
 ]
 
 TECH = {
