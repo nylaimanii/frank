@@ -365,6 +365,11 @@ CHANGES = [
          tell="Agent C watched the 20 newest failed tries: 17 of them held the shaker over the patty and hardly tipped it.",
          did="His tongue aims for the low end, only a low grip earns points, and a practice try ends after 4 seconds of holding it with nothing coming out. The quiz is the same.", kind="rewards",
          before="season 80, 79 and 83%", after="not measured yet", worked="not checked yet"),
+    dict(id="L08-seasonpass", short=dict(wrong="Seasoning was stuck just under the bar.", did="He started from the copy's brain, with all practice on this one job.", before="80, 79 and 83%", after="84 and at least 80%, 82% with no broken rules", worked="yes"), lesson=8, title="he passed seasoning", at="dec 27, 10:55 pm", frog="the real frank, with the brain of a copy",
+         wrong="The old brain was stuck between 65 and 81% on picking up the shaker and shaking.",
+         tell="This one passed at the very first quiz after the switch, so nearly all of the skill came from the copy, not from new practice. It was right at the bar already.",
+         did="Seasoning has its own brain now, and it's frozen. He went on to the cheese by himself.", kind="how he learns",
+         before="the copy's brain: 80, 79 and 83%", after="84% of 200 tries, then a second quiz of at least 80%, then 82% of 120 tries with no broken rules. The flip was checked again too: 85% of 240 tries with no broken rules. These are tries that start at that job, not the whole patty", worked="yes"),
 ]
 
 TECH = {
