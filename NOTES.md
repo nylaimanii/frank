@@ -490,3 +490,4 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   5. The whole patty passes with 3 clean ones start to finish. Always write the real rate next to it, like 3 out of 40. After that it gets better in the background on at most a quarter of the Mac.
   6. The buns start TODAY, then sauce, stack, plate. The same short checks first, and every recipe in as few jobs as possible.
   7. Same for the whole burger: a few real clean ones on camera, with the honest rate next to them. Nothing faked, nothing scripted.
+- A (from C, fail detective, 8g, 150 newest tries with the shaker on the counter, 68 failed): **the second shaker is behind 22 of 68 fails** (on the floor 13, pushed out of reach 9), 20% of the lost time. With Nyla's one shaker those can't happen anymore. High grip over the patty is 20 of 68. No cheating seen. So fix first: get the one shaker in, then count again before changing anything else.
