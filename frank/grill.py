@@ -17,6 +17,7 @@ CHEESE_AT = (.60, .72, C.TOP + .027 + .007)
 DROP = 25                                    # losing the food or a shaker has to cost more than flinging it around can earn
 CALM = 8                                     # looks (.04 s) it has to lie still before it counts
 DRY = 4
+REACH_Y = .80                                 # the shaker has to stay in the front of the counter. he tossed it to the back, and from y .86 on he never gets hold of it again (up to .78: 7 to 10 of 10 times)
 STALL = 18                                   # seconds without finishing a step before a practice try starts over
 
 
@@ -115,11 +116,16 @@ class GrillEnv(FrankEnv):
         """the shaker is done: he turns to where it goes back, like he turns to anything else he goes to"""
         d = self.down(); self.target[d] = self.SPOT[np.where(self.job == 2, 1, 0), :2][d]
 
+    def other_safe(self):
+        """the other shaker is still on the counter or in the pan, and not falling. twice it was already on its way down when the put-down counted"""
+        o = np.where((self.job == 2)[:, None], self.loose(0), self.loose(1)); v = np.where((self.job == 2)[:, None], self.qvel[:, 21:24], self.qvel[:, 27:30])
+        return (o[:, 2] > C.TOP) & (o[:, 1] > .65) & (np.linalg.norm(v, axis=1) < .3)
+
     def shaker_down(self):
         """the shaker he used: is it back on the counter, beside the pan? and how much putting it down pays so far"""
         p = self.shaker(); go = self.SPOT[np.where(self.job == 2, 1, 0)] - p[:, :3]; out = np.linalg.norm(p[:, :2] - PAN[:2], axis=1); up = p[:, 2] - C.TOP; gap = self.chase()[3]
-        there = (out > .175) & (p[:, 1] > .66) & (up > 0) & (up < .05); side = np.clip(1 - np.linalg.norm(go[:, :2], axis=1) / .4, 0, 1)
-        side = np.where(there, 1, side); low = side ** 2 * (1 - np.clip((up - .04) / .2, 0, 1))          # anywhere on the counter is fine, it doesn't have to be exactly that spot
+        there = (out > .175) & (p[:, 1] > .66) & (up > 0) & (up < .05) & (p[:, 1] < REACH_Y) & (p[:, 0] > -.1) & self.other_safe(); side = np.clip(1 - np.linalg.norm(go[:, :2], axis=1) / .4, 0, 1)
+        side = np.where(there, 1, side); low = side ** 2 * (1 - np.clip((up - .04) / .2, 0, 1))          # anywhere in the front of the counter is fine, it does not have to be exactly that spot
         return there, 40 * side + 15 * low + (there & (gap > .008)) * (10 + 80 * np.clip(gap, 0, .1))
 
     def let_go(self):

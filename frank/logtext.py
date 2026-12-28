@@ -415,6 +415,11 @@ CHANGES = [
          tell="His stove brain turns the knob further by itself in 93% of tries, we just stopped it too early.",
          did="The stove counts as done when the knob is well past the click or has stayed on for half a second. New waiting starts come from those real endings. It hardly changed his score, so the starts weren't the main problem. His legs are: they never stop stepping. Standing still by script works in 92%.", kind="a fairer start",
          before="30 and 35%", after="36 and 31%", worked="no real change"),
+    dict(id="L08-putfront", short=dict(wrong="He tossed the shaker to the back, where he can't reach it for the second side.", did="It only counts in the front of the counter now. He has to pass again.", before="86%, old rule", after="23%, new rule", worked="not checked yet"), lesson=8, title="not back there, frank", at="dec 28, 12:38 am", frog="the real frank",
+         wrong="He passed putting the shaker down, but any spot on the counter counted. He tosses it at about 1.5 m/s and it usually ends up at the back. After the flip he needs it again and can't get hold of it.",
+         tell="Agent B put the shaker in different places and let him try: in the front he gets it 7 to 10 times out of 10, at the back 0 to 2.",
+         did="We took the pass back. It counts only in the front of the counter, and only if the other shaker is still safe too. The old brain stays in use until a new one passes.", kind="a harder rule",
+         before="86% by the old rule", after="the same brain by the new rule: 23%", worked="not checked yet"),
 ]
 
 TECH = {
