@@ -40,7 +40,7 @@ class Team:
         put, late = o[:, -1] > .5, o[:, JOB_AT + 8] >= .6; job = job.argmax(1)
         job = torch.where(((job == 1) | (job == 2)) & late, 7, job); job = torch.where(put, 6, job)
         far = (o[:, TO + 2] > self.FAR) | (o[:, TO] < self.TURNED) & (o[:, TO + 2] > self.NEAR)
-        job = torch.where((job == 1) & far, 8, job)      # 7: salt or pepper, but the patty is flipped already. the shaker is further away and to the side then
+        job = torch.where(((job == 1) | (job == 2) & (o[:, TO + 2] > .5)) & far, 8, job)          # the pepper too, he comes for that one first      # 7: salt or pepper, but the patty is flipped already. the shaker is further away and to the side then
         out = torch.zeros(len(o), *size)
         for name, b in self.brains.items():
             m = torch.zeros(len(o), dtype=torch.bool)

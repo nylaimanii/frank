@@ -530,6 +530,11 @@ CHANGES = [
          tell="When he fails, he mostly lets go a bit too fast and a bit too high, and the shaker slides to the back. Agent B measured it. From the same start he sometimes wins and sometimes loses, on tiny differences.",
          did="Three ideas on copies. Tiny learning steps, which had worked on this job before: 78%. The same start 8 times, learning only from what his winning tries did differently: 78 to 79% after 26,000 tries. Four times as many frogs for every learning step: 78%. It's paused, his best brain for it is kept.", kind="tests on copies",
          before="78% of 500 real starts", after="78 to 79%", worked="no"),
+    dict(id="L08-pepper-first", short=dict(wrong="He hits the pepper when he reaches for the salt.", did="On the first side he takes the pepper first.", before="21%", after="37%", worked="yes, he gets to the flip more often"), lesson=8, title="the pepper first", at="dec 28, 10:05 am", frog="the switcher with all his brains",
+         wrong="Most tries from the real beginning end on the first side.",
+         tell="The pepper stands on the outside, so nothing is in the way of his tongue. The kitchen is the same. The first 600 tries looked like twice as many whole patties, the next 600 showed no difference. Together it's 69 against 46 of 1,200, so that part isn't sure yet.",
+         did="Pepper first, on the first side only. On the second side it made no difference. He can also walk to the pepper now, not only to the salt.", kind="a new order",
+         before="he gets to the flip in 256 of 1,200 tries", after="443 of 1,200", worked="yes, he gets to the flip more often"),
 ]
 
 TECH = {
