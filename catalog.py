@@ -86,6 +86,13 @@ def jobs():
     return out
 
 
+def taped():
+    """Real practice tries that weren't filmed at the time, opened from the tape with python -m frank.tape open LESSON TRY --to runs/taped (then named TRY.json). They keep their real try number."""
+    out = {}
+    for f in sorted((ROOT / "runs" / "taped").glob("*.json")): m = json.loads(f.read_text())["meta"]; out[f"taped/{f.stem}"] = dict(m, id=f"taped/{f.stem}", steps=m.get("steps") or TONGUE_FIX + 1)
+    return out
+
+
 def rows(p, r):
     """The main clip and the full wide of one pick."""
     name = f"picks/L{p['lesson']:02d}_{"copy" if r.get("copy") else r["job"] if r.get("job") else format(r["attempt"], "06d")}_{p['name']}"; at = p["at"]; secs = round(p["to"] - p["from"], 1); out = []
@@ -101,7 +108,7 @@ def rows(p, r):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--write", action="store_true"); ap.add_argument("--best", action="store_true"); ap.add_argument("--refilm", metavar="NAME"); a = ap.parse_args()
-    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); runs = fails.index(); by = {r["id"]: r for r in runs} | copies() | jobs(); montage.CLIPS.mkdir(parents=True, exist_ok=True)
+    lock = open(FOOT / ".lock", "w"); fcntl.flock(lock, fcntl.LOCK_EX); runs = fails.index(); by = {r["id"]: r for r in runs} | copies() | jobs() | taped(); montage.CLIPS.mkdir(parents=True, exist_ok=True)
     picks = [p for p in json.loads(PICKS.read_text()) if p["run"] in by]; picks.sort(key=lambda p: (not p.get("best"), p.get("best") or 0, -p["lesson"])); every = [e for p in picks for e in rows(p, by[p["run"]])]
     todo = [e for e in every if (not a.best or e["best"]) and (not (FOOT / e["file"]).exists() or a.refilm and a.refilm in e["file"])]
     if todo and not a.write:
