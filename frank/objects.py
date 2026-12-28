@@ -110,7 +110,8 @@ def scene(names, cut=(), edge=False, places=None, gone=()):
     if cut: x = x.replace("<actuator>", f"<equality>{C.welds_xml([n for n in cut if n in names])}{_feel() if "board" in names else ""}</equality><actuator>")
     # his tongue already pulled from 2 mm away, and nothing pushes back there yet. the cheese only weighs 20 g: it jumped at him at 3.7 m/s, 18 mm in one step,
     # right through the tongue, and then it hung on it like on a skewer. now the tongue only pulls the cheese when it really touches it
-    if "cheese" in names: x = x.replace("</contact>", '<pair geom1="tongue_tip" geom2="cheese" condim="6" friction="2 2 .02 .015 .015" solref=".01 1" solimp=".95 .999 .002" margin=".002" gap="0"/></contact>', 1)
+    for food in ("cheese", "bottom", "top"):          # the bun halves are light too, and once his tongue went right through one (agent E saw it)
+        if food in names: x = x.replace("</contact>", f'<pair geom1="tongue_tip" geom2="{food}" condim="6" friction="2 2 .02 .015 .015" solref=".01 1" solimp=".95 .999 .002" margin=".002" gap="0"/></contact>', 1)
     return x
 
 

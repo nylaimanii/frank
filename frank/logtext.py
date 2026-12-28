@@ -600,6 +600,11 @@ CHANGES = [
          tell="Agent B's idea: toast the buns before the patty goes in. The stove, the waiting and the walking are brains he already has. The two new jobs start from the brain that lays the cheese on.",
          did="Honest notes: both halves start next to the stove, not over by the plate, and they already lie cut side down. For the whole burger he still has to carry them, and turn one over for the ketchup.", kind="a new lesson",
          before="bun in 61%, bun out 19%, both buns 1 of 200, with no practice", after="practising now", worked="just started"),
+    dict(id="L09-through-bun", short=dict(wrong="His tongue went right through a bun.", did="The tongue only pulls on a bun when it really touches it.", before="3 of 300", after="0 of 300", worked="yes"), lesson=9, title="tongue through the bun", at="dec 28, 3:10 pm", frog="the real frank",
+         wrong="In one recording his tongue was stuck through the bottom half for 96 seconds. That can't happen in real life.",
+         tell="Agent E saw it in the video. The cheese had the same bug earlier: the tongue already pulled from 2 mm away, and light food jumped right onto it. None of his good tries had it.",
+         did="The buns got the same fix as the cheese. It cost him a bit at first: bun out worked in 56% instead of 66%.", kind="a bug fixed",
+         before="3 of 300 whole tries with his tongue through a bun", after="0 of 300", worked="yes"),
 ]
 
 TECH = {
