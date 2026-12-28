@@ -460,6 +460,11 @@ CHANGES = [
          tell="Agent B ran the jobs in a row again, with the new way of putting the shaker down. Without any extra practice the same brain got much better, because nothing stands in its way anymore.",
          did="New practice starts, taken from those real endings, shakers typically 14 cm apart. The quiz uses them too. It is easier now because his own shaker job got better, not because the rule changed. The old and new numbers can't be compared as learning.", kind="better starting positions",
          before="46% and 47% of 400 new tries each", after="69% of 1,000 new tries, the same brain", worked="yes"),
+    dict(id="L08-repeats", short=dict(wrong="The big tests used the same starts over and over.", did="Every job is counted again, each different start once.", before="2,000 tries", after="72 to 602 different starts", worked="the passes hold, two are close"), lesson=8, title="not as many new tries as it said", at="dec 28, 4:49 am", frog="the frozen brains",
+         wrong="Agent A wrote that jobs passed on up to 2,000 new tries he had never seen. That was wrong. Many of those tries began from exactly the same start, and then he does exactly the same thing again. Some of the starts he had also practised from.",
+         tell="Agent E noticed it: 3 of 23 tries they recorded were exact repeats, and he got only 13 of 20.",
+         did="Every different start now counts once. Putting the shaker down: 81% of 486 starts, and 80% when every start is nudged a little, so right at the bar. Seasoning 84% of 602, flip 86% of 320, cheese 89% of 318, waiting 82% of only 72, which could be off by 5 points or more either way. Where earlier entries for this lesson say new tries, they mean this.", kind="a mistake in the counting",
+         before="up to 2,000 tries, counted as if they were all different", after="72 to 602 different starts for each job", worked="the passes hold, but the shaker and the waiting are close to the bar"),
 ]
 
 TECH = {
