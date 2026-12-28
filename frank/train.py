@@ -246,8 +246,8 @@ def main():
             if step:              # the smaller step gets its own quiz. it never counts as passing the lesson
                 r, c = test(brain, lesson, QUIZ, step=step); note("step quiz", rate=round(float(r), 3), calm=round(float(c), 3), name=STEPS[lesson][step]["name"]); last = round(float(r), 3); status(rate=whole, calm=c, step=step, step_name=STEPS[lesson][step]["name"], step_rate=last); keep_best(r)
                 job = job_of(step) if lesson == 8 and team() else None
-                if job and step == JOB_STEP[job] and not team().get(job, {}).get("frozen"):       # one brain per job. this one only counts with two quizzes, the second one 400 tries he has never seen, and no broken rules, then it's frozen and the next job starts from the best brain for it
-                    if r >= PASS_STEP and test(brain, lesson, 400, 1000 + int(time.time()) % 100000, step)[0] >= PASS_STEP:
+                if job and step == JOB_STEP[job] and not team().get(job, {}).get("frozen"):       # one brain per job. this one only counts with two quizzes, the second one 1,000 tries he has never seen, and no broken rules, then it's frozen and the next job starts from the best brain for it
+                    if r >= PASS_STEP and test(brain, lesson, 1000, 1000 + int(time.time()) % 100000, step)[0] >= PASS_STEP:
                         from .rules import honest
                         w, clean, bad = honest(brain, lesson, 120, seed=int(time.time()) % 100000, small=STEPS[lesson][step]["level"])
                         with open(RUNS / "rules.jsonl", "a") as f: f.write(json.dumps(dict(t=time.time(), steps=steps, attempts=attempts, lesson=lesson, job=job, passed=round(float(w), 3), clean=round(float(clean), 3), ok=bool(clean >= PASS_STEP), broken=bad)) + "\n")

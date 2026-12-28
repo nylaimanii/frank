@@ -440,16 +440,21 @@ CHANGES = [
          tell="Agent A first tested from old starting positions and got 1%, which was far too gloomy. From his real endings of now, both shakers get done in 19% of the tries, and in 23% with the stove switched off by script.",
          did="Its own job with its own brain, starting from real flip endings. Then the stricter rule. More variety in his legs, which had worked for waiting, made it worse here: a copy got 29% on new tries, he got 43%.", kind="a new job",
          before="45% by the first rule. By the stricter one the brain he went on with had 32% of 600 new tries", after="43% of 600 new tries, and then he stayed flat", worked="not yet"),
-    dict(id="L08-apart", short=dict(wrong="The two shakers stand too close together.", did="He has to put them more than 12 cm apart.", before="61%", after="not measured yet", worked="not checked yet"), lesson=8, title="give the shakers some space", at="dec 28, 3:06 am", frog="the real frank",
+    dict(id="L08-apart", short=dict(wrong="The two shakers stand too close together.", did="He has to put them more than 12 cm apart.", before="61%", after="81%", worked="yes"), lesson=8, title="give the shakers some space", at="dec 28, 3:06 am", frog="the real frank",
          wrong="The second side stayed flat at about 43%. When he reaches for one shaker he knocks the other one over.",
          tell="Agent B moved the other shaker away by script, and the same brain went from about 55 to 72%.",
          did="Putting the shaker down only counts more than 12 cm from the other one. So he has to pass that job a third time. A job now also needs 400 tries he has never seen, because the quiz with the same 200 starts could pass a lucky brain.", kind="a harder rule",
-         before="61% by the new rule", after="not measured yet", worked="not checked yet"),
+         before="61% by the new rule", after="81% of 2,000 new tries, and 83% of 1,000 with the rules check", worked="yes"),
     dict(id="L08-badstarts", short=dict(wrong="A lot of his practice began in a mess he couldn't fix.", did="Broken starts aren't saved anymore, and saved mistakes are 1 in 10 of those starts.", before="61%", after="72%", worked="yes, on a copy"), lesson=8, title="practice that began in a mess", at="dec 28, 3:51 am", frog="copies of frank, then the real one",
          wrong="Putting the shaker down got up to 74% and then fell back to 61%. He practises getting the shaker out of the pan from his own mistakes. But tries that began in a mistake were saved as new mistakes, so the broken ones piled up. In the end about 9 in 10 of them had the patty lying next to the pan.",
          tell="Agent C found it by watching failed tries. It was a bug in agent A's code, not frank.",
          did="Only a fresh mistake with the patty still in the pan gets saved, and it's used in 1 of 10 of those starts, not 3. He went on from his own brain of 3:33 am, from before he fell back. Three things that did not win on copies: a sharper reward near the goal (67%), more leg variety (68%), and ending a try early when the shaker is out of reach (67%).", kind="a bug fixed",
          before="61% of 1,000 new tries, and 62% after 8 more minutes with the bug", after="72% of 1,000 new tries on a copy after 8 minutes with the fix", worked="yes, on a copy. one run"),
+    dict(id="L08-luckypass", short=dict(wrong="He passed putting the shaker down, but it was partly luck.", did="A brain that learned in tiny steps took its place, and the last quiz is now 1,000 tries.", before="78%", after="81%", worked="yes"), lesson=8, title="a lucky pass", at="dec 28, 4:22 am", frog="the real frank and a copy",
+         wrong="He passed at 4:06 am, with 82% in the quiz and 400 new tries. On 2,000 more new tries the same brain got 78%. He had tried often enough that one lucky quiz got through.",
+         tell="Close to the bar he kept shaking himself off his best: 78%, then 71% a few minutes later.",
+         did="A copy went on from his best brain with much smaller learning steps for 8 minutes. That brain is the one that's frozen now. One check of 240 tries gave 79%, so agent A ran one last test of 1,000, decided before: 83%, no broken rules. Medium steps did not win (74%). From now on the last quiz of every job is 1,000 new tries.", kind="a stricter quiz",
+         before="78% of 2,000 new tries", after="81% of 2,000 new tries", worked="yes"),
 ]
 
 TECH = {
