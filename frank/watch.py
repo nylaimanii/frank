@@ -64,7 +64,8 @@ class Watch:
     def look(self, lesson_ready):
         st = load(RUNS / "status.json")
         # waiting for the next lesson to be built is not stopped
-        busy = bool(st) and lesson_ready(st["lesson"])
+        over = (jobs.patties("burger") or {}).get("t")      # 3 clean whole burgers: he's done, and the trainer is stopped on purpose
+        busy = bool(st) and lesson_ready(st["lesson"]) and not over
         self.alert("trainer", self.quiet("trainer", st and max(st["updated"], mtime(RUNS / "live.json")), busy))
         for k, t in told().items():
             if k[:6] in ("stuck ", "stuck-") and k[6:].isdigit() and moved_on(int(k[6:]), t): clear(k)
@@ -82,7 +83,7 @@ class Watch:
         """Nyla's rule: no 5 points in 40 minutes goes to A in NOTES.md. She only gets a text after 2 hours, or when he passes a job.
         The patty's small jobs are not polished one by one anymore (her plan of dec 28), so no notes and no pass texts for those. The whole patty counts."""
         j = j or jobs.look()
-        if not j: return
+        if not j or j["burger"] and j["burger"]["t"]: return
         clear(*[f"job {x}" for x in j["undone"]])      # a pass A took back. when he passes it again she hears it again
         for job, t in j["passed"].items():
             if job == "patty" and j["whole"] and time.time() - t < 3600: say("patty", good=j["whole"]["clean"], n=j["whole"]["tries"], left=j["left"]); continue

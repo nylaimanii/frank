@@ -3,6 +3,7 @@
   say("passed", lesson=4, total=81200)      he passed a lesson
   say("job", job="season")                  he passed one job of the burger
   say("patty", good=3, n=40)                     3 clean whole patties, and out of how many
+  done()                                    3 clean whole burgers, he's finished. python -m frank.notify done
   say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
   say("trainer") say("camera") say("crash") something stopped
   say("video", what="the walking time lapse")   a big video is ready. `what` is 5 words max
@@ -88,6 +89,9 @@ LINES = {
     "patty": [
         "frank made {good} clean patties in {n} tries. {left} left till the burger.",
         "{good} clean patties in {n} tries. {left} left. frank only remembers the {good}."],
+    "done": [
+        "frank's done. {good} clean whole burgers in {n} tries. he wants a tip.",
+        "{good} clean whole burgers in {n} tries. frank's done. he already forgot how."],
     "flat": [
         "no progress on {job} for 2 hours. best is {pct}. frank's not worried.",
         "2 hours on {job}, no better. best is {pct}. frank's thrilled anyway.",
@@ -229,6 +233,17 @@ def tell(text, needs_you=False, key=None):
     _log(text, needs_you, key); return False
 
 
+def done():
+    """The last text: he's finished. Only goes out once there really are 3 clean whole burgers on camera, with the real count.
+    If telegram doesn't answer it can be run again."""
+    from .jobs import patties
+    b = patties("burger")
+    if not b or not b["t"]: print(f"not yet: {b['clean'] if b else 0} clean whole burgers, he needs 3"); return False
+    if say("done", good=b["clean"], n=b["tries"]): return True
+    if "done" in told() and time.time() - told()["done"] < 5: clear("done")      # it didn't get through
+    return False
+
+
 def test():
     with _told() as d: text = line("test", {}, d.setdefault("_used", {}).setdefault("test", []))
     return send(text)
@@ -236,5 +251,5 @@ def test():
 
 if __name__ == "__main__":
     words = " ".join(a for a in sys.argv[1:] if a != "--needs-you")
-    ok = tell(words, "--needs-you" in sys.argv) if words else test()
+    ok = done() if words == "done" else tell(words, "--needs-you" in sys.argv) if words else test()
     print("sent to telegram" if ok else "not sent" if ready() else "telegram not set up")
