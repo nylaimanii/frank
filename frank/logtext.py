@@ -594,7 +594,7 @@ CHANGES = [
          wrong="Forty minutes more practice made the flip better, from 82 to 94%. But then he ends up in another spot next to the stove, and the cheese brain doesn't know that spot. The cheese failed twice as often.",
          tell="From the new spot the cheese works 71% of the time.",
          did="The better flip waits. A copy practises the cheese from 1,470 real endings of the new flip.", kind="a test on whole patties",
-         before="267 of 400 whole patties", after="461 of 800 with the better flip", worked="no, not until the cheese knows the new spot"),
+         before="267 of 400 whole patties", after="461 of 800 with the better flip", worked="no. at 4 pm, after the cheese had practised there too, it was 504 of 800 (63%), still not better, so the old flip stays"),
     dict(id="L09-start", short=dict(wrong="Toasting buns is new.", did="Only two new jobs, bun in and bun out.", before="", after="61% and 19% before any practice", worked="just started"), lesson=9, title="the buns start", at="dec 28, 2:50 pm", frog="the real frank",
          wrong="A bun has to go into the pan cut side down, toast, and come out before it burns. The patty can't be in the pan at the same time.",
          tell="Agent B's idea: toast the buns before the patty goes in. The stove, the waiting and the walking are brains he already has. The two new jobs start from the brain that lays the cheese on.",
