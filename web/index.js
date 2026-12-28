@@ -268,7 +268,7 @@ function script(l) {              // one lesson. the words are redrawn when they
     k.at = c.file; k.v.src = vid(c.file) + (go ? '' : '#t=0.1'); if (go) k.v.play().catch(() => { }); show();
   };
   const show = () => {
-    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? ` Only this job, not the whole lesson.${/practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}` : 'no clip yet'; k.v.hidden = !c;
+    const c = cs.find(x => x.file === k.at); k.what.textContent = c ? `${/^try /i.test(c.what) || lapse(c) || c.tries == null ? '' : `Try ${num(c.tries)}. `}${c.what}${c.lesson > 3 && c.before_tongue_fix === true ? ' (old tongue)' : ''}${c.job_passed ? ` Only this job, not the whole lesson.${/started out in a practice copy/.test(c.why ?? '') ? ' He started learning it in a practice copy and finished it himself.' : /practice copy/.test(c.why ?? '') ? ' He learned it in a practice copy.' : ''}` : ''}` : 'no clip yet'; k.v.hidden = !c;
     k.picks.replaceChildren(...cs.map(x => { const li = el('li'), b = el('button', x === c ? 'on' : '', say(x)); b.onclick = () => pick(x, true); li.append(b); return li; }));
   };
   const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what, c.made]));
@@ -347,7 +347,7 @@ async function poll() {
   $('#now').textContent = !st ? 'warming up' : on && ready ? st.step_name ? `${st.step_name}: ${score(st.step_rate)}${done ? ', passed' : ''}` : `${st.title}, ${score(st.rate || (data.progress.some(q => q.lesson === st.lesson) ? 0 : null))}` : ready ? 'resting' : `next up: ${st.title}`;
   $('#whole').textContent = on && ready && st.step_name ? `${st.lesson === 7 ? 'whole real cut' : 'whole lesson'}: ${score(st.rate)}` : '';      // a step is not the lesson, so both are always there
   const j = data.job, a = j?.ago, was = !a ? '' : a.job ? `, an hour ago ${pct(a.rate)} on ${a.job}` : `, ${pct(a.rate)} an hour ago${a.same ? '' : ' on another step'}`;
-  $('#job').textContent = !j ? '' : `${j.name}: ${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
+  $('#job').textContent = !j ? '' : `${j.name}: ${j.done ? 'passed, ' : ''}${j.now == null ? 'no quiz yet' : pct(j.now) + ' now'}${was}. ${j.left ? `${j.left} job${j.left === 1 ? '' : 's'} left till the burger` : 'all jobs done, now the whole burger'}`;
   $('#now').hidden = $('#whole').hidden = !!j && !!on && !!ready;      // one line is enough while he's training
   $('#need').hidden = !data.need; if (data.need) $('#need span').textContent = data.need.text;
   $('footer').hidden = data.telegram === undefined; $('#test').hidden = !data.telegram;

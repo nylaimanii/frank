@@ -179,7 +179,7 @@ def _log(text, needs_you, key):
 
 
 # how a text says each job
-JOB_WORDS = dict(season="seasoning", flip="the flip", cheese="the cheese", buns="the buns", sauce="the sauce", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
+JOB_WORDS = dict(season="seasoning", putdown="putting the shaker down", flip="the flip", cheese="the cheese", buns="the buns", sauce="the sauce", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
 
 
 def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None):
