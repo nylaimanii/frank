@@ -420,6 +420,11 @@ CHANGES = [
          tell="Agent B put the shaker in different places and let him try: in the front he gets it 7 to 10 times out of 10, at the back 0 to 2.",
          did="We took the pass back. It counts only in the front of the counter, and only if the other shaker is still safe too. The old brain stays in use until a new one passes.", kind="a harder rule",
          before="86% by the old rule", after="the same brain by the new rule: 23%", worked="not checked yet"),
+    dict(id="L08-waitpass", short=dict(wrong="His legs never got quiet enough to wait.", did="More variety in how he moves his legs, tested on two copies. The winner took over.", before="76%", after="84%, 85% with no broken rules", worked="yes"), lesson=8, title="frank can wait", at="dec 28, 1:11 am", frog="a copy of the real frank, now the real frank's waiting brain",
+         wrong="He was stuck between 57 and 82%. In 29% of the tries he lost the stove in the first .4 seconds.",
+         tell="Agent A first blamed his tongue, and that was wrong. With his legs held still for only that first moment, he loses the stove in 3% instead of 29%. But he hardly ever tried quieter legs: his practice had so little variety that he couldn't find out they work.",
+         did="Two copies of him practised for nine minutes. One with normal variety in all tries, the other also with a bit more in his legs. The second one passed and is his waiting brain now. We didn't make his legs quiet by hand, he learned it.", kind="testing on copies",
+         before="76% of 800 new tries", after="84% of 800 new tries, and 85% of 240 with no broken rules. The other copy got to 82% in its last quiz", worked="yes"),
 ]
 
 TECH = {

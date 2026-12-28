@@ -188,6 +188,7 @@ def main():
     if REMEMBER and (RUNS / "remember.pt").exists() and not team():       # his own brain from when he passed the last lesson
         ck = torch.load(RUNS / "remember.pt", weights_only=True); elder = Brain(OBS, ACT); grow(ck, elder); elder.load_state_dict(ck["brain"]); print("he remembers how he did it when he passed", flush=True)
     while True:
+        if (lesson, step) == (8, 8.3) and loose != step: brain.logstd.data[:12].clamp_(min=-1.4)        # waiting: his legs had so little variety that he never found out that quiet legs work
         if (lesson, step) in ((7, 4.75), (8, 4.1), (8, 6), (8, 8.2)) and loose != step: brain.logstd.data[14].clamp_(min=-.1)      # he held on so firmly that he never tried anything else. more variety in that one thing, once
         loose = step
         O, A, L, R, D, V = [], [], [], [], [], []
@@ -195,7 +196,7 @@ def main():
             o = torch.from_numpy(env.obs())
             with torch.no_grad():
                 dist = brain.dist(o)
-                if QUIET and lesson > 7:       # some of them practise with a quarter of the random wobble. with all of it the wobble does the shaking for him. with 6% he stood still and never found out that shaking is better
+                if QUIET and lesson > 7 and step != 8.3:       # some of them practise with a quarter of the random wobble. with all of it the wobble does the shaking for him. with 6% he stood still and never found out that shaking is better
                     calm = torch.ones(len(o), 1); calm[:int(env.main * QUIET)] = .25; dist = torch.distributions.Normal(dist.mean, dist.stddev * calm)
                 a = dist.sample()
                 if HOLD > 1 and (lesson > 7 or lesson == 7 and (step or 9) >= 4.75):          # the variety in how sticky his tongue is lasts HOLD moments, not one. letting go takes about ten loose moments in a row, he never got there by luck
