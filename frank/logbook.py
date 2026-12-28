@@ -62,6 +62,28 @@ def summary():
     except (OSError, ValueError, KeyError): return ""
 
 
+def hourly():
+    """nyla's hourly line: which job, percent an hour ago, percent now, what changed. all from saved quizzes and our own notes"""
+    from . import logtext
+    q = [r for r in rows(RUNS / "steps.jsonl") if r.get("job") and r["what"] in ("step quiz", "passed the job")]
+    if not q: return []
+    notes = []
+    for k in [e for v in vars(logtext).values() if isinstance(v, list) for e in v if isinstance(e, dict) and e.get("at") and e.get("title")]:
+        try: notes.append((time.mktime(time.strptime(f"{time.localtime(q[-1]['t']).tm_year} " + k["at"], "%Y %b %d, %I:%M %p")), k["title"]))
+        except ValueError: pass
+    name = lambda r: r["job"]; out, t = [], q[0]["t"] - q[0]["t"] % 3600
+    while t < q[-1]["t"]:
+        now = [r for r in q if t <= r["t"] < t + 3600]; bits = []
+        for j in dict.fromkeys(map(name, now)):
+            mine = [r for r in now if name(r) == j]; before = [r for r in q if name(r) == j and r["t"] < t]
+            old = f"{pct(before[-1]['rate'])} an hour ago" if before else f"new this hour, started at {pct(mine[0]['rate'])}"
+            bits.append(f"**{j}**: {old}, {pct(mine[-1]['rate'])} now" + (", passed and frozen" if any(r["what"] == "passed the job" for r in mine) else ""))
+        did = [n for s, n in notes if t <= s < t + 3600]
+        if bits: out.append(f"- {time.strftime('%b %d, %I %p', time.localtime(t)).lower().replace(' 0', ' ')} to {time.strftime('%I %p', time.localtime(t + 3600)).lower().lstrip('0')}: " + ". ".join(bits) + ". What changed: " + ("; ".join(did) if did else "nothing") + ".")
+        t += 3600
+    return out[::-1]
+
+
 def small_steps(where, lesson):
     """how he did on the smaller steps of a hard lesson, one row per step, and every time he went back to his best"""
     out, back = {}, []
@@ -201,6 +223,7 @@ def build(where=RUNS):
 def md(d):
     o = ["# frank's log", "", f"Updated by itself, last on {time.strftime('%b %d at %I:%M %p', time.localtime(d['made'])).lower()}. Numbers come from his saved training records.", "",
          *([d["summary"], ""] if d.get("summary") else []),
+         *(["**Hour by hour**", "", *hourly(), "", "Rules got stricter on the way, so a number can also drop because the test got harder. What changed says when.", ""] if d.get("summary") else []),
          "**How to read it**", "",
          f"- A frank hour is practice time added up over all the copies of him that practise at once: steps x {d['seconds_per_step']} seconds. Real minutes are ours.",
          f"- A quiz is {QUIZ} tries with nobody helping, and 201 since dec 27, 12:26 am. The pass rate is how many he passed. A few points up or down is luck.",
