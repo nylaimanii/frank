@@ -36,9 +36,9 @@ def load(L):
 
 
 def journey():
-    """The real frank only, lessons 1 to 6. Few recordings at the start, then every saved try."""
+    """The real frank only, lessons 1 to 7. Few recordings at the start, then every saved try."""
     T = []
-    for L in range(1, 7): T += [lapse.look(m, lapse.CAMS["journey"]) for m in lapse.recorded(L, False) + (lapse.practice(L, False) if L >= 5 else [])]
+    for L in range(1, 8): T += [lapse.look(m, lapse.CAMS["journey"]) for m in lapse.recorded(L, False) + (lapse.practice(L, False) if L >= 5 else [])]
     return sorted(T, key=lambda m: (m["attempt"], m["tape"]))
 
 
@@ -60,7 +60,7 @@ def KNIFE(): return lapse.knife_rows()
 
 def tally(T, a, b):
     """What really happened in the saved tries from a to b. Not just the ones shown."""
-    if T and T[0]["lesson"] == T[-1]["lesson"] == 7: T = [dict(m, attempt=m["try"], tape=True) for m in KNIFE()]      # count all of them, also the ones that didn't fit in memory
+    if T and T[-1]["lesson"] == 7: T = [m for m in T if m["lesson"] != 7] + [dict(m, attempt=m["try"], tape=True) for m in KNIFE()]      # count all of them, also the ones that didn't fit in memory
     S = [m for m in T if a <= m["attempt"] <= b]
     if not S: return ""
     n = len(S); fell = sum(ends(m)[0] == "flipped" for m in S); off = sum(ends(m)[0] == "out" for m in S); good = sum(len(m["hits"]) >= BY_ID[m["lesson"]].get("goal", 1) if m["lesson"] != 7 else bool(m.get("good")) for m in S); pc = lambda x: f"{100 * x / n:.0f}%"
@@ -104,7 +104,7 @@ def plan(key, ban=(), slots=SLOTS):
     T = journey() if key == "journey" else load(key); M = MOMENTS[str(key)]; by = {m["id"]: m for m in T}; rng = np.random.default_rng(7); ids, frames, codes = [], [], []; idx = {}
     def put(m, t): ids.append(m["id"]) if m["id"] not in idx else None; idx.setdefault(m["id"], len(ids) - 1); frames.append([idx[m["id"]], round(float(t), 3)])
     state = lambda m, t: tuple(m[k][min(int(t * 50), len(m["up"]) - 1)][None] if k != "up" else np.array([m[k][min(int(t * 50), len(m["up"]) - 1)]]) for k in ("s", "fwd", "up"))
-    M = [dict(x, m=by[x["id"]]) for x in M]; M.sort(key=lambda x: x["m"]["attempt"]); gaps = [sum(a["m"]["attempt"] < m["attempt"] < b["m"]["attempt"] for m in T) for a, b in zip(M, M[1:])]; w = np.sqrt(np.maximum(gaps, 1)); w = w / w.sum()
+    M = [dict(x, m=by[x["id"]]) for x in M]; M.sort(key=lambda x: x["m"]["attempt"]); gaps = [sum(a["m"]["attempt"] < m["attempt"] < b["m"]["attempt"] for m in T) for a, b in zip(M, M[1:])]; w = np.sqrt(np.maximum(gaps, 1)); w = w / w.sum(); w = np.minimum(w, .33) if key == "journey" else w      # the knife took most of the tries, but it can't take most of the video
     for k, x in enumerate(M):
         m = x["m"]; a, z = x["from"], min(x["to"], m["seconds"] - .03); start = len(frames)
         for i in range(int(round((z - a) * FPS))): put(m, a + i / FPS)
@@ -112,7 +112,7 @@ def plan(key, ban=(), slots=SLOTS):
         codes.append(dict(start=start, stop=len(frames), first_try=m["attempt"], last_try=m["attempt"], text=x["text"], moment=True))
         if k + 1 == len(M): break
         nx = M[k + 1]; n = max(len(AFTER) + len(BEFORE) + 4, int(slots * w[k])); start = len(frames)
-        path = fly(T, m["attempt"], nx["m"]["attempt"], AFTER + [FLY] * (n - len(AFTER) - len(BEFORE)) + BEFORE, state(m, z), state(nx["m"], nx["from"]), rng, set(ban) | {y["id"] for y in M}, food_of(nx["id"]) if key == 7 else None)
+        path = fly(T, m["attempt"], nx["m"]["attempt"], AFTER + [FLY] * (n - len(AFTER) - len(BEFORE)) + BEFORE, state(m, z), state(nx["m"], nx["from"]), rng, set(ban) | {y["id"] for y in M}, food_of(nx["id"]) if nx["m"]["lesson"] == 7 else None)
         for (f, v), (q, s, e, *_) in path:
             for i in range(f): put(q, s + (e - s) * i / max(1, f - 1) if f * v / FPS > e - s else s + i * v / FPS)
         if path: codes.append(dict(start=start, stop=len(frames), first_try=path[0][1][0]["attempt"], last_try=path[-1][1][0]["attempt"], text=tally(T, m["attempt"] + 1, nx["m"]["attempt"] - 1), moment=False))
@@ -195,7 +195,7 @@ def film(key, p, draft=False):
 
 
 NAME = lambda key: "lapse_journey" if key == "journey" else f"lapse_L{key:02d}"
-TITLE = lambda key: "from his first step to turning on the stove" if key == "journey" else BY_ID[key]["title"]
+TITLE = lambda key: "from his first step to cutting a tomato" if key == "journey" else BY_ID[key]["title"]
 
 
 def laps(entry=None, key=None, score=None):
@@ -211,9 +211,9 @@ def laps(entry=None, key=None, score=None):
 
 def entry(key, p):
     who = "The real frank." if p["frank"] == "first" else "This is a second frank, trained from zero the same way, because the real one wasn't saving every try yet."
-    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why="You can see him get better with the sound off." + (" From try 254,000 to 1,227,638 he mostly practises small steps, starting next to the knife, so the numbers there aren't his test score." if key == 7 else ""),
-                watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], timecodes=p["codes"], lesson=6 if key == "journey" else key, tries=p["last"], angle="wide", angle_why="one locked camera, close enough to see what he's doing", slow=1, speed="5x, normal speed for the big moments", posed=False, fact=None, step=None, extra=False, run=None,
-                secs=round(len(p["frames"]) / FPS, 1), frank=p["frank"], unfinished=False, before_tongue_fix=True if key != 7 else "partly", score=None)
+    return dict(file=f"timelapse/{NAME(key)}.mp4", moment=NAME(key), wide=None, group="time lapses", type="time lapse", title=TITLE(key), what=f"{len(p['ids'])} different tries in order, from try {p['first']:,} to try {p['last']:,}. {who}", why="You can see him get better with the sound off." + (" From try 254,000 to 1,227,638 he mostly practises small steps, starting next to the knife, so the numbers there aren't his test score." if key in (7, "journey") else ""),
+                watch=[dict(t=c["from"], see=c["text"]) for c in p["codes"] if c["moment"]], timecodes=p["codes"], lesson=7 if key == "journey" else key, tries=p["last"], angle="wide", angle_why="one locked camera, close enough to see what he's doing", slow=1, speed="5x, normal speed for the big moments", posed=False, fact=None, step=None, extra=False, run=None,
+                secs=round(len(p["frames"]) / FPS, 1), frank=p["frank"], unfinished=False, before_tongue_fix="partly" if key in (7, "journey") else True, score=None)
 
 
 def firsts(key):

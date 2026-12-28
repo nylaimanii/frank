@@ -259,23 +259,16 @@
   },
   {
    "id": "L03_0005283840_day_one",
-   "from": 3,
-   "to": 7.4,
+   "from": 1.6,
+   "to": 5.4,
    "text": "he can walk to where he's sent",
    "hold": 0
   },
   {
-   "id": "L04_0006807552_b",
-   "from": 13.2,
-   "to": 17,
-   "text": "walks past the food and flips over",
-   "hold": 0
-  },
-  {
    "id": "lapse/P1_L05_0116024",
-   "from": 2.6,
+   "from": 4.0,
    "to": 6.46,
-   "text": "opens the fridge, then the jar",
+   "text": "walks over and gets the lid off the jar",
    "hold": 0
   },
   {
@@ -283,7 +276,14 @@
    "from": 2.6,
    "to": 7.15,
    "text": "turns the stove on",
-   "hold": 0.8
+   "hold": 0.3
+  },
+  {
+   "id": "L07_0236052480",
+   "from": 1.3,
+   "to": 5.0,
+   "text": "walks up and cuts the tomato twice. one of his last wins before he passed at try 1,501,519",
+   "hold": 1.0
   }
  ],
  "7": [
