@@ -50,6 +50,12 @@ You're shooting a physical comedy with a straight face. The camera takes Frank c
 ## the patty
 Film it from behind the pan (`az` -170, `el` 38 to 42). Face, tongue, shaker and patty are all in the frame. From the kitchen side you only see his back.
 
+## the jar
+Film the lid from behind the counter on the fridge side (`az` -110, `el` 30). His face, tongue, lid and pickles are all in the frame. From the stove side (`az` 70) you only see his back until he falls.
+
+## before re-filming
+`--refilm` writes over the old file. Copy it to `footage/older_angles/` first.
+
 ## tall clips for Shorts
 `shorts.py` films the 10 best moments again at 1080x1920 into `video/shorts/top10/`. A tall picture makes him small and lets the fridge in, so it goes closer, and the knife ones film from behind the counter. When the top 10 changes, run it again and look at them.
 
