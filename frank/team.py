@@ -12,6 +12,7 @@ from .env import OBS, ACT
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
 JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait", 6: "putdown", 7: "season2", 8: "walk"}      # 6: enough salt or pepper is on it, the shaker has to go back on the counter. the numbers are grill.py's jobs
 JOB_AT = OBS - 15 - 18      # where he feels which job is next, the first six of see_more()
+HAS = 70                     # where he feels that it's stuck to his tongue
 TO = 46                      # where he feels the thing he's after: straight ahead or not, left or right, how far
 assert OBS == 121, "his senses changed, check JOB_AT and TO"
 
@@ -39,7 +40,7 @@ class Team:
         job = o[:, JOB_AT:JOB_AT + 6]; assert bool((job.sum(1) == 1).all()), "he has to be on exactly one job"
         put, late = o[:, -1] > .5, o[:, JOB_AT + 8] >= .6; job = job.argmax(1)
         job = torch.where(((job == 1) | (job == 2)) & late, 7, job); job = torch.where(put, 6, job)
-        far = (o[:, TO + 2] > self.FAR) | (o[:, TO] < self.TURNED) & (o[:, TO + 2] > self.NEAR)
+        far = ((o[:, TO + 2] > self.FAR) | (o[:, TO] < self.TURNED) & (o[:, TO + 2] > self.NEAR)) & (o[:, HAS] == 0)          # not while it's on his tongue: with it stretched out over the patty it's further away than that, and he was sent back to walking in the middle of seasoning
         job = torch.where(((job == 1) | (job == 2) & (o[:, TO + 2] > .5)) & far, 8, job)          # the pepper too, he comes for that one first      # 7: salt or pepper, but the patty is flipped already. the shaker is further away and to the side then
         out = torch.zeros(len(o), *size)
         for name, b in self.brains.items():

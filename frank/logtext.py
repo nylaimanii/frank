@@ -535,6 +535,21 @@ CHANGES = [
          tell="The pepper stands on the outside, so nothing is in the way of his tongue. The kitchen is the same. The first 600 tries looked like twice as many whole patties, the next 600 showed no difference. Together it's 69 against 46 of 1,200, so that part isn't sure yet.",
          did="Pepper first, on the first side only. On the second side it made no difference. He can also walk to the pepper now, not only to the salt.", kind="a new order",
          before="he gets to the flip in 256 of 1,200 tries", after="443 of 1,200", worked="yes, he gets to the flip more often"),
+    dict(id="L08-walk-back", short=dict(wrong="He was sent back to walking with the shaker already on his tongue.", did="The switcher doesn't send him walking while he has it.", before="6.2%", after="8.5%", worked="yes"), lesson=8, title="walking off with the salt", at="dec 28, 10:55 am", frog="the switcher with all his brains",
+         wrong="When he stretched out over the patty, the shaker was more than 45 cm from his body. The switcher thought he was too far away from it and gave him his walking brain, in the middle of seasoning.",
+         tell="Agent A made that mistake last night, agent B found it.",
+         did="No walking while he feels something on his tongue.", kind="a bug fixed",
+         before="100 of 1,600 whole patties from the real beginning", after="136 of the same 1,600", worked="yes"),
+    dict(id="L08-grip", short=dict(wrong="He grabs the wrong end of the shaker, and nothing comes out.", did="Copies only got paid for carrying it in a grip that pours.", before="64%", after="57 to 63%", worked="no"), lesson=8, title="the wrong end", at="dec 28, 10:55 am", frog="copies of frank",
+         wrong="Held low it pours, held high it hangs upright. Carrying it paid the same both ways, and a lost try with the wrong grip even earned more than a won one with the right grip.",
+         tell="Agent C saw it: he takes whichever end is closest to him.",
+         did="Two copies for 28 minutes with the points fixed. They didn't get better, so it's not used. The second side is stuck at about 64% after 80 minutes.", kind="a test on copies",
+         before="64% of 429 real starts", after="57 to 63% on the two copies", worked="no"),
+    dict(id="L08-chain", short=dict(wrong="Every job is about 80%, but the whole patty is under 10%.", did="Counted how often he gets on from each job.", before="", after="6.6%", worked="measured"), lesson=8, title="eleven jobs in a row", at="dec 28, 10:57 am", frog="the switcher with all his brains",
+         wrong="A whole patty is about eleven jobs one after another. If each works 80% of the time, all of them in a row work about 9% of the time.",
+         tell="59 of 900 whole patties from the real beginning. A good one takes about 50 seconds.",
+         did="The weakest spots: the pepper on the second side (60% get on), putting it down after that (70%), the cheese (73%), and the salt on the first side (76%). To do the whole thing 8 times out of 10, every job would have to work about 98% of the time.", kind="a measurement",
+         before="", after="59 of 900 whole patties", worked="now we know where he loses them"),
 ]
 
 TECH = {
