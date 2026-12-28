@@ -225,7 +225,7 @@ export function act(run, past = {}) {
           const m = t + (behind(t + .9) ? .8 : ruined ? .95 : 1.15), long = stop - m < .55 || !behind(m) && deal(1, 0, 1, 0);      // sometimes he can't take his eyes off it at all
           clear(); put(end.t, t + .4, 'freeze'); put(t + .4, long ? stop : m, ruined ? 'watch' : 'loss'); aims.fill(g, at(t), long ? n : at(m)); if (!long) { put(m, stop, 'stare'); slowly.push([m, m + .4]); }
         } else if (won && lost) { clear(); put(end.t, stop, 'focus'); }                // it counted, but now it's on the floor. nothing to be smug about
-      } else if (won) { clear(); let i = k0; while (i < n && up(i) > .3) i++; put(end.t, i * dt, 'panic', .6); put(i * dt, stop, 'dizzy'); }      // it worked, and then he fell over
+      } else if (won) { clear(); let i = k0; while (i < n && up(i) > .3) i++; let q = n; while (q > i && up(q - 1) > .3) q--; put(end.t, i * dt, 'panic', .6); put(i * dt, stop, 'dizzy'); if (q < n - 8) put((q + 5) * dt, stop, 'expert'); }      // it worked, and then he fell over
     }
   }
   // the thing he's after is often up on the counter, so look at it and not at the floor under it
