@@ -147,6 +147,7 @@ def line(kind, facts, used):
     for i, t in enumerate(LINES[kind]):
         try: x = t.format(**facts)
         except KeyError: continue
+        if kind == "video" and re.search(r"[^s]s$", w := facts.get("what", "")) and not w.split()[0].endswith("ing"): x = x.replace(" is ready. it's on", " are ready. they're on")      # time lapses are, toasting both buns is
         if fits(x): ok.append((i, x))
     if not ok: return None
     fresh = [o for o in ok if o[0] not in used] or [o for o in ok if o[0] != used[-1]] or ok
