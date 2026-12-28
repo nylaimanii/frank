@@ -585,6 +585,21 @@ CHANGES = [
          tell="Both passed on the easier recipe, not on the old one.",
          did="Seasoning: 91% of 200 tries, 89% of 1,000 new ones, 91% with no broken rule. Putting the shaker down: 94%, 94% and 95%. Both brains are frozen now.", kind="passed on the easier recipe",
          before="about 79% each with two shakers", after="91% and 94%", worked="yes, passed"),
+    dict(id="L08-passed", short=dict(wrong="", did="Ten clean whole patties out of 20 tries on camera.", before="", after="10 of 20", worked="passed"), lesson=8, title="the whole patty passed", at="dec 28, 2:08 pm", frog="the switcher with all his brains",
+         wrong="Until today a lesson passed at 80%. For a whole recipe Nyla's rule is now 3 clean ones on camera, with the honest rate next to it.",
+         tell="In 5 of the 10 clean ones his tongue turned the stove on first, in the other 5 he bumped it on. In the best 3 it was his tongue.",
+         did="Agent E filmed 20 tries in a row and counted every one. Our own count without a camera: 267 of 400, about 67%.", kind="passed by the new rule, on the easier recipe",
+         before="3 of 22 on camera with the old recipe", after="10 of 20 on camera", worked="yes, passed"),
+    dict(id="L08-better-flip", short=dict(wrong="A better flip made the whole patty worse.", did="Tested it in the whole patty before using it.", before="67%", after="58%", worked="not used yet"), lesson=8, title="a better flip, a worse patty", at="dec 28, 2:30 pm", frog="the switcher with all his brains",
+         wrong="Forty minutes more practice made the flip better, from 82 to 94%. But then he ends up in another spot next to the stove, and the cheese brain doesn't know that spot. The cheese failed twice as often.",
+         tell="From the new spot the cheese works 71% of the time.",
+         did="The better flip waits. A copy practises the cheese from 1,470 real endings of the new flip.", kind="a test on whole patties",
+         before="267 of 400 whole patties", after="461 of 800 with the better flip", worked="no, not until the cheese knows the new spot"),
+    dict(id="L09-start", short=dict(wrong="Toasting buns is new.", did="Only two new jobs, bun in and bun out.", before="", after="61% and 19% before any practice", worked="just started"), lesson=9, title="the buns start", at="dec 28, 2:50 pm", frog="the real frank",
+         wrong="A bun has to go into the pan cut side down, toast, and come out before it burns. The patty can't be in the pan at the same time.",
+         tell="Agent B's idea: toast the buns before the patty goes in. The stove, the waiting and the walking are brains he already has. The two new jobs start from the brain that lays the cheese on.",
+         did="Honest notes: both halves start next to the stove, not over by the plate, and they already lie cut side down. For the whole burger he still has to carry them, and turn one over for the ketchup.", kind="a new lesson",
+         before="bun in 61%, bun out 19%, both buns 1 of 200, with no practice", after="practising now", worked="just started"),
 ]
 
 TECH = {
