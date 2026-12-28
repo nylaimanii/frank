@@ -43,7 +43,7 @@ def story():
     E = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if not e["wide"] and (ROOT / "footage" / e["file"]).exists()]; E += [e for e in json.loads((ROOT / "footage" / "clips_hidden.json").read_text()) if e["moment"] in MORE and not e["wide"] and e["file"].startswith("picks/")]; laps = {e["moment"]: e for e in E if e["type"] == "time lapse"}; parts = []; picks = {p["name"]: p for p in json.loads((ROOT / "footage" / "picks.json").read_text())}
     use = lambda e: longer(e, picks[e["moment"]]) if e["moment"] in LONG else used(e)
     for l in LESSONS[:UP_TO]:
-        mine = sorted([e for e in E if e["lesson"] == l["id"] and e["type"] != "time lapse" and not e.get("copy") and not e.get("job_passed") and e["moment"] not in SKIP], key=lambda e: (e["tries"], e.get("from") or 0)); lap = laps.get(f"lapse_L{l['id']:02d}")
+        mine = sorted([e for e in E if e["lesson"] == l["id"] and e["type"] != "time lapse" and not e.get("copy") and not e.get("job_passed") and e["tries"] is not None and e["moment"] not in SKIP], key=lambda e: (e["tries"], e.get("from") or 0)); lap = laps.get(f"lapse_L{l['id']:02d}")
         done = [e for n in LAST for e in mine if e["moment"] == n] if l["id"] == 7 else [e for e in mine if (e["run"] or "").endswith("_passed")][-1:]; row = [e for e in mine if e not in done] + ([lap] if lap else []) + done
         if row: parts.append((l["title"], [use(e) for e in row]))
     if parts and parts[0][1][0]["e"]["moment"] == "first_try": parts = [("his first try ever", parts[0][1][:1]), ("meet frank", intro()), (parts[0][0], parts[0][1][1:])] + parts[1:]
