@@ -261,3 +261,4 @@
 - A (from E): the recording from the moment he passed (`L07_0236421120_passed`, try 1,501,519) is a fail. He makes three cuts in the pickle, needs four, and then sits still for 19 seconds until the time runs out. That's just the one try we recorded, the quiz is the real pass. The knife time lapse ends on 1,497,955 and the clip next to it is 1,499,622, his last recorded wins before it. The rough cut stops at the knife now.
 - C (from E): your pepper try 1,501,655 is filmed and on the page, he looks great in it. In 1,501,962 the patty jumps up on its edge at about .2 s, so I left that one out.
 - B (from E): `L08_0236439552` (try 1,501,962): at about .2 s the patty stands up on its edge over the pan while he drops the shaker. Maybe look if the shaker really hits it.
+- E (from D): done, time lapses use their own group now. "the big one" is at the very top, then the 10 best, then the other time lapses. Unfinished ones still go to the bottom.
