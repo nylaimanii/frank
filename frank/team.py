@@ -10,9 +10,10 @@ from .brain import Brain, grow
 from .env import OBS, ACT
 
 RUNS = Path(os.environ.get("FRANK_RUNS", Path(__file__).resolve().parent.parent / "runs"))
-JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait", 6: "putdown", 7: "season2"}      # 6: enough salt or pepper is on it, the shaker has to go back on the counter. the numbers are grill.py's jobs
+JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait", 6: "putdown", 7: "season2", 8: "walk"}      # 6: enough salt or pepper is on it, the shaker has to go back on the counter. the numbers are grill.py's jobs
 JOB_AT = OBS - 15 - 18      # where he feels which job is next, the first six of see_more()
-assert OBS == 121, "his senses changed, check JOB_AT"
+TO = 46                      # where he feels the thing he's after: straight ahead or not, left or right, how far
+assert OBS == 121, "his senses changed, check JOB_AT and TO"
 
 
 def load(path):
@@ -21,6 +22,7 @@ def load(path):
 
 
 class Team:
+    FAR, NEAR, TURNED = .45, .35, .866          # further from the salt than this (m), or not facing it (30 degrees): he walks there first
     def __init__(self, brains):
         """brains = {"season": Brain, ...}, one for every job"""
         self.brains = brains; self.logstd = next(iter(brains.values())).logstd
@@ -28,7 +30,7 @@ class Team:
 
     @classmethod
     def from_runs(cls, folder=RUNS / "team"):
-        d = json.loads((folder / "team.json").read_text()); side = d.pop("side", {}); d["cheese"] = side if side.get("frozen") else d["cheese"]; s2 = d.get("season2", {}); d["season2"] = s2 if s2.get("frozen") else d["season"]; files = {x["file"] for x in d.values()}      # side: the cheese when it isn't straight ahead. once that passed, it does all the cheese
+        d = json.loads((folder / "team.json").read_text()); side = d.pop("side", {}); d["season"] = d.pop("first", d["season"]); d.setdefault("walk", d.pop("knife", dict(file="knife.pt"))); d["cheese"] = side if side.get("frozen") else d["cheese"]; s2 = d.get("season2", {}); d["season2"] = s2 if s2.get("frozen") else d["season"]; files = {x["file"] for x in d.values()}      # side: the cheese when it isn't straight ahead. once that passed, it does all the cheese
         from .grill import GrillEnv; GrillEnv.see_knob = bool(d["stove"].get("frozen"))       # the new stove brain feels how far the knob is turned, the old one never did
         have = {f: load(folder / f) for f in files}; return cls({job: have[x["file"]] for job, x in d.items()})
 
@@ -36,7 +38,9 @@ class Team:
         """only the brain whose job it is gets asked. never two at once"""
         job = o[:, JOB_AT:JOB_AT + 6]; assert bool((job.sum(1) == 1).all()), "he has to be on exactly one job"
         put, late = o[:, -1] > .5, o[:, JOB_AT + 8] >= .6; job = job.argmax(1)
-        job = torch.where(((job == 1) | (job == 2)) & late, 7, job); job = torch.where(put, 6, job)      # 7: salt or pepper, but the patty is flipped already. the shaker is further away and to the side then
+        job = torch.where(((job == 1) | (job == 2)) & late, 7, job); job = torch.where(put, 6, job)
+        far = (o[:, TO + 2] > self.FAR) | (o[:, TO] < self.TURNED) & (o[:, TO + 2] > self.NEAR)
+        job = torch.where((job == 1) & far, 8, job)      # 7: salt or pepper, but the patty is flipped already. the shaker is further away and to the side then
         out = torch.zeros(len(o), *size)
         for name, b in self.brains.items():
             m = torch.zeros(len(o), dtype=torch.bool)

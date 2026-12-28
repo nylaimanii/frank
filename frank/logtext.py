@@ -465,6 +465,21 @@ CHANGES = [
          tell="Agent E noticed it: 3 of 23 tries they recorded were exact repeats, and he got only 13 of 20.",
          did="Every different start now counts once. Putting the shaker down: 81% of 486 starts, and 80% when every start is nudged a little, so right at the bar. Seasoning 84% of 602, flip 86% of 320, cheese 89% of 318, waiting 82% of only 72, which could be off by 5 points or more either way. Where earlier entries for this lesson say new tries, they mean this.", kind="a mistake in the counting",
          before="up to 2,000 tries, counted as if they were all different", after="72 to 602 different starts for each job", worked="the passes hold, but the shaker and the waiting are close to the bar"),
+    dict(id="L08-knob", short=dict(wrong="He could turn the stove on, but not off, and he stayed on the knob.", did="The knob is its own job, both ways, and it only counts when it stays after he lets go.", before="17%", after="80%", worked="yes"), lesson=8, title="the stove knob, on and off", at="dec 28, 5:46 am", frog="the real frank",
+         wrong="After the flip the stove was still on, and the patty burned while he did the shakers.",
+         tell="He went from the waiting brain, because that one stays calm next to the stove. It took about 45 minutes, 5:37 am.",
+         did="Half the tries turn it on, half turn it off. He feels how far it's turned, and it has to stay there for a second.", kind="a new job",
+         before="17% in his first quiz", after="85% in the quiz he passed, and 80% of 173 different starts, give or take 3", worked="yes, right at the bar"),
+    dict(id="L08-season2-stuck", short=dict(wrong="More practice on the second side makes him worse.", did="Four ways to practise it, on copies.", before="69 to 72%", after="52 to 64%", worked="no"), lesson=8, title="the second side doesn't get better with practice", at="dec 28, 5:46 am", frog="copies of frank",
+         wrong="Every new round of practice pulls him down, at any speed.",
+         tell="With the random wobble of practice he does get better, 48 to 50%. Without it, like in the quiz, he gets worse, 70 to 64%.",
+         did="Much smaller learning steps, twice: 64 and 61%. First only learning to judge how a try is going: held 69% and then fell as well. Much harder starts, with and without less wobble: 52 to 64%. None of them won. His best brain for it, about 70%, is kept, and the job waits until he turns the stove off first.", kind="tests on copies",
+         before="69 to 72% of 1,000 tries", after="52 to 64%", worked="no"),
+    dict(id="L08-walk", short=dict(wrong="From the real beginning he hardly ever got the salt on.", did="His knife brain walks him to the counter, then the seasoning brain takes over.", before="0 of 400 whole patties", after="1 of 300", worked="a little"), lesson=8, title="he has to walk there first", at="dec 28, 5:46 am", frog="the switcher with all his brains",
+         wrong="The whole lesson starts with him up to 2 m away. The seasoning brain only ever learned from 30 cm.",
+         tell="Agent B found it. The switcher picks walking when the salt is next and he feels it's more than 45 cm away or not in front of him. From the middle of the lesson he already finishes 29% of whole patties (115 of 400).",
+         did="Walking is in the switcher now. He gets to the pepper in 39% instead of 26%. Most tries still end on the first side, so that's the next job, practised from how he really arrives, with quiz starts he never practises from.", kind="a missing job",
+         before="0 of 400 whole patties", after="1 of 300, not enough to call it better", worked="a little"),
 ]
 
 TECH = {
