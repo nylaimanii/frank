@@ -550,6 +550,16 @@ CHANGES = [
          tell="59 of 900 whole patties from the real beginning. A good one takes about 50 seconds.",
          did="The weakest spots: the pepper on the second side (60% get on), putting it down after that (70%), the cheese (73%), and the salt on the first side (76%). To do the whole thing 8 times out of 10, every job would have to work about 98% of the time.", kind="a measurement",
          before="", after="59 of 900 whole patties", worked="now we know where he loses them"),
+    dict(id="L08-first-real", short=dict(wrong="The first side was measured wrong.", did="New practice in the real order, pepper first, and a fixed planner.", before="51%", after="72%", worked="measured right now"), lesson=8, title="the first side is better than we thought", at="dec 28, 11:38 am", frog="the real frank",
+         wrong="In the small lesson the planner told him to take the salt while he stood in front of the pepper.",
+         tell="Agent B found it, it was agent A's mistake, one character. Before that, the old practice always had the salt first and got 51%.",
+         did="700 pepper and 700 salt situations from 4,000 real lessons, and 500 others only for the quiz. The jump from 51 to 72% is not learning: the pepper is easier to reach first, and the order is right now.", kind="a new order, practised for real",
+         before="51% with the salt first", after="72% of 400 tries, before any new practice", worked="yes"),
+    dict(id="L08-put-stays", short=dict(wrong="He puts the salt down and pushes the pepper out of reach.", did="Putting it down only counts when the other shaker stays in reach.", before="79%", after="73% by the new rule", worked="not practised yet"), lesson=8, title="leave the pepper alone", at="dec 28, 11:55 am", frog="the real frank",
+         wrong="When he comes back for the pepper the second time, it's out of his reach in a third of the tries. Then he gets 33% instead of 79%.",
+         tell="Agent B followed it: it moves back bit by bit while he handles the salt, mostly pushed by the salt shaker.",
+         did="A stricter rule for putting it down, the same one the seasoning already has. Nothing is taken off his points.", kind="a harder rule",
+         before="79% of 500 real starts by the old rule", after="73% of the same 500 by the new one, same brain", worked="not practised yet, it's the next job"),
 ]
 
 TECH = {

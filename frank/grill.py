@@ -225,6 +225,7 @@ class GrillEnv(FrankEnv):
         for e, l in zip(i, lv):
             if l < 10: self.partway(e, self.KINDS[l][self.rng.integers(len(self.KINDS[l]))])
             elif self.rng.random() < self.practice: self.partway(e)
+        w = i[self.level[i] == 8.2]; self.front0 = np.resize(self.front0, self.n0).copy(); self.front0[w] = np.where(self.mid[w] == 2, self.s[w, 1 + 23], self.s[w, 1 + 30]) < REACH_Y          # putting down: was the other shaker in reach when he started?
         f.stove[i] = self.qpos[i, 21] > .8; f.lit[i] |= f.stove[i]
 
     fine_ = None
@@ -402,7 +403,7 @@ class GrillEnv(FrankEnv):
 
     def finished(self, job):
         """was that step really done? the planner also changes its mind when he knocks something over, that isn't a win"""
-        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]; put = (self.level <= 8) | np.isin(self.level, (8.6, 8.8)) | (self.lies >= CALM); keeps = ~np.isin(self.level, (8.6, 8.8)) | self.other_stays()
+        i, f = np.arange(self.n), self.fd; top, _, up = self.patty(); s = f.season[i, top]; put = (self.level <= 8) | np.isin(self.level, (8.6, 8.8)) | (self.lies >= CALM); keeps = ~np.isin(self.level, (8.2, 8.6, 8.8)) | self.other_stays()
         return np.select([job == 0, job == 1, job == 2, job == 3, job == 4, job == 5],
                          [np.where(self.level == 8.7, self.kept >= self.STAY, f.stove), (s[:, 0] >= SEASONED) & put & keeps, (s[:, 1] >= SEASONED) & put & keeps, (up * self.side < -.8) & self.in_pan() & (self.lies >= CALM), self.on_patty() & (self.lies >= CALM), f.patty[i, 1 - top] >= COOKED]).astype(bool)
 
@@ -412,6 +413,7 @@ class GrillEnv(FrankEnv):
         self.out = np.where((self.level == 8.3) & (self.t > 1) & ~self.in_pan(), self.out + 1, 0)          # waiting is leaving the patty alone. picking it up to play with it isn't waiting, also when it goes on cooking after
         off = (self.level == 8.3) & ((self.plan() != 5) | (self.out > .3 / DT)) & ~self.did          # he only had to wait, and now there's something to do again: he hit the knob or moved the patty. in quizzes too
         off |= np.isin(self.level, (8.6, 8.8)) & np.isin(self.job, (1, 2)) & (self.fd.season[np.arange(self.n), self.patty()[0], np.clip(self.job - 1, 0, 1)] >= SEASONED) & ~hit & ~self.did          # enough on it, but the other shaker is gone: over, without the points for finishing. nothing is taken away
+        off |= (self.level == 8.2) & np.isin(self.job, (1, 2)) & (self.lies >= CALM) & ~hit & ~self.did & ~self.other_stays()          # put down fine, but he pushed the other shaker out of reach: the same, over without the points for finishing. in 1 of 10 good salt put-downs the pepper was gone after
         change = np.flatnonzero((self.plan() != self.job) & ~hit)
         if len(change): idle = self.idle[change].copy(); self.new_target(change); self.idle[change] = idle      # changing the plan isn't progress: the clock goes on
         self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]; self.look_there()
