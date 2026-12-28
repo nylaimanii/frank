@@ -83,7 +83,7 @@ class FrankEnv:
         else: self.m = build_model(film, self.food, self.hinges, ("counter", "fridge", "jar") if self.opening else ())
         self.nq, self.nv = self.m.nq, self.m.nv
         self.n, self.lesson, self.film = n, lesson, film
-        self.T = int((min(seconds, 10) if small in (1, 5, 7, 9) and lesson == 7 else min(seconds, 15) if small and small < 9 and lesson == 8 else seconds) / DT)
+        self.T = int((min(seconds, 10) if small in (1, 5, 7, 9) and lesson == 7 else min(seconds, 20 if small == 8.3 else 15) if small and small < 9 and lesson == 8 else seconds) / DT)
         self.rng = np.random.default_rng(seed)
         nt = threads or max(1, (os.cpu_count() or 2) - 1)
         self.ds = [mujoco.MjData(self.m) for _ in range(nt)]

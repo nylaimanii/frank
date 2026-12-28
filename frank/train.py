@@ -36,8 +36,8 @@ QUIET = float(os.environ.get("FRANK_QUIET", .66))
 HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
-JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2}
-def job_of(step): return "putdown" if step == 8.2 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "side": 8.4}
+def job_of(step): return "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}
@@ -57,10 +57,10 @@ def quiz(brain, lesson, n, seed, food=None, small=None, near=None):
     for _ in range(env.T):
         with torch.no_grad():
             a = brain.dist(torch.from_numpy(env.obs())).mean.numpy()
-        _, fail, _, info = env.step(a)
+        _, fail, over, info = env.step(a)
         calm.append(info["calm"][~done].mean() if (~done).any() else np.nan)
         ok |= env.good() & ~done
-        done |= fail | ok
+        done |= fail | over | ok       # a try that's over is over. it used to go on, and a patty he knocked away could still finish cooking and count
         if done.all(): break
     return float(ok.mean()), float(np.nanmean(calm))
 
@@ -267,7 +267,7 @@ def main():
             if lesson == 8 and team():       # the whole lesson is done by all his brains together, the one he's training included
                 from .team import Team
                 who = Team.from_runs()
-                if job_of(step): who.brains[job_of(step)] = brain
+                if job_of(step): who.brains["cheese" if job_of(step) == "side" else job_of(step)] = brain
             rate, calm = test(who, lesson, QUIZ); whole = rate
             kept = {}
             if lesson > 3 and it % 180 == 0 and not (lesson == 8 and team()):      # does he still know the old lessons?

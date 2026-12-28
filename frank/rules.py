@@ -67,7 +67,8 @@ class Watch:
                         if self.free[i, b] == 15: self.add(i, "float", f"{self.name(b)} hangs in the air")
                     for b in self.swing:
                         j = m.body_jntadr[b] + m.body_jntnum[b] - 1; a = m.jnt_qposadr[j]
-                        if m.jnt_stiffness[j] == 0 and b not in touched and abs(ang[a] - old[1][a]) > .01 and abs(d.qvel[m.jnt_dofadr[j]]) > abs(old[3][m.jnt_dofadr[j]]) + .2 and not self.bumped(i, u, b, touched): self.add(i, "touch", f"{self.name(b)} started moving by itself")
+                        lo, hi = m.jnt_range[j]; w = d.qvel[m.jnt_dofadr[j]]; stop = m.jnt_limited[j] and (min(ang[a], old[1][a]) < lo and w > 0 or max(ang[a], old[1][a]) > hi and w < 0)      # turned past its end stop, the stop pushes it back
+                        if m.jnt_stiffness[j] == 0 and b not in touched and not stop and abs(ang[a] - old[1][a]) > .01 and abs(d.qvel[m.jnt_dofadr[j]]) > abs(old[3][m.jnt_dofadr[j]]) + .2 and not self.bumped(i, u, b, touched): self.add(i, "touch", f"{self.name(b)} started moving by itself")
                     vel = np.linalg.norm(pos - old[0], axis=1) / .01
                 else: vel = np.zeros(m.nbody)
                 self.was[i] = pos, ang, vel, d.qvel.copy()
@@ -86,7 +87,7 @@ class Watch:
             self.cooked = now
 
     def bumped(self, i, u, b, touched):
-        """a knock can be shorter than the moments we look at, so look at the ones in between too"""
+        """a knock can be shorter than the moments we look at, so look at the ones in between too. a shaker that is already flying can knock something as well"""
         m, D = self.m, self.spare; F = [*self.tail.get(i, []), *self.e.frames[i]]; end = len(F) - 6 + 2 * u; ok = set(touched) | {self.me}
         for s in F[max(0, end - 6):end]:
             mujoco.mj_setState(m, D, s, mujoco.mjtState.mjSTATE_FULLPHYSICS)
@@ -94,7 +95,8 @@ class Watch:
             mujoco.mj_forward(m, D)
             for c in range(D.ncon):
                 a, z = self.root[m.geom_bodyid[D.contact[c].geom1]], self.root[m.geom_bodyid[D.contact[c].geom2]]
-                if (a == b and z in ok) or (z == b and a in ok): self.by.update([(self.name(b), self.part(D.contact[c].geom2 if a == b else D.contact[c].geom1))]); return True
+                o = z if a == b else a if z == b else 0
+                if o and (o in ok or o in self.loose and np.linalg.norm(D.qvel[m.body_dofadr[o]:m.body_dofadr[o] + 3]) > .1): self.by.update([(self.name(b), self.part(D.contact[c].geom2 if a == b else D.contact[c].geom1))]); return True
         return False
 
     def licked(self, b):

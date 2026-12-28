@@ -390,6 +390,21 @@ CHANGES = [
          tell="Agent B counted it: burnt patties are the biggest reason whole patties fail, 65 of 300.",
          did="A real cook turns the stove off for that. Frank could already do it in 86% of the tries without practice. But the plan also means more steps, so it isn't in the real kitchen yet. He has to learn to wait first.", kind="testing on a copy",
          before="115 of 300 burnt or too salty, 23 finished", after="82 of 300 burnt or too salty, 15 finished", worked="not yet"),
+    dict(id="L08-putdownpass", short=dict(wrong="He dropped the shaker in the pan.", did="Practised getting it out again, from his own mistakes.", before="71 to 81%", after="86% on new tries, 88% with no broken rules", worked="yes"), lesson=8, title="he puts the shaker down", at="dec 28, 12:02 am", frog="the real frank",
+         wrong="He hovered between 71 and 81%, mostly because the shaker landed in the pan.",
+         tell="Before he had practised that, it took one test to see his body could do it. The real-life rules also stopped him once at 74%: the checker said the knob moved by itself. Step by step you can see his arm hit it, and the knob bounced back off its own stop. That was a mistake in the checker, not a cheat. An invisible hand is still caught just as often as before.",
+         did="About a quarter of the practice started with the shaker in the pan. The checker now knows about the knob's stop and about flying shakers.", kind="practice",
+         before="between 71 and 81%", after="93% right and 88% with no broken rules in the test that froze it, 120 tries. The strict quiz on new tries: 86%", worked="yes"),
+    dict(id="L08-quizhole", short=dict(wrong="The quiz kept counting after a try was over.", did="A try that's over is over.", before="waiting would have passed as 65%", after="0%, the honest number", worked="yes"), lesson=8, title="a hole in our own quiz", at="dec 28, 12:02 am", frog="the real frank",
+         wrong="If he knocked the patty away, the try was lost, but the quiz kept watching. The patty finished cooking and it counted as waiting well.",
+         tell="Three numbers for the same thing didn't fit: 0, 12 and 65%. That's how agent A found it.",
+         did="The quiz stops counting when a try is over. Every passed job was counted again the strict way: season 82%, flip 87%, cheese 89% of 800 tries each, knife 81% of 1,200. They all still stand. The put-down quiz was up to 7 points too high.", kind="fixing the quiz",
+         before="waiting: 65%", after="waiting: 0%", worked="yes"),
+    dict(id="L08-wait", short=dict(wrong="He can't sit still while the patty cooks.", did="Waiting is its own job with its own brain.", before="0%", after="0% for the whole wait, short waits 9 to 26%", worked="not checked yet"), lesson=8, title="frank learns to wait", at="dec 28, 12:02 am", frog="the real frank",
+         wrong="While the patty cooks he should do nothing for 15 seconds. He fiddles with the knob and turns the stove off, or throws the patty out of the pan.",
+         tell="Agent B showed by script that just standing still works in about 90% of tries. At first he didn't learn at all: when he knocked the stove off, the try ended like the time was up, and he got credit for what might come next. Turning it on again looked great to him.",
+         did="Waiting is a job now, learned backwards from the last 2 seconds of cooking. Knocking the stove off ends the try with nothing more to earn.", kind="a new job",
+         before="0% for the whole wait, and 23 of 243 short ones", after="after four minutes: 63 of 243 short ones", worked="not checked yet"),
 ]
 
 TECH = {
