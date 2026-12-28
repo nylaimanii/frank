@@ -25,7 +25,7 @@ class GrillEnv(FrankEnv):
     def make_model(self, film):
         self.things = ["knob"] + self.LOOSE; self.food, self.hinges = list(self.LOOSE), ["knob"]
         self.fd = C.Food(self.n0); self.job = np.zeros(self.n0, int); self.idle = np.zeros(self.n0, int); self.good_ = np.zeros(self.n0, bool); self.did = np.zeros(self.n0, bool); self.level = np.full(self.n0, 10.)
-        self.lies = np.zeros(self.n0, int); self.away0 = np.zeros(self.n0); self.way = None; self.says = 0; self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
+        self.lies = np.zeros(self.n0, int); self.away0 = np.zeros(self.n0); self.counted = np.zeros((self.n0, 12), bool); self.furthest = np.zeros((self.n0, 12)); self.key = np.zeros(self.n0, int); self.touched = np.zeros((self.n0, 6), bool); self.way = None; self.says = 0; self.mid = np.zeros(self.n0, int); self.busy_with = np.full(self.n0, -1); self.side = np.ones(self.n0); self.hole0 = np.zeros((self.n0, 3)); self.carry0 = np.zeros(self.n0)
         return objects.build(["stove"] + self.LOOSE, edge=film, places={"patty": ((PAN[0], PAN[1], PAN[2] + .015), (1, 0, 0, 0)), "cheese": (CHEESE_AT, (1, 0, 0, 0))})
 
     # ---- where things are
@@ -71,12 +71,14 @@ class GrillEnv(FrankEnv):
 
     ITEM = np.array([0, 1, 2, 3, 4, 3])
 
+    def which(self, job): return job + 6 * (self.patty()[0] * np.isin(job, (1, 2)))        # salt and pepper are a job of their own on each side
+
     def new_target(self, i):
         self.busy_with[i] = -1; self.lies[i] = 0; mid = self.mid[i].copy(); self.mid[i] = 0      # practice that starts with the patty half turned: it's still the flip he's doing
         self.job[i] = np.where(mid > 0, mid, self.plan()[i]); self.busy_with[i] = self.job[i]; self.item[i] = self.ITEM[self.job[i]]
         self.target[i] = self.thing_pos()[i, self.item[i], :2]
         self.held[i] = 0; self.stuck_once[i] = self.chase()[3][i] < .012; self.idle[i] = 0       # no points for touching what he already holds
-        self.away0[i] = self.let_go()[i]; self.side[i] = np.where(mid == 3, 1, np.sign(self.patty()[2][i])); self.best_open[i] = self.open_now()[i]
+        self.away0[i] = self.let_go()[i]; self.side[i] = np.where(mid == 3, 1, np.sign(self.patty()[2][i])); self.key[i] = self.which(self.job)[i]; self.best_open[i] = np.maximum(self.open_now()[i], self.furthest[i, self.key[i]])      # only new progress pays, also when he comes back to a job
 
     def tip(self, k):
         """the hole in the top of a shaker"""
@@ -135,7 +137,7 @@ class GrillEnv(FrankEnv):
             self.way = won[-120:], back, k0
 
     def put_food(self, i):
-        self.how_far(i); k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; f.pose = self.pose()
+        self.how_far(i); k = len(i); f = self.fd; f.reset(i); self.good_[i] = False; self.did[i] = False; self.counted[i] = False; self.furthest[i] = 0; self.touched[i] = False; f.pose = self.pose()
         self.s[i, 1 + 21] = 0; lv = np.full(k, float(self.small or 10))
         if self.practice and self.small and self.small > 1:
             # with 30% spread over all of them he forgot the salt while he learned the flip, 79 to 23%. half of it now, and as much of each job he knows
@@ -209,6 +211,7 @@ class GrillEnv(FrankEnv):
     def work(self, act, prev, d0, d1, phi0, c):
         i, wait, f = np.arange(self.n), self.job == 5, self.fd; hold = self.held > 0
         r = -4.0 * np.clip((d0 - d1) / DT, -1.2, 1.2) - .15
+        same = self.which(self.job) == self.key          # the patty can tip onto its other side while he salts it. that side is another job, it isn't progress on this one
         busy = self.open_now(); carrying = np.isin(self.job, (1, 2, 4)); turning = self.job == 3
         _, _, _, gap, _ = self.chase()
         laid = (self.job == 4) & self.on_patty()          # the cheese is where it belongs: from here on, being close to it or sticking to it pays nothing
@@ -216,9 +219,9 @@ class GrillEnv(FrankEnv):
         far = np.linalg.norm(self.carry(), axis=1)       # keeping hold of it pays near the patty, parking with it somewhere else doesn't
         r += np.where(wait, -.15, np.where(carrying & hold & (self.job != 4), .3 * np.exp(-(far / .06) ** 2), np.where((turning | (self.job == 4)) & hold | laid, 0, .15))) * self.sticky * (gap < .02)
         self.held = np.where((gap < .008) & (self.sticky > .4) & ~wait, self.held + 1, 0)
-        first = (self.held >= 2) & ~self.stuck_once; self.stuck_once |= first; r += 6 * first
+        first = (self.held >= 2) & ~self.stuck_once; self.stuck_once |= first; first &= ~self.touched[i, self.job]; self.touched[i, self.job] |= first; r += 6 * first
         near = np.linalg.norm(self.carry(), axis=1); r += np.where(carrying, 250, np.where(turning, 100, 0)) * np.clip(self.carry0 - near, -.3, .3); self.carry0 = near      # no small cap: going back has to cost what going there paid
-        r += np.where((self.job == 1) | (self.job == 2), 60, 40) * np.maximum(busy - self.best_open, 0) * ~wait; self.best_open = np.maximum(self.best_open, busy)
+        r += np.where((self.job == 1) | (self.job == 2), 60, 40) * np.maximum(busy - self.best_open, 0) * ~wait * same; self.best_open = np.where(same, np.maximum(self.best_open, busy), self.best_open); self.furthest[i, self.key] = self.best_open
         # shaking over the patty pays right away. it can't be milked: the same shaking fills it up, and then the step is over
         p = self.loose(2)[:, :3]; hole = self.hole; ups = np.where(self.job == 2, C._up(self.loose(1)[:, 3:]), C._up(self.loose(0)[:, 3:]))
         over = np.isin(self.job, (1, 2)) & hold & (np.linalg.norm((hole - p)[:, :2], axis=1) < .062) & (hole[:, 2] > p[:, 2])
@@ -229,7 +232,9 @@ class GrillEnv(FrankEnv):
         r -= .01 * ((act - prev)[:, LEGS:] ** 2).mean(1) + .3 * (d1 > .9) * self.qpos[:, 20]
         self.settle(); r += np.where(np.isin(self.job, (3, 4)) & self.there, .3 * (self.lies > 0) - (.5 * self.sticky) * (gap < .01), 0)      # it's where it belongs: let go of it
         away = self.let_go(); r += np.where(self.job == 4, np.clip(away - self.away0, -20, 20), 0); self.away0 = away          # letting go of it there pays, and so does pulling his tongue back. grabbing it again costs the same
-        old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old)
+        old = self.job.copy(); job = self.plan(); hit = (job != old) & self.finished(old) & same
+        # every job counts once a try, salt and pepper once a side. he flicked the stove off and on 45 times in one try and got paid every time
+        i, k = np.arange(self.n), self.key; again = hit & self.counted[i, k]; self.counted[i, k] |= hit; hit &= ~again
         r += np.where(old == 3, 60, 30) * hit                                             # finishing has to be worth more than hanging around
         return hit, r
 
@@ -243,11 +248,11 @@ class GrillEnv(FrankEnv):
         """follow the plan, and end the try when it's done or can't be saved"""
         self.did |= hit & (self.level <= self.ONE)
         change = np.flatnonzero((self.plan() != self.job) & ~hit)
-        if len(change): self.new_target(change)
+        if len(change): idle = self.idle[change].copy(); self.new_target(change); self.idle[change] = idle      # changing the plan isn't progress: the clock goes on
         self.target[:] = self.thing_pos()[np.arange(self.n), self.item, :2]
         self.carry0 = np.linalg.norm(self.carry(), axis=1); self.idle += 1
         p, ch = self.loose(2), self.loose(3)
-        lost = (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > np.where(self.job == 3, .2, .3)) | (ch[:, 2] < C.TOP - .1) | (self.loose(0)[:, 2] < C.TOP - .1) | (self.loose(1)[:, 2] < C.TOP - .1)
+        lost = (np.linalg.norm(p[:, :2] - PAN[:2], axis=1) > np.where(self.job == 3, .2, .3)) | (p[:, 2] < C.TOP - .1) | (ch[:, 2] < C.TOP - .1) | (self.loose(0)[:, 2] < C.TOP - .1) | (self.loose(1)[:, 2] < C.TOP - .1)
         ruined = (self.fd.patty > 1.4).any(1) | (self.fd.season > 1.4).any((1, 2))
         r -= DROP * (lost | ruined); r += 40 * self.good_
         return self.good_ | self.did | lost | ruined | ((self.idle > STALL / DT) & (self.practice > 0))

@@ -345,6 +345,11 @@ CHANGES = [
          tell="The checker for real life rules. Agent B found the three holes behind it.",
          did="Uncut food holds the blade from every side, and the blade stops food that he flings into it.", kind="real life rules",
          before="blade in uncut lettuce in 9 of 240 tries, passed 77%", after="1 of 240, passed 78%", worked="yes"),
+    dict(id="L08-knobcheat", short=dict(wrong="A practice copy flicked the stove off and on to get paid each time.", did="Every job pays once per try now.", before="paid up to 45 times in one try", after="once", worked="yes"), lesson=8, title="the stove trick", at="dec 27, 10:01 pm", frog="a copy, taught by agent B",
+         wrong="Every finished job earned points, also when it was the same job again. A practice copy found that out: it turned the stove off and on over and over. Same with the salt, when the patty tipped back and forth.",
+         tell="Failed tries earned far more than passed ones. Agent B counted: the stove got paid more than once in 74 of 300 tries, up to 45 times in one.",
+         did="Every job counts once per try, salt and pepper once per side. Only new progress pays, and a patty on the floor ends the try. There's a clip of the trick, and it's marked as a practice copy.", kind="closing a loophole",
+         before="up to 45 payments for the stove in one try", after="one at most. All the steps he already knew score exactly the same with the same brain", worked="yes"),
 ]
 
 TECH = {
