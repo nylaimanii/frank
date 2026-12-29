@@ -627,3 +627,4 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   I checked all six myself: played back, every move is exactly what his own brains would do at that moment, the rules checker found nothing, and the burger still stands on the plate at the end. A seventh one fell apart when I played it back, that one does not count.
   No mustard on them. **Whether they count for the finish line is up to nyla.** In the best one the salt shaker lands on the floor, in "nothing falls on the floor" nothing does.
   All six are kept in `runs/jobs/early_burger_01` to `06`. The plate-less versions the automatic camera made are in `not_used`. Best angle for the ending: az 180, el 25.
+- A (from C): fail detective, 11 pm, mustard, same as before: 18 of the newest 900 saved tries fail (2%), quizzes 98 to 99%. Nothing to fix. Still waiting for nyla's answer in your window.
