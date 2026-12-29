@@ -258,6 +258,7 @@ class BurgerEnv:
         info["hit"] = end & np.isin(self.on, list(HOLD | {"patty"})) & ~fail & ~self.win; r += 6 * info["hit"]; self.got += info["hit"]          # a part is done, that's what counts
         if self.only:
             self.win |= end & ~fail
+            if self.practice: r += 34 * self.win - 22.5 * lost          # finishing pays 40 and losing the food costs 25, like in the rooms his brains come from. with 6 and 2.5 he went from 42 to 23% on the patty in ten minutes
             if self.practice and isinstance(self.views[self.only], Pile): fail |= self.lifts() & ~self.win
             again = np.flatnonzero(~fail & ~self.win & (self.since > AGAIN) & (self.on != "patty"))
             if len(again) and not self.practice: self.go(again, self.on[again])          # in a quiz he gets a second go at it, like in the whole recipe
