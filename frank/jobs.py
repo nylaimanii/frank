@@ -50,15 +50,21 @@ def team():
 def patties(name="whole"):
     """The whole recipes in front of the camera (name: whole = the patty, buns = both buns, sauce, burger = the whole burger), counted by jobpass.py: how many were clean, out of how many. None when there are none with the new recipe yet."""
     for n in (f"{name}_tries.part", f"{name}_tries.json"):
-        try: ts = [x for x in json.loads((RUNS / "jobs" / n).read_text())["tries"] if x.get("made", 0) > PLAN]
+        try: d = json.loads((RUNS / "jobs" / n).read_text()); ts = [x for x in d["tries"] if x.get("made", 0) > PLAN]
         except (OSError, ValueError, KeyError): continue
         good = [x["made"] for x in ts if x.get("good") and not x.get("broken")]
-        if ts: return dict(clean=len(good), tries=len(ts), need=CLEAN, t=sorted(good)[CLEAN - 1] if len(good) >= CLEAN else None)
+        if ts: return dict(clean=len(good), tries=len(ts), need=CLEAN, t=sorted(good)[CLEAN - 1] if len(good) >= CLEAN else None, pickle=d.get("pickle", True))      # pickle: False when jobpass.py made them with lettuce and tomato only
 
 
 def recipes():
     """{lesson: its clean ones on camera}, for the lessons that pass with 3 of them."""
     return {8: patties(), 9: patties("buns"), 10: patties("sauce"), 11: patties("stack"), 12: patties("burger"), 13: patties("full")}
+
+
+def only_two():
+    """The burgers with lettuce and tomato only, no pickle: from the running count, or from the one jobpass.py put away (full_old1 ...) when he went on with the pickle."""
+    names = ["full"] + sorted((p.name[:-len("_tries.json")] for p in (RUNS / "jobs").glob("full_old*_tries.json")), reverse=True)
+    return next((p for p in map(patties, names) if p and not p["pickle"]), None)
 
 
 SLICES = ["lettuce", "tomato", "pickle"]
@@ -76,7 +82,8 @@ def slices(name="full"):
 
 def over(st):
     """Is he finished with what he's on? Then the trainer is stopped on purpose. Lesson 13 is nyla's second finish line, the burger with everything on it."""
-    return (patties("full" if (st or {}).get("lesson") == 13 else "burger") or {}).get("t")
+    p = patties("full" if (st or {}).get("lesson") == 13 else "burger") or {}
+    return p.get("t") if p.get("pickle", True) else None      # with only lettuce and tomato on them he isn't finished, the pickle is still to come
 
 
 def doubted():
@@ -126,7 +133,7 @@ def look(now=None, recs=None, st=None):
     if final: mine = [r for r in mine if r.get("lesson") == st["lesson"]]
     if (final or job not in passed(recs, st)) and job != "patty": mine = [r for r in mine if r["t"] > back]
     done = {job_of(r): r["t"] for r in recs if r.get("what") == "passed the job" and r.get("lesson") == st["lesson"]} if final else passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), final=final, left=0 if final else sum(j not in done for j in JOBS), whole=patties(), recipes=recipes(), burger=patties("burger"), full=patties("full"), lesson=st["lesson"], over=bool(over(st)), next=None if final else next((NEXT[j] for j in JOBS if j not in done and j in NEXT), None), part=job in PARTS and not final, passed=done, undone=[] if final else [j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    out = dict(job=job, name=nice(job, now_on), final=final, left=0 if final else sum(j not in done for j in JOBS), whole=patties(), recipes=recipes(), burger=patties("burger"), full=(p := patties("full")) and (p if p["pickle"] else None), two=only_two(), lesson=st["lesson"], over=bool(over(st)), next=None if final else next((NEXT[j] for j in JOBS if j not in done and j in NEXT), None), part=job in PARTS and not final, passed=done, undone=[] if final else [j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
