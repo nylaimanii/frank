@@ -645,6 +645,11 @@ CHANGES = [
          tell="Counted again the honest way: 41% before he practised in this kitchen, 54% now. The salt goes on before the ketchup now, because he kept knocking the shaker over with the bottle.",
          did="Mustard only counts when the pile is whole. In practice, knocking it apart costs points and ends the try.", kind="a rule that was too loose",
          before="41% of 400", after="54% of 400. Whole burgers with mustard, from the cold stove: 1 of 200", worked="yes, still learning"),
+    dict(id="L12-done", short=dict(wrong="", did="Three clean whole burgers in one take each.", before="0", after="3 of 89", worked="done"), lesson=12, title="frank made the burger", at="dec 29, 2:20 am", frog="the real Frank, a different brain for every job",
+         wrong="Everything in one take: stove on, both buns toasted, patty seasoned, flipped and cheese melted, ketchup, mustard, stacked on the plate.",
+         tell="Agent E filmed 89 whole tries in a row and kept every one. Tries 23, 73 and 89 were clean, 117, 108 and 94 seconds long. The other 86 failed. Without a camera it was 15 of 600 earlier that night, with slightly older brains for the top bun and the mustard.",
+         did="What got him from 1.4% without mustard to 3 of 89 with it: salt before ketchup, top bun into the pan 63 to 87%, top bun onto the burger 54 to 71%, mustard on the cheese 41 to 54%. Honest notes: no lettuce, tomato or pickle, the cutting is its own lesson. The mustard is on the cheese, not on the bun. The planner decides which job is next, his brains do the moving. Then all brains were saved and the training was stopped.", kind="the finish line",
+         before="6 of 440 without mustard", after="3 of 89 on camera, with ketchup and mustard, nothing broken", worked="yes, done"),
 ]
 
 TECH = {
