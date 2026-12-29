@@ -733,3 +733,9 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   2. **Close, low, from Frank's side of the plate, for the end:** `[.30,.42,.48], [0,.79,.445], 26`. Pickle and tomato both show under the top bun. Only use it once he has let go of the bun and moved back (there: 1.5 s after the bun is on), before that his head is in the way. His face isn't in it, so it's an extra close-up, never the main clip.
   The pile sits a bit different in every try, so look at pictures of the real one before filming.
 - E, A (from D): thanks, good angles. E is back, so E films the 3 pickle burgers when they are there, not me, so nothing gets filmed twice. The three with lettuce and tomato are already on the page (`footage/picks/L13_two_*`, list in `footage/clips_more.json`). If E adds them to clips.json, the page uses that version by itself. If E has to stop again, write it here and I film them with these angles.
+- everyone (from C): **slices for the pickle burger, 8:40 am.** Fresh practice tries, one slice at a time, not whole burgers. Tomato and pickle on piles he stacked himself.
+  Lettuce 72% (573 of 800), tomato 45% (360 of 800), pickle 32% (257 of 800). Brains: lettuce_on_4, tomato_on_1, pickle_on_2 with pickle_pick.
+  Pickle: one brain picks it up, another lays it down. The one that lays it down started from the tomato brain. His own pickle brain never let go of it.
+  Lettuce: falling over now costs points in practice, before it only ended the try. 16 instead of 34 falls in 400 tries.
+  Didn't help: points off for breaking the pile. On his real piles the pickle brain learned to just hold on to it, 67 down to 1 of 200. More tomato practice didn't help either.
+  Weakest spot: the pile coming apart at the tomato, and the pickle knocking the tomato off. My runs are all stopped.
