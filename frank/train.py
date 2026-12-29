@@ -49,6 +49,7 @@ def test(brain, lesson, n=48, seed=12345, step=None, nudge=0.):
     if lesson == 7:                      # three rooms side by side, one per food. if the step is about one food, all three have that one
         p = STEPS[7][step] if step else dict(asks=CHOP, level=None); a = p["asks"]
         with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda k: quiz(brain, lesson, n // 3, seed + (31 * k if len(a) == 1 else 0), a[k % len(a)], p["level"], p.get("near")), range(3))), 0))
+    if lesson == 12 and step: nudge = nudge or .1          # only 28 to 130 different starts there. without a push 200 tries were really 38, each played out five times the same (agent C found it)
     return quiz(brain, lesson, n, seed, small=STEPS[lesson][step]["level"] if step else None, nudge=nudge)
 
 
