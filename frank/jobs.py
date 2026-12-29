@@ -30,7 +30,7 @@ def rows(p):
 def nice(job, recs):
     """What to call it. A job A adds later gets the name of its step."""
     step = next((r["name"] for r in reversed(recs) if r.get("job") == job and r.get("name")), None)
-    return NAMES.get(job) or (re.sub(r"^\w+ step \w+, ", "", step) if step else job)
+    return NAMES.get(job) or (re.sub(r"^\w+ step \w+, ", "", step) if step else job.replace("_", " "))
 
 
 def job_of(r):
@@ -101,9 +101,11 @@ def look(now=None, recs=None, st=None):
     qs = sorted(qs, key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
     # he did another job in between: he starts again from another brain, often with a harder rule, so his old scores don't compare. start counting when he came back to it
     back = max((r["t"] for r in qs if r["job"] != job), default=0)
-    if job not in passed(recs, st) and job != "patty": mine = [r for r in mine if r["t"] > back]
-    done = passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), left=sum(j not in done for j in JOBS), whole=patties(), recipes=recipes(), burger=patties("burger"), next=next((NEXT[j] for j in JOBS if j not in done and j in NEXT), None), part=job in PARTS, passed=done, undone=[j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    final = st.get("lesson") == 12      # the burger kitchen. every job there is a new one for him, also the ones he passed before, and what counts is the whole burger
+    if final: mine = [r for r in mine if r.get("lesson") == 12]
+    if (final or job not in passed(recs, st)) and job != "patty": mine = [r for r in mine if r["t"] > back]
+    done = {job_of(r): r["t"] for r in recs if r.get("what") == "passed the job" and r.get("lesson") == 12} if final else passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
+    out = dict(job=job, name=nice(job, now_on), final=final, left=0 if final else sum(j not in done for j in JOBS), whole=patties(), recipes=recipes(), burger=patties("burger"), next=None if final else next((NEXT[j] for j in JOBS if j not in done and j in NEXT), None), part=job in PARTS and not final, passed=done, undone=[] if final else [j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet

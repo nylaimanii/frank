@@ -4,6 +4,7 @@
   say("job", job="season")                  he passed one job of the burger
   say("patty", good=3, n=40)                     3 clean whole patties, and out of how many
   say("recipe", job="sauce", good=5, n=20)  a whole recipe worked 3 times on camera
+  say("kitchen", job="ketchup")             a job of the whole burger, lesson 12
   done()                                    3 clean whole burgers, he's finished. python -m frank.notify done
   say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
   say("ask")                                box A stopped on a question and waits for her
@@ -88,6 +89,9 @@ LINES = {
         "frank passed {job}. {left} left. he's calling it talent.",
         "frank passed {job}. {left} left. please don't encourage him.",
         "frank passed {job}. {left} left. he'd like a day off."],
+    "kitchen": [
+        "frank passed {job} in the burger kitchen. he's already smug.",
+        "frank passed {job} in the burger kitchen. nobody clapped."],
     "patty": [
         "frank made {good} clean patties in {n} tries. {left} left till the burger.",
         "{good} clean patties in {n} tries. {left} left. frank only remembers the {good}."],
@@ -206,7 +210,7 @@ def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None
     if rate is not None: f["pct"] = f"{rate:.0%}"
     if what: f["what"] = what
     if n: f["n"], f["good"] = f"{n:,}", good
-    if job: f["job"] = JOB_WORDS.get(job) or (called if called and len(called.split()) < 5 else job)      # long names don't fit in 15 words
+    if job: f["job"] = JOB_WORDS.get(job) or (called if called and len(called.split()) < (7 if kind == "kitchen" else 5) else job.replace("_", " "))      # long names don't fit in 15 words
     if left is not None: f["left"] = f"{left} job" + "s" * (left != 1)
     key = " ".join(str(x) for x in (kind, lesson, what, job, since and int(since)) if x is not None)
     with _told() as d:
