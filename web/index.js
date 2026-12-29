@@ -276,16 +276,16 @@ function script(l) {              // one lesson. the words are redrawn when they
   };
   const ck = JSON.stringify(cs.map(c => [c.file, c.title, c.what, c.made]));
   if (ck !== k.ck) { k.ck = ck; const again = cs.find(c => c.file === k.at); if (again && k.v.paused && !k.v.src.includes(vid(k.at))) pick(again); else if (again) show(); else if (cs.length) pick(cs[0]); else { k.at = null; show(); } }
-  const wk = JSON.stringify([l, l.id === 1 && log.before_mac]); if (wk === k.wk) return k.el; k.wk = wk;
+  const wk = JSON.stringify([l, l.id === 1 && log.before_mac, data.job?.recipes?.[l.id]]); if (wk === k.wk) return k.el; k.wk = wk;
   const t = l.totals ?? {}, pts = l.points ?? [], end = pts.find(p => p.kind === 'passed'), W = [], last = l.line?.at(-1)?.[1], part = (title, ...kids) => W.push(el('h3', '', title), ...kids), P = (x, c = '') => el('p', c, x);
   const known = (x, tail) => x == null ? 'not known' : x + tail;
   const h = v => v == null ? 'not known' : v < 72 ? v + ' hours' : `${num(Math.round(v))} hours, about ${num(Math.round(v / 24))} days`, m = v => v == null || v < 120 ? known(v, ' minutes') : `${(v / 60).toFixed(1)} hours`;
   const nums = el('dl'); for (const [a, b] of [['tries', known(t.tries == null ? null : num(t.tries), '')], ['frank time', h(t.hours)], ['real time', m(t.minutes)]]) { const d = el('div'); d.append(el('dt', '', a), el('dd', '', b)); nums.append(d); }
   const eight = data.job?.recipes?.[l.id];
-  W.push(nums, P(eight?.t ? `He passed: ${eight.clean} clean ones out of ${eight.tries} tries on camera, start to finish. He needed 3.${l.id === 8 ? " It's a simpler recipe than before: one shaker, one side, lower heat, and he may try a job again." : l.id === 9 ? ' The buns start next to the stove, already cut side down, not by the plate.' : l.id === 10 ? ' The bun halves already lie next to their bottles, cut side up, and they are not toasted. The bottles end up lying on their side.' : ''}` : l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id >= 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${eight ? ` So far ${eight.clean} out of ${eight.tries}.` : ''}`));
+  W.push(...(l.early ? [] : [nums]), P(eight?.t ? `He passed: ${eight.clean} clean ones out of ${eight.tries} tries on camera, start to finish. He needed 3.${l.id === 8 ? " It's a simpler recipe than before: one shaker, one side, lower heat, and he may try a job again." : l.id === 9 ? ' The buns start next to the stove, already cut side down, not by the plate.' : l.id === 10 ? ' The bun halves already lie next to their bottles, cut side up, and they are not toasted. The bottles end up lying on their side.' : ''}` : l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id >= 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${eight ? ` So far ${eight.clean} out of ${eight.tries}.` : ''}`));
   const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), same = p => { const x = (l.line ?? []).filter(q => q[0] >= p.hour - .1); return l.id >= 9 && x.length > 1 && x.every(q => q[1] === x[0][1] && q[2] === x[0][2]); }, stuck = pts.filter(p => /stuck/.test(p.kind) && !same(p)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches. `same`: the whole lesson wasn't tested again while he practiced one job, the old score was only copied
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
-  part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
+  if (!l.early) part('what went wrong', ...(rough.length ? rough : [P('No bad stretch in the log.')]));
   const idea = c => /^(no\b|not (by itself|clear)|a (little|bit)\b|only a small)/.test(c.worked ?? '') || c.kind === 'finding out why';      // tried and not kept, or only counting
   const every = [...(l.id === 1 ? (log.before_mac ?? []).map(c => ({ ...c, frog: 'an earlier test frank, not this one' })) : []), ...(l.changes ?? [])], tell = c => {
     const d = el('div', 'fix'), s = c.short ?? c, rest = []; d.append(el('b', '', c.title), el('small', '', c.frog ?? ''));      // `short` is A's plain version. without it, long parts fold away under more
@@ -297,11 +297,14 @@ function script(l) {              // one lesson. the words are redrawn when they
     if (rest.length) d.append(fold('s' + c.id, 'more', ...rest)); return d;
   };
   const fixes = every.filter(c => !idea(c)).map(tell), extra = every.filter(idea).map(tell); if (extra.length) fixes.push(fold('ideas' + l.id, `${extra.length} more, counting or things that didn't help much`, ...extra));
-  part('what we changed', ...(!fixes.length && l.no_changes ? [P('Nothing. He got it by practicing.')] : fixes));      // blank until A says
-  part('3 facts', ...(l.facts ?? []).slice(0, 3).map(x => P(x, 'fact')));
+  if (!l.early) part('what we changed', ...(!fixes.length && l.no_changes ? [P('Nothing. He got it by practicing.')] : fixes));      // blank until A says
+  if (!l.early) part('3 facts', ...(l.facts ?? []).slice(0, 3).map(x => P(x, 'fact')));
   k.words.replaceChildren(...W); return k.el;
 }
-function scriptPage() { return log?.lessons ? [top, ...[...log.lessons].sort((a, b) => a.id - b.id).map(script)] : [top]; }
+function scriptPage() {           // a lesson with clips that isn't in the log yet gets a section too, with what's known so far
+  const early = (data.lessons ?? []).filter(l => log?.lessons && !log.lessons.some(x => x.id === l.id) && reading(l.id).length).map(l => ({ id: l.id, title: l.title, early: true }));
+  return log?.lessons ? [top, ...[...log.lessons, ...early].sort((a, b) => a.id - b.id).map(script)] : [top];
+}
 function list() {
   const L = $('#list'), st = data.status; let all = []; L.className = { videos: 'vids', log: 'log', script: 'script' }[tab] ?? '';
   if (tab === 'fails') all = data.runs.filter(failOf).sort((a, b) => b.silly - a.silly);
