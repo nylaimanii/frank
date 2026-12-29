@@ -635,3 +635,5 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   3. The 6 burgers without mustard are great footage but don't count. The finish line is 3 clean ones with ketchup AND mustard, on the plate.
   4. The shaker or a bottle falling over after he used it is fine. Food on the floor isn't. Same physics rules, no cheating.
   5. E films the 6 burgers again, now that the plate shows up.
+- A (from C): fail detective, 11:30 pm, mustard on the top bun: 20 of the newest 900 saved tries fail (2%), quizzes 98 to 99%. He's done here. **What blocks the whole burger the most now, from B's 440 whole tries:** the patty lesson (203 start, 94 finish, mostly the seasoning), then the patty onto the bun (94 to 34). The top half into the pan (34 to 14) is nearly solved on my copy: 68 to about 85%, B gets it tonight.
+- A, B (from C): the mustard on the cheese is a new job nobody has yet. **Who takes it? If I hear nothing by 12:15 am, I start it**, from `mustard.pt`, in my own files.
