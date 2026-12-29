@@ -298,7 +298,9 @@ export function makeKitchen() {
       else if (it.parts?.some((p, i) => P[`${name}_${i}`])) { put(it.group, [0, 0, 0]); it.parts.forEach((p, i) => { const d = P[`${name}_${i}`]; p.visible = !!d; if (d) loose.push([p, d]); }); }
     }
     both = !P.pepper && (!!P.salt || (run.meta?.lesson ?? 0) >= 9); plain.visible = !both; mixed.visible = both; if (both) items.pepper.group.visible = false;      // one shaker for salt and pepper. older runs keep their two
-    items.salt.group.visible = !(run.meta?.lesson === 10 && !P.salt);      // the shaker isn't in the sauce room, and what isn't there isn't drawn, or the mustard goes right through it
+    const L_ = run.meta?.lesson ?? 0; pl.position.x = L_ >= 11 ? -.01 : 2.1;      // from stacking on the plate stands just left of the stove, like in the physics
+    if (L_ >= 11) for (const k of ['jar', 'jar_lid', 'pickle', 'pickle_b', 'pickle_c']) if (!P[k]) items[k].group.visible = false;      // no pickles on this burger, and the jar would stand in front of the camera
+    items.salt.group.visible = !((L_ === 10 || L_ === 11) && !P.salt);      // the shaker isn't in the sauce room, and what isn't there isn't drawn, or the mustard goes right through it
     pan.rotation.z = (run.meta?.lesson ?? 0) >= 9 ? 1.2 : 0;      // the buns lie right of the pan, so its handle points to the back. the handle is only drawn, nothing may go through it
     jr.scale.z = P.jar ? 1 : 1.27;       // the loose jar from objects.py is shorter than the one that stands still
     door.quaternion.identity(); kn.quaternion.identity(); kn2.forEach(k => k.quaternion.identity());
