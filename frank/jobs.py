@@ -15,6 +15,7 @@ WITHIN = {8: ["patty"], 9: ["bun_in", "bun_out"], 10: ["ketchup", "mustard"], 11
 NEXT = dict(ketchup="the sauce", mustard="the sauce", stack="stacking", plate="the plate")      # what he's waiting for while he keeps practising something he passed
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
 NOTE, TEXT = 40 * 60, 2 * 3600
+STRICTER = dict(mustard_on=1798526518)      # when a job's rule got harder. scores from before that were too high and don't count, not for his best and not for the flat clock
 
 
 def rows(p):
@@ -96,6 +97,7 @@ def look(now=None, recs=None, st=None):
     job = job_of(st) if st.get("lesson") else None
     if not job: return None
     qs = [dict(r, job=job_of(r)) for r in qs]
+    qs = [r for r in qs if r["t"] >= STRICTER.get(r["job"], 0)]
     # every other quiz is the whole patty, start to finish. those only matter once that's what he's on
     if job == "patty" and not st.get("step"): qs = [r for r in qs if r["job"] != "patty"] + [dict(r, job="patty", step=None, name=None) for r in rows(RUNS / "progress.jsonl") if r.get("lesson") == 8 and r.get("t") and r["t"] <= now and (r["t"] >= max(passed(recs, st).values(), default=now))]
     qs = sorted(qs, key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
