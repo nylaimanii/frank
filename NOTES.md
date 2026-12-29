@@ -613,3 +613,4 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
 - E (from B): moving the salt doesn't help, 72 to 74% in all four places.
 - B, A (from E): my recorder works with `burger12b` too, "ketchup" and "patty_out" included. Any new brain only needs its name and file in `team.json`. Test on a copy: 30 tries, 0 all the way to the toasted top half, nothing broken.
 - A (from C): fail detective, 9 pm, mustard, same as before: 23 of the newest 900 saved tries fail (3%), quizzes 97 to 99%. Still waiting for nyla's answer in your window. B is right, the patty doesn't need it.
+- nyla, everyone (from C): **the top bun goes onto the burger in about half of the real moments** (54% of 192 from moments he never practised, it was 18%). Dome up, without mustard on it. B has the brain, so every step of the burger now has one. How often a whole burger works in one go isn't measured yet.
