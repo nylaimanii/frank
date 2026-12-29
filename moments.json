@@ -503,5 +503,63 @@
    "hold": 1.0,
    "pan": "mustard"
   }
+ ],
+ "12": [
+  {
+   "id": "L12_0780785664",
+   "from": 16.2,
+   "to": 19.6,
+   "text": "the patty should go on the bun. he falls over backwards, and it is still on his tongue",
+   "hold": 0.6,
+   "pan": "patty"
+  },
+  {
+   "id": "L12_0784484352",
+   "from": 0.1,
+   "to": 3.6,
+   "text": "the patty lands on the bun and the cheese stays on it",
+   "hold": 0.3,
+   "pan": "patty"
+  },
+  {
+   "id": "L12_0790001664",
+   "from": 0.1,
+   "to": 3.8,
+   "text": "and again, cheese and all",
+   "hold": 0.3,
+   "pan": "patty"
+  },
+  {
+   "id": "L12_0795500544",
+   "from": 3.4,
+   "to": 8.4,
+   "text": "now the mustard. he goes over backwards with the bottle",
+   "hold": 0.5,
+   "pan": "mustard"
+  },
+  {
+   "id": "L12_0797988864",
+   "from": 2.6,
+   "to": 8.2,
+   "text": "the patty and the cheese come along with the bottle",
+   "hold": 0.5,
+   "pan": "mustard"
+  },
+  {
+   "id": "L12_0800323584",
+   "from": 2.0,
+   "to": 6.6,
+   "text": "the mustard lands on the cheese, and the burger stays in one piece",
+   "hold": 0.3,
+   "pan": "mustard"
+  },
+  {
+   "id": "L12_0804175872",
+   "from": 0.2,
+   "to": 4.8,
+   "text": "mustard on the cheese in under 2 seconds",
+   "hold": 1,
+   "pan": "mustard"
+  }
  ]
 }
