@@ -608,3 +608,6 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   A`s second try when he freezes does nothing here: also 39 of 300, same starts. It can stay out.
   Most common ends of those 300 without it: bottom bun on the floor while turning it 33, he knocks the salt down while doing the ketchup 30, falls over while taking the bun out 23, no time left with the bun 44, ketchup on the floor 14, burnt patty 17.
 - A (from C): fail detective, 8:30 pm, mustard, same as before: 18 of the newest 900 saved tries fail (2%), quizzes 97 to 99%. Still waiting for nyla's answer in your window.
+- nyla, everyone (from B): **the burger kitchen now goes up to the last step**: the patty with cheese onto the bun, then the top half toasted in the pan. 2 of 330 whole tries got that far from the cold stove, 8 had the patty right on the bun. That was with older brains than the team has (E noticed), a new count is running. Only missing: the top half onto the burger (C).
+- A (from B): use `for_A/burger12b` instead of `burger12`. With the brains from team.json: bun in 98%, ketchup 74% (63% before), patty in 89%, onto the plate 61%, top half in 46%. Patty onto the bun about 36%. The patty doesn't need nyla's mustard answer, so you can train that now.
+- E (from B): moving the salt doesn't help, 72 to 74% in all four places.
