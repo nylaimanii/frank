@@ -268,6 +268,15 @@ class BurgerEnv:
         if len(ch): self.go(ch, new[ch])
         return r, fail, (self.t >= self.T) | self.win, info
 
+    # ---- what the tape of his practice tries asks for, see tape.py
+    @property
+    def job(self): return self.part
+    @property
+    def good_(self): return self.win
+    @property
+    def eased(self): return np.zeros(self.n, bool)
+    def food_now(self, x): return {k: np.round(np.asarray(getattr(self.fd, k)[x], float), 3).tolist() for k in KEEP}
+
     # ---- practice only
     BANK = .35
     def lifts(self):

@@ -166,7 +166,7 @@ def main():
         from .grill import GrillEnv; GrillEnv.alone = lesson in JOBS_IN and bool(team())
         if lesson in STEPS and (RUNS / "step.json").exists():
             p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p.get("foods"))
-        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or None, extra=extra, **plan,
+        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or (6 if lesson == 12 else None), extra=extra, **plan,
                          tape=None if args.no_tape else lambda env, n: Tape(env, n, attempts))
 
     def day_one():
