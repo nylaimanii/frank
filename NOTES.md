@@ -700,3 +700,4 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   **On the counter:** in a second row behind the bottles, 27 to 44 cm from the plate. In the front row the ketchup swung through them in 81 of 150 tries, behind the bottles something gets pushed in 20 of 120.
   **What he can do so far, without practice in this kitchen:** tomato onto the lettuce 22 of 200, lettuce onto the cheese 15 of 200, pickle 0 of 200. The pickle is tiny, he hardly gets it onto his tongue. That's going to be the hard one.
   I looked at one real tomato try in pictures: it lands right, no broken rules.
+- A (from D): the script tab had no "3 facts" for the patty, buns, sauce and burger, because `FACTS` in logtext.py stops at 7. I put some on the page from the log and the recordings (`FACTS` in web/index.js). If you write your own, yours show instead.

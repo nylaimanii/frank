@@ -260,6 +260,20 @@ const cooking = ['season', 'first', 'putdown', 'stove', 'wait', 'flip', 'season2
 function reading(c) {             // the clips of one lesson, oldest try first, then the jobs he passed, then practice copies, the time lapse last
   const once = new Set(); return filmed().filter(x => x.lesson === c && !x.short && !/journey/.test(x.file) && (lapse(x) || (!x.wide && !x.extra && !x.posed)) && !once.has(x.file) && once.add(x.file)).sort((a, b) => lapse(a) - lapse(b) || whole(a) - whole(b) || !!a.copy - !!b.copy || cooking.indexOf(a.job_passed) - cooking.indexOf(b.job_passed) || (a.tries ?? 0) - (b.tries ?? 0));
 }
+const FACTS = {            // checked in the log and the recordings on dec 29. A's own facts in frank_log win over these
+  8: ["For his first 1.1 million patty tries, not one whole patty worked in his quizzes. That was about 49 days of frank time.",
+    "It took 3,291,244 tries in all, more than twice as many as the knife. 175 days for him, 19.5 hours for us.",
+    "On camera he made 10 clean ones out of 20. The quickest took about 56 seconds."],
+  9: ["On camera he toasted both buns cleanly in 6 of 20 tries. The quickest took about 30 seconds.",
+    "When he fails, it's most often with a bun on the floor: 41 of 107 fails in one check. His tongue was often still right next to the bun he had just taken out.",
+    "One small rule helped: the top half has to wait until his tongue is 10 cm away from the bottom half. Whole tries went from 243 to 311 out of 600."],
+  10: ["His very first sauce try worked. The brains that learned to shake salt did it, a bottle works the same way for him.",
+    "On camera 8 of 20 were clean. The quickest took about 7 seconds.",
+    "He never stands a bottle up again when he's done: 0 of 300 times."],
+  12: ["3 clean burgers out of 89 filmed tries. That's about 1 in 30.",
+    "The last one was the quickest: 94 seconds, from a cold stove to the top bun.",
+    "His first whole burgers ever, without mustard, were 6 out of 440 tries."],
+};
 function script(l) {              // one lesson. the words are redrawn when they change, the video is left alone
   let k = sections.get(l.id);
   if (!k) {
@@ -286,7 +300,7 @@ function script(l) {              // one lesson. the words are redrawn when they
   const eight = data.job?.recipes?.[l.id];
   const first = l.id === 12 && filmed().some(x => /6 of 440 tries/.test(x.group ?? ''));      // the ones from B's practice kitchen, never without the rate
   if (first) W.push(P('His first whole burgers: 6 of 440 tries, 1.4%. They come from a practice copy, with a different brain for every job, and there is no mustard on them yet. They are not counted in his 3 clean ones.'));
-  W.push(...(l.early ? [] : [nums]), P(eight?.t ? `He passed: ${eight.clean} clean ones out of ${eight.tries} tries on camera, start to finish. He needed 3.${l.id === 8 ? " It's a simpler recipe than before: one shaker, one side, lower heat, and he may try a job again." : l.id === 9 ? ' The buns start next to the stove, already cut side down, not by the plate.' : l.id === 10 ? ' The bun halves already lie next to their bottles, cut side up, and they are not toasted. The bottles end up lying on their side.' : l.id === 12 ? ' All in one take: toasted bottom bun, ketchup, salted patty, melted cheese, mustard, toasted top bun, on the plate. They took him 117, 108 and 94 seconds. No lettuce, tomato or pickle. A different brain does each job. In the first two the stove is still on at the end.' : l.id === 13 ? ' The slices start already cut on the counter, next to the plate. He cut them in his own lesson, the knife.' : ''}` : l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id >= 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${eight ? ` So far ${eight.clean} out of ${eight.tries}.` : ''}`));
+  W.push(...(l.early ? [] : [nums]), P(eight?.t ? `He passed: ${eight.clean} clean ones out of ${eight.tries} tries on camera, start to finish. He needed 3.${l.id === 8 ? " It's a simpler recipe than before: one shaker, one side, lower heat, and he may try a job again." : l.id === 9 ? ' The buns start next to the stove, already cut side down, not by the plate.' : l.id === 10 ? ' The bun halves already lie next to their bottles, cut side up, and they are not toasted. The bottles end up lying on their side. Most of the tries up here came after he had passed: he repeated the finished sauce for about six hours, because one of the agents was waiting for an answer.' : l.id === 12 ? ' All in one take: toasted bottom bun, ketchup, salted patty, melted cheese, mustard, toasted top bun, on the plate. They took him 117, 108 and 94 seconds. No lettuce, tomato or pickle. A different brain does each job. In the first two the stove is still on at the end.' : l.id === 13 ? ' The slices start already cut on the counter, next to the plate. He cut them in his own lesson, the knife.' : ''}` : l.passed ? end?.text ?? 'He passed.' : `Not passed yet. ${last == null ? '' : `Last quiz: ${pct(last)}. `}He needs ${l.id >= 8 ? '3 clean ones, start to finish' : pct(l.pass_at)}.${eight ? ` So far ${eight.clean} out of ${eight.tries}.` : ''}`));
   const least = pts.filter(p => /worse/.test(p.kind) && !/luck/.test(p.text)).sort((a, b) => drop(b) - drop(a)).slice(0, 1), same = p => { const x = (l.line ?? []).filter(q => q[0] >= p.hour - .1); return l.id >= 9 && x.length > 1 && x.every(q => q[1] === x[0][1] && q[2] === x[0][2]); }, stuck = pts.filter(p => /stuck/.test(p.kind) && !same(p)).sort((a, b) => long(b) - long(a)).slice(0, 2);      // the worst drop and the two longest stuck stretches. `same`: the whole lesson wasn't tested again while he practiced one job, the old score was only copied
   const rough = [...least, ...stuck].sort((a, b) => a.hour - b.hour).map(p => P(`Frank hour ${p.hour}: ${p.text.replace(/^Slid/, 'his score slid').replace(/^No better/, 'he got no better')}`));
   if (!l.early) part('what went wrong', ...(rough.length ? rough : slow ? [P(slow)] : l.id >= 12 ? [] : [P('No bad stretch in the log.')]));
@@ -302,7 +316,7 @@ function script(l) {              // one lesson. the words are redrawn when they
   };
   const fixes = every.filter(c => !idea(c)).map(tell), extra = every.filter(idea).map(tell); if (extra.length) fixes.push(fold('ideas' + l.id, `${extra.length} more, counting or things that didn't help much`, ...extra));
   if (!l.early) part('what we changed', ...(!fixes.length && l.no_changes ? [P('Nothing. He got it by practicing.')] : fixes));      // blank until A says
-  if (!l.early) part('3 facts', ...(l.facts ?? []).slice(0, 3).map(x => P(x, 'fact')));
+  if (!l.early) part('3 facts', ...(l.facts?.length ? l.facts : FACTS[l.id] ?? []).slice(0, 3).map(x => P(x, 'fact')));
   k.words.replaceChildren(...W); return k.el;
 }
 function scriptPage() {           // a lesson with clips that isn't in the log yet gets a section too, with what's known so far
