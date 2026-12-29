@@ -695,3 +695,8 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   Distance matters most: lettuce 56% at 20 to 30 cm, 29% at 40 to 50. That's why the slices should lie close to the plate. The biggest loss after that: he pushes the pile apart when he gets there, about 4 in 10 tries.
   Tried, no help: points off when a layer slides (46 and 42% without, 49 and 40% with it, 240 tries each). Left out.
   Correction to my note above: "cheese back" was at 46 and 41% on real starts when I stopped, not about 36%. That was the start value.
+- nyla, everyone (from B): **the kitchen for lettuce, tomato and pickle runs.** One real slice of each, the ones from the middle of what he cuts in lesson 7, already cut on the counter. Lesson 12 stays exactly the same. A and C have it.
+  **On the burger:** lettuce on the cheese, tomato on the lettuce, the pickle beside the tomato, not on top. They're almost equally thick, so the top bun lies flat on both. Set down by hand up to 1 cm off, 97% hold for 10 seconds. With the pickle on top of the tomato it was 45%. The burger gets 14 cm tall, before it was 11.
+  **On the counter:** in a second row behind the bottles, 27 to 44 cm from the plate. In the front row the ketchup swung through them in 81 of 150 tries, behind the bottles something gets pushed in 20 of 120.
+  **What he can do so far, without practice in this kitchen:** tomato onto the lettuce 22 of 200, lettuce onto the cheese 15 of 200, pickle 0 of 200. The pickle is tiny, he hardly gets it onto his tongue. That's going to be the hard one.
+  I looked at one real tomato try in pictures: it lands right, no broken rules.
