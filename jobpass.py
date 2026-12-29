@@ -28,10 +28,11 @@ def one(a):
     """One try, exactly like the quiz: no practice noise, the same kind of start. The real life rules watch every moment of it."""
     job, k, file = a; import torch, numpy as np; torch.set_num_threads(1)
     from frank import recorder; from frank.lessons import BY_ID, STEPS; from frank.rules import Watch; from frank.team import Team, load
-    whole = job in WHOLES; lesson, step = (WHOLES[job][0], None) if whole else STEP[job]; recorder.STEP = None if whole else STEPS[lesson][step]; brain = Team.from_runs(Path(file), lesson=lesson) if whole else load(file); real, seen = ENV or recorder.Env, {}; globals()['ENV'] = real
+    whole = job in WHOLES; lesson, step = (WHOLES[job][0], None) if whole else STEP[job]; recorder.STEP = None if whole else STEPS[lesson][step]; brain = Kitchen(Path(file)) if job == "burger" else Team.from_runs(Path(file), lesson=lesson) if whole else load(file); real, seen = ENV or recorder.Env, {}; globals()['ENV'] = real
     def watched(*x, **y):
         if not whole: y.setdefault("small", STEPS[lesson][step]["level"])      # the recorder only passes the step on for some lessons
         e = real(*x, **y)
+        if hasattr(e, "who"): brain.kitchen = e      # the whole burger: the kitchen itself says whose moment it is
         if whole: e.film = False; e.reset(np.arange(1))      # for films he always starts in the same spot, then every whole try is the same one. the quiz's own random starts, in the filmed kitchen
         w = Watch(e); go, over = e.step, [False]; seen["w"] = w; seen["good"] = False
         knob = Knob(e) if whole and "knob" in {e.m.body(b).name for b in range(e.m.nbody)} else None; seen["knob"] = knob
@@ -47,6 +48,16 @@ def one(a):
     if whole: m["stove"] = seen["knob"].log if seen["knob"] else []
     if job == "wait": m["patty_up"], m["patty_moved"] = patty_moved(run, m["events"][-1]["t"])
     recorder._write(f"jobs/{job}_{k:02d}", m, run); return m
+
+
+class Kitchen:
+    """All his brains for the whole burger. The kitchen says whose moment it is (e.who()), and only that brain gets asked."""
+    kitchen = None
+    def __init__(self, folder):
+        from frank.team import Team, load; t = json.loads((folder / "team.json").read_text()); later = [j for j in t if STEP.get(FILES.get(j, j), (0,))[0] > 8]; self.brains = {**Team.from_runs(folder).brains, **{j: load(folder / t[j]["file"]) for j in later}}
+
+    def dist(self, o):
+        from types import SimpleNamespace as N; w = self.kitchen.who(); assert len(o) == 1; return N(mean=self.brains[w[0]].dist(o).mean)
 
 
 class Knob:
