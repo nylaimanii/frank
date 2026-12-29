@@ -216,11 +216,12 @@ def build(where=RUNS):
         doc["lessons"].append(dict(id=L["id"], start_steps=s["steps"], title=L["title"], passed=x["passed"], pass_at=L.get("pass_at"), totals=t, points=pts, by_hour=by_hour(x),
                                    small=small_steps(where, L["id"]) if L["id"] in STEPS else None,
                                    line=[[round(hrs(d["steps"] - s["steps"]), 2), d["rate"], d["calm"]] for d in q],
-                                   changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
+                                   changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"] or L["id"] == 12 and c["lesson"] == 13], tech=W.TECH.get(L["id"], []),
                                    no_changes=bool(x["passed"]) and not second and not any(c["lesson"] == L["id"] for c in W.CHANGES),
                                    facts=[f.format(**P2) for f in W.FACTS.get(L["id"], [])] if x["passed"] else []))
     done = {l["id"] for l in doc["lessons"]}
-    nxt = next((L for L in LESSONS if L["id"] not in done), None)
+    # lesson 13 (lettuce, tomato and pickle) was only practised on copies next to it, so it has no quizzes here and its changes stand with the whole burger. lesson 11 became part of the whole burger too
+    nxt = next((L for L in LESSONS if L["id"] not in done and not (12 in done and L["id"] in (11, 13))), None); nxt = nxt if nxt and nxt["ready"] else None
     doc["next"] = nxt and dict(id=nxt["id"], title=nxt["title"], changes=[fill(c) for c in W.CHANGES if c["lesson"] == nxt["id"]], tech=W.TECH.get(nxt["id"], []))
     return doc
 
