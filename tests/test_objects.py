@@ -394,6 +394,22 @@ class Burger(unittest.TestCase):
         put("top", PAN[:2], PAN[2]); self.assertEqual(job(), "top out"); p = e.spot("top")[0]; put("top", p[:2], p[2] - HALF["top"]); self.assertEqual(job(), STOP); self.assertTrue(e.burger()[0])
         st = food.read_stack({m: (p[0], q[0]) for m, (p, q) in e.pose().items()}, {k: v[0] for k, v in f.cuts.items()}, f.sauce[0])[0]; self.assertNotIn("pickles", st); self.assertIn("tomato", st); put("pickle_2", (0., -.5), 0); self.assertEqual(e.lost()[0], "")
 
+    def test_still_right(self):
+        """with everything on it, it only counts when it's still a burger half a second after he let go"""
+        from frank.burger import BurgerEnv, UP, ACT, KEEP; z = np.load("frank/starts_full.npz")
+        def room():
+            e = BurgerEnv(1, 13, 20, seed=1, pickle=False); e.s[:] = z["lettuce"][:1]; i = np.arange(1); [getattr(e.fd, k).__setitem__(slice(None), z["lettuce|" + k][:1]) for k in KEEP]; e.sliced(i); e.fd.toast[:] = 1; e.s[:, 1] = 1.9; e.s[:, 2] = -.6
+            for x in [*e.slices, "top"]: a = 23 + 7 * e.all.index(x); e.s[:, a:a + 3] = e.spot(x) + [0, 0, .001]; e.s[:, a + 3:a + 7] = UP
+            e.s[:, 1 + e.nq:] = 0; e.fd.pose = e.pose(); e.go(i, np.full(1, "top out", object)); return e
+        def run(e, n):
+            for k in range(n): e.obs(); e.step(np.zeros((1, ACT), np.float32))
+        e = room(); k = 0
+        while not e.win[0] and k < 100: k += 1; run(e, 1)
+        self.assertTrue(e.win[0]); self.assertGreater(e.right[0], 12); self.assertTrue(e.burger()[0])
+        e = room()
+        while e.right[0] < 5: run(e, 1)
+        e.s[0, 23 + 7 * e.all.index("top")] += .04; run(e, 40); self.assertFalse(e.win[0]); self.assertEqual(e.right[0], 0)          # slid off its place in between
+
     def test_mustard(self):
         """only what lands on the cheese counts, and the cheese takes it along"""
         from frank.cooking import Food, GRID
