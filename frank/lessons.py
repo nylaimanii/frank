@@ -15,8 +15,8 @@ LESSONS = [
     dict(id=8, key="grill", title="patty and cheese", ready=True, pass_at=0.80, goal=9, seconds=150),   # salt and pepper from one shaker on one side, cook on a low heat, flip, melt
     dict(id=9, key="buns", title="toasting the buns", ready=True, pass_at=0.80, goal=9, seconds=100),     # stove on, each half into the pan cut side down, and out again
     dict(id=10, key="sauce", title="the sauce", ready=True, pass_at=0.80, goal=9, seconds=60),     # ketchup on the bottom half, mustard on the top half. he shakes a bottle like the salt
-    dict(id=11, key="stack", title="stack and plate", ready=False),
-    dict(id=12, key="full", title="the whole burger", ready=False),         # only passes if every step is done and it ends up on the plate
+    dict(id=11, key="stack", title="stack and plate", ready=False),     # not a lesson of its own anymore: he learns it inside the whole burger, with real starts
+    dict(id=12, key="full", title="the whole burger", ready=True, pass_at=0.80, goal=9, seconds=240),         # only passes if every step is done and it ends up on the plate
     dict(id=13, key="expert", title="chef frank", ready=False),       # full burger, calm score 90+
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
@@ -53,7 +53,11 @@ STEPS = {7: {
         (10, "both buns toasted", "stove on, both halves in, toasted and out again. he may try a job again")]},
     10: {k: dict(name=n, does=d, level=k if k < 11 else None) for k, n, d in [
         (10.1, "ketchup on the bottom bun", "he picks up the ketchup, shakes it over the bun and puts it down again"), (10.2, "mustard on the top bun", "the same with the mustard"),
-        (11, "sauce on both", "ketchup, then mustard. he may try a job again")]}}
+        (11, "sauce on both", "ketchup, then mustard. he may try a job again")]},
+    12: {k: dict(name=n, does=d, level=k if k < 13 else None) for k, n, d in [          # from where the job before really ended, in the one big kitchen. see burger.py
+        (12.05, "bottom bun onto the plate", "toasted and turned over, he lifts it out of the pan and lays it on the plate"), (12.09, "patty onto the bun", "he lifts the patty with the melted cheese on it onto the bottom bun"),
+        (12.10, "top bun into the pan", "he gets the top bun while the rest of the burger is on the plate"), (12.12, "top bun onto the burger", "toasted, he lays it on top of everything"),
+        (13, "the whole burger", "all of it in one take")]}}
 PASS_STEP = .80
 
 

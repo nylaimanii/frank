@@ -15,6 +15,8 @@ JOBS = {0: "stove", 1: "season", 2: "season", 3: "flip", 4: "cheese", 5: "wait",
 JOB_AT = OBS - 15 - 18      # where he feels which job is next, the first six of see_more()
 HAS = 70                     # where he feels that it's stuck to his tongue
 JOBS_BUNS = {0: "stove", 4: "bun_in", 5: "wait", 8: "walk", 9: "bun_out"}      # lesson 9
+JOBS_BURGER = dict(enumerate(["stove", "walk", "wait", "bun_in", "bun_out", "flip", "season", "season2", "putdown", "cheese", "ketchup", "patty_out", "top_out"]))      # lesson 12
+OWN = {("top in", "bun_in"): "top_in", ("bottom out", "bun_out"): "plate"}      # these moments get their own brain as soon as there is one
 TO = 46                      # where he feels the thing he's after: straight ahead or not, left or right, how far
 assert OBS == 121, "his senses changed, check JOB_AT and TO"
 
@@ -28,7 +30,7 @@ class Team:
     FAR, NEAR, TURNED = .45, .35, .866          # further from the salt than this (m), or not facing it (30 degrees): he walks there first
     def __init__(self, brains, lesson=8):
         """brains = {"season": Brain, ...}, one for every job"""
-        self.jobs = JOBS_BUNS if lesson == 9 else JOBS; self.lesson = lesson; self.brains = {j: b for j, b in brains.items() if j in self.jobs.values()}; self.logstd = next(iter(brains.values())).logstd
+        self.jobs = JOBS_BUNS if lesson == 9 else JOBS_BURGER if lesson == 12 else JOBS; self.jobs = self.jobs if lesson != 12 else {**self.jobs, **{len(self.jobs) + k: j for k, j in enumerate(j for j in OWN.values() if j in brains)}}; self.room = None; self.lesson = lesson; self.brains = {j: b for j, b in brains.items() if j in self.jobs.values()}; self.logstd = next(iter(brains.values())).logstd
         assert set(self.brains) == set(self.jobs.values()), f"no brain for {set(self.jobs.values()) - set(brains)}"
 
     @classmethod
@@ -37,11 +39,20 @@ class Team:
         from .grill import GrillEnv; GrillEnv.see_other = bool(d["season"].get("sees")); GrillEnv.see_knob = bool(d["stove"].get("frozen"))       # the new stove brain feels how far the knob is turned, the old one never did
         have = {f: load(folder / f) for f in files}; return cls({job: have[x["file"]] for job, x in d.items()}, lesson)
 
+    def enter(self, room):
+        """lesson 12: the planner of the kitchen says whose moment it is, see who() in burger.py. the brains only get their 121 senses"""
+        self.room = room; self.again = None
+
+    def burger_job(self, o):
+        w = self.room.who(); on = self.room.on; n = {j: k for k, j in self.jobs.items()}; assert len(w) == len(o), "enter(env) first"
+        return torch.tensor([n.get(OWN.get((p, j)), n[j]) for p, j in zip(on, w)])
+
     def _each(self, o, f, size):
         """only the brain whose job it is gets asked. never two at once"""
         job = o[:, JOB_AT:JOB_AT + 6]; assert bool((job.sum(1) == 1).all()), "he has to be on exactly one job"
         put, late = o[:, -1] > .5, o[:, JOB_AT + 8] >= .6; job = job.argmax(1)
-        if self.lesson == 9:          # the buns: in while it's not toasted yet, out when it is. too far away or not facing it: he walks there first
+        if self.lesson == 12: job = self.burger_job(o)
+        elif self.lesson == 9:          # the buns: in while it's not toasted yet, out when it is. too far away or not facing it: he walks there first
             job = torch.where((job == 4) & (o[:, JOB_AT + 7] >= .6), 9, job)
             job = torch.where((job != 5) & ((o[:, TO + 2] > .55) | (o[:, TO] < .7) & (o[:, TO + 2] > .4)) & (o[:, HAS] == 0), 8, job)
         else: job = self.patty_job(o, job, late, put)

@@ -140,6 +140,7 @@ def honest(brain, lesson, n=200, seed=0, small=None):
     foods = list(CHOP) if lesson == 7 else [None]; won = real = total = 0; bad = []
     for k, f in enumerate(foods):
         m = -(-n // len(foods)); e = Env(m, lesson, BY_ID[lesson].get("seconds", 10), seed=seed + k, threads=2, **({"food": f} if f else {}), **({"small": small} if small else {})); w = Watch(e); al = np.ones(m, bool); ok = ~al
+        if hasattr(brain, "enter"): brain.enter(e)
         for _ in range(e.T):
             with torch.no_grad(): a = brain.dist(torch.from_numpy(e.obs())).mean.numpy()
             _, x, t, _ = e.step(a); w.only = np.flatnonzero(al); w.step(); g = e.good(); ok |= al & g & ~x; al &= ~(x | t | g)

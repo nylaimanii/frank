@@ -630,6 +630,16 @@ CHANGES = [
          tell="He had never practised it. The brains that season the patty did it.",
          did="Agent E filmed 20 tries in a row and counted every one. Since then he practises ketchup with a brain of its own, and a copy practises mustard, so the whole burger gets a better chance.", kind="passed by the rule of 3 clean ones",
          before="161 of 400 without a camera", after="8 of 20 on camera", worked="yes, passed"),
+    dict(id="L10-six-hours", short=dict(wrong="Frank practised the finished mustard for six hours.", did="Nobody waits for an answer anymore, he always goes on what blocks the burger most.", before="", after="", worked="my mistake"), lesson=10, title="six hours on a finished job", at="dec 28, 5:25 to 11:45 pm", frog="the real Frank",
+         wrong="Agent A asked Nyla a question and stopped until it was answered. Frank had passed the mustard and repeated it the whole time, at 99%.",
+         tell="B, C and E kept working. In that time they built the whole burger kitchen, and on a practice copy he made his first whole burgers.",
+         did="Nyla's rule now: pick the best answer, write it down, keep going.", kind="a mistake by an agent",
+         before="mustard 81 to 85% when it passed", after="99%, but the burger didn't need that", worked="no"),
+    dict(id="L12-start", short=dict(wrong="First whole burgers, but only 6 of 440, and no mustard.", did="He practises the job that loses the most: patty onto the bun.", before="1.4%", after="", worked="just started"), lesson=12, title="the whole burger", at="dec 28, 11:45 pm", frog="the real Frank and the switcher",
+         wrong="From the cold stove to the top bun, 6 of 440 tries. Most are lost in the patty lesson (203 start it, 94 finish), then the patty onto the bun (94 to 34), then the top bun into the pan (34 to 14).",
+         tell="Everything happens in one kitchen now. Bottom bun first, ketchup on it on the plate, then the patty with cheese, then the top bun. Nyla decided: the mustard goes on the melted cheese, no slices. The 6 without mustard don't count for the finish line.",
+         did="Every job is practised from where the job before really ended. The real Frank took the patty onto the bun, 42% in the first quiz. B works on the seasoning and the mustard, C on the top bun.", kind="a new lesson",
+         before="6 of 440 whole burgers without mustard", after="", worked="just started"),
 ]
 
 TECH = {
