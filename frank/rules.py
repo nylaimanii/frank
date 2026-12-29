@@ -24,7 +24,7 @@ class Watch:
         self.loose = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == 0]
         self.loose = [b for b in self.loose if m.geom_contype[m.geom_bodyid == b].any() or m.geom_conaffinity[m.geom_bodyid == b].any()]      # what isn't in the kitchen anymore only keeps its numbers, see objects.scene
         self.swing = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and b not in self.loose and m.body_jntnum[b]]
-        self.was = {}; self.last = {}; self.free = collections.Counter(); self.rest = collections.defaultdict(int); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
+        self.was = {}; self.last = {}; self.free = collections.Counter(); self.rest = collections.defaultdict(int); self.lately = {}; self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
         self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.spare = mujoco.MjData(m); self.tail = {}; self.by = collections.Counter(); self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
 
     def name(self, b): return self.m.body(b).name
@@ -51,12 +51,16 @@ class Watch:
                     if c == LOOK: self.add(i, "through", f"{q[0]} {1000 * v:.0f} mm into {q[1]}")
                 for q in range(m.neq):
                     if d.eq_active[q]: a, b = m.eq_obj1id[q], m.eq_obj2id[q]; links[a].add(b); links[b].add(a)
+                past = self.lately.setdefault(i, []); past.append({k: set(v) for k, v in links.items()}); del past[:-3]          # a bump goes on through the next thing within milliseconds, and by the time we look they don't touch anymore. so touches from the last .02 s count too (agent B found it: tongue, lettuce, pickle, bottle, tomato)
+                near = collections.defaultdict(set)
+                for q in past:
+                    for k, v in q.items(): near[k] |= v
                 touched, todo = {self.me}, [self.me]
                 if self.knife:          # the blade pushes food with forces, not with touch points. what's right beside it is being pushed
                     B = e.blade; K = len(e.half); lr = np.minimum(*B.past(B.foods.index(e.cutting), d.qpos[23:23 + 7 * K].reshape(K, 7), -1.0 + d.qpos[21], d.qpos[22]))
                     for z in np.flatnonzero(lr > -.012): q = m.body(f"{e.cutting}_{z}").id; touched.add(q); todo.append(q)
                 while todo:
-                    for y in links[todo.pop()]:
+                    for y in near[todo.pop()]:
                         if y and y not in touched: touched.add(y); todo.append(y)
                 pos = d.xpos.copy(); ang = d.qpos.copy(); old = self.was.get(i)
                 if old is not None:
@@ -108,6 +112,7 @@ class Watch:
     def forget(self, i):
         for k in [k for k in self.free if k[0] == i]: del self.free[k]
         for k in [k for k in self.rest if k[0] == i]: del self.rest[k]
+        self.lately.pop(i, None)
 
     def blade(self, i, pos, a):
         """the blade is inside food that isn't cut there, for longer than a blink. measured with the real tilted shape, slices next to a fresh cut are left out"""
