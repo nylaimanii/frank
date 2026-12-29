@@ -640,6 +640,11 @@ CHANGES = [
          tell="Everything happens in one kitchen now. Bottom bun first, ketchup on it on the plate, then the patty with cheese, then the top bun. Nyla decided: the mustard goes on the melted cheese, no slices. The 6 without mustard don't count for the finish line.",
          did="Every job is practised from where the job before really ended. The real Frank took the patty onto the bun, 42% in the first quiz. B works on the seasoning and the mustard, C on the top bun.", kind="a new lesson",
          before="6 of 440 whole burgers without mustard", after="", worked="just started"),
+    dict(id="L12-mustard", short=dict(wrong="Mustard counted even when the burger was already knocked apart.", did="It only counts now if everything is still stacked.", before="41%", after="54%", worked="yes"), lesson=12, title="mustard on the cheese", at="dec 29, 1:45 am", frog="the real Frank",
+         wrong="Agent C saw that in 39 of 110 good tries the cheese lay next to the patty with the mustard on it. So the first scores, up to 56%, were too high.",
+         tell="Counted again the honest way: 41% before he practised in this kitchen, 54% now. The salt goes on before the ketchup now, because he kept knocking the shaker over with the bottle.",
+         did="Mustard only counts when the pile is whole. In practice, knocking it apart costs points and ends the try.", kind="a rule that was too loose",
+         before="41% of 400", after="54% of 400. Whole burgers with mustard, from the cold stove: 1 of 200", worked="yes, still learning"),
 ]
 
 TECH = {

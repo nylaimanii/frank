@@ -16,7 +16,7 @@ JOB_AT = OBS - 15 - 18      # where he feels which job is next, the first six of
 HAS = 70                     # where he feels that it's stuck to his tongue
 JOBS_BUNS = {0: "stove", 4: "bun_in", 5: "wait", 8: "walk", 9: "bun_out"}      # lesson 9
 JOBS_BURGER = dict(enumerate(["stove", "walk", "wait", "bun_in", "bun_out", "flip", "season", "season2", "putdown", "cheese", "ketchup", "patty_out", "top_out", "mustard"]))      # lesson 12
-OWN = {("top in", "bun_in"): "top_in", ("bottom out", "bun_out"): "plate", ("mustard", "mustard"): "mustard_on"}      # these moments get their own brain as soon as there is one
+OWN = {("top in", "bun_in"): "top_in", ("bottom out", "bun_out"): "plate", ("mustard", "mustard"): "mustard_on", ("mustard", "wait"): "mustard_on"}      # these moments get their own brain as soon as there is one
 TO = 46                      # where he feels the thing he's after: straight ahead or not, left or right, how far
 assert OBS == 121, "his senses changed, check JOB_AT and TO"
 
@@ -30,7 +30,7 @@ class Team:
     FAR, NEAR, TURNED = .45, .35, .866          # further from the salt than this (m), or not facing it (30 degrees): he walks there first
     def __init__(self, brains, lesson=8):
         """brains = {"season": Brain, ...}, one for every job"""
-        self.jobs = JOBS_BUNS if lesson == 9 else JOBS_BURGER if lesson == 12 else JOBS; self.jobs = self.jobs if lesson != 12 else {**self.jobs, **{len(self.jobs) + k: j for k, j in enumerate(j for j in (*OWN.values(), "salt") if j in brains)}}; self.room = None; self.lesson = lesson; self.brains = {j: b for j, b in brains.items() if j in self.jobs.values()}; self.logstd = next(iter(brains.values())).logstd
+        self.jobs = JOBS_BUNS if lesson == 9 else JOBS_BURGER if lesson == 12 else JOBS; self.jobs = self.jobs if lesson != 12 else {**self.jobs, **{len(self.jobs) + k: j for k, j in enumerate(j for j in (*dict.fromkeys(OWN.values()), "salt") if j in brains)}}; self.room = None; self.lesson = lesson; self.brains = {j: b for j, b in brains.items() if j in self.jobs.values()}; self.logstd = next(iter(brains.values())).logstd
         assert set(self.brains) == set(self.jobs.values()), f"no brain for {set(self.jobs.values()) - set(brains)}"
 
     @classmethod

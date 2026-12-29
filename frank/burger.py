@@ -132,7 +132,7 @@ class Sauce(View, Q.SauceEnv):
         return (p[:, 1] > .66) & (p[:, 1] < Q.REACH_Y) & (up > 0) & (up < Q.H + .012) & (np.linalg.norm(p[:, :2] - PLATE, axis=1) > .14) & (np.abs(p[:, 0] - START[Q.BOTTLES[k]][0]) < .30) & (np.linalg.norm((p - self.real(1 - k))[:, :2], axis=1) > .07)
     def new_target(self, i): self.small, keep = 10.1, self.small; super().new_target(i); self.small = keep
     def after(self, hit, r): end = Move.after(self, hit, r); self.look_there(); return end          # enough on it: he looks at where the bottle goes
-    def done(self): return (self.fd.sauce[:, self.W] >= SEASONED) & (self.lies >= CALM)
+    def done(self): return (self.fd.sauce[:, self.W] >= SEASONED) & (self.lies >= CALM) & (self.room.piled() if self.W else self.room.there("bottom"))          # and what it's for is still in one piece. without that, mustard on a cheese he had knocked off counted in 39 of 110 (agent C found it)
 
 
 class Patty(View, GrillEnv):
@@ -270,6 +270,8 @@ class BurgerEnv:
             self.win |= end & ~fail
             if self.practice: r += 34 * self.win - 22.5 * lost          # finishing pays 40 and losing the food costs 25, like in the rooms his brains come from. with 6 and 2.5 he went from 42 to 23% on the patty in ten minutes
             if self.practice and isinstance(self.views[self.only], Pile): fail |= self.lifts() & ~self.win
+            if self.practice and self.only == "mustard":          # practice only: he knocked the pile apart, so that try is over
+                c, p = self.real("cheese"), self.real("patty"); self.apart = np.where((self.t > 2) & ((np.linalg.norm((c - p)[:, :2], axis=1) > .06) | (c[:, 2] < p[:, 2])), getattr(self, "apart", 0) + np.ones(self.n), 0); off = (self.apart > .4 / DT) & ~self.win; fail |= off; r -= 25 * off
             again = np.flatnonzero(~fail & ~self.win & (self.since > AGAIN) & (self.on != "patty"))
             if len(again) and not self.practice: self.go(again, self.on[again])          # in a quiz he gets a second go at it, like in the whole recipe
             return r, fail, (self.t >= self.T) | self.win, info
