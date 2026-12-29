@@ -52,9 +52,9 @@ def one(a):
 
 class Kitchen:
     """All his brains for the whole burger. The kitchen says whose moment it is (e.who()), and only that brain gets asked."""
-    kitchen = None
+    kitchen = None      # and "later" is every job after the patty lesson, also ones this file has never heard of
     def __init__(self, folder):
-        from frank.team import Team, load; t = json.loads((folder / "team.json").read_text()); later = [j for j in t if STEP.get(FILES.get(j, j), (0,))[0] > 8]; self.brains = {**Team.from_runs(folder).brains, **{j: load(folder / t[j]["file"]) for j in later}}
+        from frank.team import Team, load; t = json.loads((folder / "team.json").read_text()); later = [j for j in t if j not in ("knife", "first", "side") and STEP.get(FILES.get(j, j), (9,))[0] > 8]; self.brains = {**Team.from_runs(folder).brains, **{j: load(folder / t[j]["file"]) for j in later}}
 
     def dist(self, o):
         from types import SimpleNamespace as N; w = self.kitchen.who(); assert len(o) == 1; return N(mean=self.brains[w[0]].dist(o).mean)
