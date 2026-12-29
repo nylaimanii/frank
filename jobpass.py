@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 RUNS = Path(os.environ.get("FRANK_RUNS", ROOT / "runs"))
 TEAM, OUT = RUNS / "team", RUNS / "jobs"
-STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8), "bun_in": (9, 9.1), "bun_out": (9, 9.2), "ketchup": (10, 10.1), "mustard": (10, 10.2), "stack_job": (11, 11.1), "plate": (12, 12.05), "patty_out": (12, 12.09), "top_in": (12, 12.10), "top_out": (12, 12.12)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8), "bun_in": (9, 9.1), "bun_out": (9, 9.2), "ketchup": (10, 10.1), "mustard": (10, 10.2), "stack_job": (11, 11.1), "plate": (12, 12.05), "patty_out": (12, 12.09), "top_in": (12, 12.10), "top_out": (12, 12.12), "mustard_on": (12, 12.14), "salt": (12, 12.5)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
 WHOLES = {"whole": (8, "the whole patty"), "buns": (9, "both buns"), "sauce": (10, "the sauce"), "stack": (11, "stacking and the plate"), "burger": (12, "the whole burger")}      # start to finish, all his brains taking turns
 FILES = {"stack": "stack_job"}      # stack is a job and also a whole recipe. the job by itself gets its own files, stack_tries.json is the recipe
 UNTIL = {"burger": 1}               # nyla's finish line: stop at the third clean one. the others go on to at least 20

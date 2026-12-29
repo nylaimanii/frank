@@ -16,7 +16,7 @@ from frank.jobs import NAMES
 from frank.lessons import BY_ID, LESSONS
 
 ROOT = Path(__file__).resolve().parent
-JOB_NAMES = {"patty_out": "putting the patty on the bun", "top_in": "putting the top bun in the pan", "top_out": "putting the top bun on the burger", "plate": "putting the bottom bun on the plate", "cheese_mustard": "putting the mustard on the cheese", **{k: v for k, v in NAMES.items() if k != "plate"}}
+JOB_NAMES = {"patty_out": "putting the patty on the bun", "top_in": "putting the top bun in the pan", "top_out": "putting the top bun on the burger", "plate": "putting the bottom bun on the plate", "mustard_on": "putting the mustard on the cheese", "salt": "salting the patty, with one brain", **{k: v for k, v in NAMES.items() if k != "plate"}}
 FOOT = ROOT / "footage"
 KEEP, PICKS = FOOT / ".catalog.json", FOOT / "picks.json"
 GOOD, MOST = 8, 10                  # lowest score that goes up, most clips per lesson
