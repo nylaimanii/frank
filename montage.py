@@ -13,14 +13,18 @@ from frank.lessons import LESSONS
 ROOT = Path(__file__).resolve().parent
 OUT, CLIPS = ROOT / "video", ROOT / "video" / ".clips"
 WORKERS = 2         # few cameras, so his training stays fast
-UP_TO = 7           # the last lesson in the cut. video 1 goes from his first try ever to passing the knife
+UP_TO = 12          # the last lesson in the cut: from his first try ever to the 3 clean burgers. the old cut that ends at the knife is video/rough_cut_to_the_knife.mp4
 INTRO = ["01_wide", "02_front", "05_glasses", "07_tie", "09_hands", "10_legs"]      # him standing still, so nyla can introduce him. right after his first try. posed
 # the same moments as on the page, but longer, so there's a calm stretch to talk over in every lesson: name of the pick -> from, to, the moment, what happens
 LONG = dict(passes_walking=(3.2, 13.7, 5.4, "He goes from target to target without falling, eight in a row in this clip."), passes_edge=(0, 9.4, 6.76, "He goes from target to target and never goes over the edge, nine in this clip."), passes_places=(0, 13.7, 2.2, "He goes to nine places in a row, all the right ones."),
-            patty=(0, 11.5, 5.24, "He gets the patty, then the cheese."), passes_opening=(.8, 10.8, 4.68, "He pulls the lid off the jar, walks to the fridge and opens it."), just_sits=(14.0, 31.75, 29.96, "He holds on to the knife and doesn't move until the time runs out. The tomato is still whole."))
-MORE = ["misses_the_counter"]      # scored 9, but the page only has room for 10 per lesson
+            patty=(0, 11.5, 5.24, "He gets the patty, then the cheese."), passes_opening=(.8, 10.8, 4.68, "He pulls the lid off the jar, walks to the fridge and opens it."), just_sits=None); LONG.pop("just_sits")
+MORE = ["burger_fail_15", "burger_fail_24", "burger_fail_48", "burger_fail_85"]      # good, but not in the lists on the page
 SKIP = ["tomato_best"]          # on the page, but the cut already ends on a tomato
 LAST = ["lettuce_best", "pickle_best", "knife_pass"]      # the knife ends on all three foods done right, after its time lapse
+# from the patty on, picked by hand and in this order
+PICKED = {8: ["cheese_overhead", "wait_then_steals", "cheese_after_fall", "patty_rolls_away", "lapse_L08", "patty_new_a"], 9: ["bun_throw", "bun_faint", "lapse_L09", "buns_fast"], 10: ["first_sauce", "ketchup_war", "bun_comes_along", "lapse_L10", "sauce_mess"],
+          12: ["on_his_back_with_patty", "lapse_L12", "burger_fail_15", "burger_23_end", "burger_fail_24", "burger_fail_48", "burger_73_end", "burger_fail_85", "burger_89"]}
+WHY = json.loads((ROOT / "why.json").read_text())      # why each moment matters for the story, for nyla's voiceover
 FORCE = False       # film even if the file is there
 
 
@@ -43,11 +47,12 @@ def story():
     E = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if not e["wide"] and (ROOT / "footage" / e["file"]).exists()]; E += [e for e in json.loads((ROOT / "footage" / "clips_hidden.json").read_text()) if e["moment"] in MORE and not e["wide"] and e["file"].startswith("picks/")]; laps = {e["moment"]: e for e in E if e["type"] == "time lapse"}; parts = []; picks = {p["name"]: p for p in json.loads((ROOT / "footage" / "picks.json").read_text())}
     use = lambda e: longer(e, picks[e["moment"]]) if e["moment"] in LONG else used(e)
     for l in LESSONS[:UP_TO]:
+        if l["id"] in PICKED: parts.append((l["title"], [used(next(e for e in E if e["moment"] == n and e.get("slow") in (1, None))) for n in PICKED[l["id"]]])); continue
+        if l["id"] > 7: continue          # the stacking lesson was never trained by itself
         mine = sorted([e for e in E if e["lesson"] == l["id"] and e["type"] != "time lapse" and not e.get("copy") and not e.get("job_passed") and e["tries"] is not None and e["moment"] not in SKIP], key=lambda e: (e["tries"], e.get("from") or 0)); lap = laps.get(f"lapse_L{l['id']:02d}")
         done = [e for n in LAST for e in mine if e["moment"] == n] if l["id"] == 7 else [e for e in mine if (e["run"] or "").endswith("_passed")][-1:]; row = [e for e in mine if e not in done] + ([lap] if lap else []) + done
         if row: parts.append((l["title"], [use(e) for e in row]))
     if parts and parts[0][1][0]["e"]["moment"] == "first_try": parts = [("his first try ever", parts[0][1][:1]), ("meet frank", intro()), (parts[0][0], parts[0][1][1:])] + parts[1:]
-    if "lapse_journey" in laps: parts.append(("the whole way", [used(laps["lapse_journey"])]))
     return parts
 
 
@@ -85,7 +90,9 @@ def numbers():
 
 def total(l): t = l["totals"]; return f"{t['tries']:,} tries (up to number {t['last_try']:,}), {t['hours']:,.1f} hours for him, " + (f"{t['minutes'] / 60:.1f} hours" if t["minutes"] >= 90 else f"{t['minutes']:.1f} minutes") + " for us."
 def two(e): return " A second frank, trained the same way. The real one wasn't saving every try yet." if "second frank" in e["what"] else ""
-def says(e): return "posed: " + e["title"] if e.get("posed") or e["type"] == "intro" else f"time lapse, {e['what'].split('. ')[0]}." + two(e) if e["type"] == "time lapse" else f"try {e['tries']:,}: {e['what']}"
+def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else "a test try, his finished brains"
+def why(e): return WHY.get(e["moment"]) or WHY.get(Path(e["file"]).stem, "")
+def says(e): return "posed: " + e["title"] if e.get("posed") or e["type"] == "intro" else f"time lapse, {e['what'].split('. ')[0]}." + two(e) if e["type"] == "time lapse" else f"{whose(e)}: {e['what']}"
 
 
 def rows(parts):
@@ -105,7 +112,8 @@ def doc(parts):
             e = c["e"]
             if e["type"] == "time lapse": out += [f"- {tc(t)}, {c['secs']:.0f} s, time lapse, {e['what']}"] + [f"  - {tc(t + x['from'])}, " + (f"try {x['first_try']:,}, normal speed" if x["moment"] else f"tries {x['first_try']:,} to {x['last_try']:,}") + f": {x['text']}" for x in e["timecodes"]]
             elif e["type"] == "intro": out.append(f"- {tc(t)}, {c['secs']:.0f} s, posed: {e['title']}. {e['what']} Frog fact: {e['fact']}")
-            else: out.append(f"- {tc(t)}, {c['secs']:.0f} s, try {e['tries']:,}, {e['type']}: {e['what']} The moment is at {tc(t + e['watch'][0]['t'])}." + (" Old cutting." if e.get("before_real_cutting") and "cut" in e["what"] + e["title"] else ""))
+            else: out.append(f"- {tc(t)}, {c['secs']:.0f} s, {whose(e)}, {e['type']}: {e['what']} The moment is at {tc(t + e['watch'][0]['t'])}." + (" Old cutting." if e.get("before_real_cutting") and "cut" in e["what"] + e["title"] else ""))
+            if why(e): out.append(f"  - **why it matters:** {why(e)}")
             t += c["secs"]
         out.append("")
     return "\n".join(out)
@@ -116,14 +124,14 @@ def card(parts, cs):
     foot = ROOT / "footage"; new = foot / "rough_cut.part.mp4"; new.unlink(missing_ok=True); os.link(OUT / "rough_cut.mp4", new); new.replace(foot / "rough_cut.mp4"); N = numbers(); watch, was = [], None
     for t, _, name, e in rows(parts):
         if name != was and name in N: watch.append(dict(t=round(t, 1), see=f"{name}. {total(N[name])}"))
-        was = name; watch.append(dict(t=round(t, 1), see=says(e)))
-    t = sum(c["secs"] for c in cs); (foot / "rough_cut.json").write_text(json.dumps(dict(file="rough_cut.mp4", moment="rough_cut", run=None, lesson=None, wide=None, angle="wide", group="the rough cut", type="rough cut", title="video 1, the rough cut", what=f"{len(cs)} clips in story order, from his first try ever to passing the knife. {tc(t)[:-2]} long.", why="No sound, so there's room for your voice. Only the time lapses are sped up, and only the shots of him standing still are posed.", watch=watch, tries=max(c["e"]["tries"] or 0 for c in cs), secs=round(t, 1), extra=False, posed=False, slow=1), indent=1))
+        was = name; watch.append(dict(t=round(t, 1), see=says(e) + (f" Why it matters: {why(e)}" if why(e) else "")))
+    t = sum(c["secs"] for c in cs); (foot / "rough_cut.json").write_text(json.dumps(dict(file="rough_cut.mp4", moment="rough_cut", run=None, lesson=None, wide=None, angle="wide", group="the rough cut", type="rough cut", title="the rough cut, the whole story", what=f"{len(cs)} clips in story order, from his first try ever to the best of the 3 clean burgers. {tc(t)[:-2]} long.", why="No sound, so there's room for your voice. Only the time lapses are sped up, and only the shots of him standing still are posed.", watch=watch, tries=max(c["e"]["tries"] or 0 for c in cs), secs=round(t, 1), extra=False, posed=False, slow=1), indent=1))
     subprocess.run([sys.executable, "catalog.py", "--write"], cwd=ROOT, stdout=subprocess.DEVNULL)
 
 
 def shotlist(parts):
-    out = ["# shotlist", "", "Everything is real training, in real time. Only the time lapses are sped up, and only the shots of him standing still are posed. Tries are counted from the very first one, across all lessons.", "", "| time | part | try | what happens | file |", "|---|---|---|---|---|"]
-    return "\n".join(out + [f"| {tc(t)} | {name} | {'' if e['tries'] is None else format(e['tries'], ',')} | {e['title']}{', posed' if e['type'] == 'intro' else ''} | {e['file']} |" for t, _, name, e in rows(parts)]) + "\n"
+    out = ["# shotlist", "", "Everything is real training, in real time. Only the time lapses are sped up, and only the shots of him standing still are posed. Tries are counted from the very first one, across all lessons.", "", "| time | part | try | what happens | why it matters | file |", "|---|---|---|---|---|---|"]
+    return "\n".join(out + [f"| {tc(t)} | {name} | {'' if e['type'] == 'intro' else whose(e)} | {e['title']}{', posed' if e['type'] == 'intro' else ''} | {why(e)} | {e['file']} |" for t, _, name, e in rows(parts)]) + "\n"
 
 
 def main():
