@@ -42,7 +42,7 @@ class Team:
 
     def enter(self, room):
         """lesson 12: the planner of the kitchen says whose moment it is, see who() in burger.py. the brains only get their 121 senses"""
-        self.room = room; self.again = None; room.salt_brain = "salt" in self.brains
+        self.room = room; self.again = None; room.salt_brain = "salt" in self.brains; room.pick_brain = self.lesson == 13 and "lettuce_on" in self.brains
 
     def burger_job(self, o):
         w = self.room.who(); on = self.room.on; n = {j: k for k, j in self.jobs.items()}; assert len(w) == len(o), "enter(env) first"; own = OWN | (OWN13 if self.lesson == 13 else {})

@@ -304,6 +304,8 @@ class BurgerEnv:
                 j = v.job; late = o[:, OBS - 15 - 18 + 8] >= .6; put = o[:, -1] > .5; go = ((far > .45) | (turned < .866) & (far > .35)) & ~held
                 if self.salt_brain: w[m & (j == 1)] = "salt"; m = m & (j != 1)
                 w[m] = np.select([put, np.isin(j, (1, 2)) & go, np.isin(j, (1, 2)) & late, np.isin(j, (1, 2)), j == 0, j == 3, j == 4], ["putdown", "walk", "season2", "season", "stove", "flip", "cheese"], "wait")[m]
+        if self.pick_brain and self.full:          # agent C: the lettuce's brain picks the tomato up, the tomato's brain lays it down. 214 of 400 instead of 113. only while the slice still lies on the counter and isn't on his tongue
+            x, g = self.real("tomato_2"), self.spot("tomato_2"); lies = (np.linalg.norm((x[:, :3] - g)[:, :2], axis=1) > .12) & (x[:, 2] < C.TOP + .03) & (self.held == 0) & (self.since >= .6 / DT); w[(self.on == "tomato") & (w == "top_out") & lies] = "lettuce_on"
         if self.PULL_IN: far = (self.since < .6 / DT) & (self.s[:, 21] > .05); w[(self.on == "top in") & far] = "bun_in"; w[(self.on == "mustard") & far] = "wait"          # he just finished the pile and his tongue is still out beside it. walking off right away swung it through the cheese in 57 of 144 starts
         return w
 
@@ -361,6 +363,7 @@ class BurgerEnv:
         del self.bank[:-3000]
         gone = one & ((c[:, 2] < p[:, 2]) | (np.linalg.norm((c - p)[:, :2], axis=1) > .10)); self.gone = np.where(gone & (self.t > 2), (self.gone if self.high is not None and hasattr(self, "gone") else 0) + 1, 0); return self.gone > .4 / DT          # it may slide a bit, it often comes back
 
+    pick_brain = False                          # the switcher turns it on when there is a lettuce brain
     salt_brain = False                          # one brain for the whole bottle, like the ketchup. the switcher turns it on when there is one
     starts_, high = None, None; PULL_IN = True; SALT_FIRST = True          # his tongue in first, and the salt before the ketchup
     def good(self): return self.win.copy()
