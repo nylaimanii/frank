@@ -74,7 +74,7 @@ def sha(file):
     f = Path(file); return hashlib.sha256(b"".join(x.read_bytes() for x in (sorted(x for x in f.iterdir() if x.is_file()) if f.is_dir() else [f]))).hexdigest()[:12]
 
 
-def whole(job="whole", good=3, least=N, most=1000, again=False, more=False):
+def whole(job="whole", good=3, least=N, most=5000, again=False, more=False):
     """The whole patty hasn't passed, so tries one after another until 3 are good, and always at least 20, so the rate next to them means something. The number of tries it took is part of the clip, so every one is kept and counted."""
     import multiprocessing as mp
     log = OUT / f"{job}_tries.json"
