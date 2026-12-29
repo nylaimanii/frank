@@ -80,7 +80,7 @@ class Watch:
         elif not ask: clear("ask")
         for k, t in told().items():
             if k[:6] in ("stuck ", "stuck-") and k[6:].isdigit() and moved_on(int(k[6:]), t): clear(k)
-        waiting = to_film()
+        waiting = [] if over else to_film()      # frank is done and so is the camera crew. nobody stopped by accident
         sign = max([mtime(RUNS / "filmed.json")] + [mtime(p) for p in FOOTAGE.rglob("*.mp4")])
         dead = self.quiet("camera", sign, bool(waiting))
         self.alert("camera", dead)
