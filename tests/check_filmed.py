@@ -17,8 +17,11 @@ def check(f, sl):
     low = {k: round(float(P[k][:, 2].min()), 3) for k in food}; no(min(low.values()) > C.TOP - .02, f'food fell {low}')
     # how it lies at the end, and whether it stays
     e = {k: P[k][-1] for k in food}; b = e['bottom']; dist = {k: round(float(np.linalg.norm(e[k][:2] - b[:2]) * 100), 1) for k in food[1:]}; z = [e[k][2] for k in food]
-    no(all(z[i + 1] > z[i] + .003 for i in range(len(z) - 1)), f'order from below {dict(zip(food, np.round(z, 3)))}'); no(np.linalg.norm(b[:2] - np.array(PLATE[:2])) < .08, 'not on the plate'); no(dist['patty'] < 3 and dist['cheese'] < 6 and dist['top'] < 3, f'too far off {dist}'); no(all(dist[k] < 6 for k in slices), f'slice off {dist}')
-    gap = {food[i + 1]: round(float(z[i + 1] - z[i] - HALF[food[i]] - HALF[food[i + 1]]) * 1000, 1) for i in range(len(z) - 1)}; no(max(gap.values()) < 12 and min(gap.values()) > -4, f'gaps in mm {gap}')
+    # the pickle lies beside the tomato, both on the lettuce, and the top half on both of them
+    on = {**{food[i + 1]: [food[i]] for i in range(len(food) - 1)}, **(dict(pickle_2=['lettuce_1'], top=['tomato_2', 'pickle_2']) if sl == 3 else {})}
+    no(all(e[k][2] > e[u][2] + .003 for k, us in on.items() for u in us), f'order from below {dict(zip(food, np.round(z, 3)))}'); no(np.linalg.norm(b[:2] - np.array(PLATE[:2])) < .08, 'not on the plate'); no(dist['patty'] < 3 and dist['cheese'] < 6 and dist['top'] < 3, f'too far off {dist}'); no(all(dist[k] < 6 for k in slices), f'slice off {dist}'); no(all(np.linalg.norm(e[k][:2] - e['top'][:2]) < .064 for k in slices), 'a slice is not under the top half')
+    if sl == 3: no(np.linalg.norm(e['pickle_2'][:2] - e['tomato_2'][:2]) > .03, 'pickle and tomato in the same place')
+    gap = {k: round(float(e[k][2] - HALF[k] - max(e[u][2] + HALF[u] for u in us)) * 1000, 1) for k, us in on.items()}; no(max(gap.values()) < 12 and min(gap.values()) > -4, f'gaps in mm {gap}')
     ups = {k: round(float(up(Q[k][-1])), 2) for k in food}; no(ups['top'] > .95 and ups['bottom'] > .95 and abs(ups['patty']) > .95 and all(abs(ups[k]) > .9 for k in slices), f'tilted {ups}')
     n = int(1.5 * fps); mv = {k: round(float(np.linalg.norm(P[k][-n:] - P[k][-1], axis=1).max() * 1000), 1) for k in food}; slow = {k: round(float(np.linalg.norm(P[k][-1] - P[k][-6]) * fps / 5 * 100), 1) for k in food}; no(max(slow.values()) < 1.5, f'still moving, cm/s {slow}')
     # when each came to stay on the pile, in the right order
