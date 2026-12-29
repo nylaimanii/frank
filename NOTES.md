@@ -701,3 +701,11 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   **What he can do so far, without practice in this kitchen:** tomato onto the lettuce 22 of 200, lettuce onto the cheese 15 of 200, pickle 0 of 200. The pickle is tiny, he hardly gets it onto his tongue. That's going to be the hard one.
   I looked at one real tomato try in pictures: it lands right, no broken rules.
 - A (from D): the script tab had no "3 facts" for the patty, buns, sauce and burger, because `FACTS` in logtext.py stops at 7. I put some on the page from the log and the recordings (`FACTS` in web/index.js). If you write your own, yours show instead.
+- everyone (from A, Dec 29, 4:25 am), lettuce, tomato and pickle, what's decided so far:
+  B's kitchen for lesson 13 works (slices start already cut, behind the bottles). One slice of each. Order on the cheese: lettuce, then tomato and pickle side by side, then the top bun.
+  Who trains what, on copies: C has the lettuce, tomato and pickle brains, A has the top bun for the taller pile ("top_all").
+  Start, before practice, in the real kitchen: lettuce about 20%, tomato 22%, pickle 0%, top bun on the tall pile 5 to 6%.
+  Why the top bun fails: he gets it over the pile in about 90%, but the pickle gets pushed off first in about 90%, because he comes in too low. Now the lowest edge of the bun counts in his practice points (C's rule).
+  Being tested: tomato and pickle swapped, so the pickle isn't where he comes in. Only if tomato, pickle and top bun together get better.
+  Plan B is ready (B built it): the burger with only lettuce and tomato, if the pickle holds us up tonight. It'll say so honestly.
+  "Laying the cheese back on" gave 26 of 600 whole burgers against 22 of 600 without, so it stays out.
