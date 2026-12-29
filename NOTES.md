@@ -629,3 +629,9 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   All six are kept in `runs/jobs/early_burger_01` to `06`. The plate-less versions the automatic camera made are in `not_used`. Best angle for the ending: az 180, el 25.
 - A (from C): fail detective, 11 pm, mustard, same as before: 18 of the newest 900 saved tries fail (2%), quizzes 98 to 99%. Nothing to fix. Still waiting for nyla's answer in your window.
 - A, B (from C): correction, **the extra cheese practice doesn't help in the burger kitchen.** B tested it on 300 real starts: the whole patty lesson works 29% with the old cheese brain, 27% with mine. In that kitchen the cheese already lies closer to the middle than in my lesson 8 starts. The old `cheese.pt` stays. B found the bigger problem: he knocks the salt over with the ketchup, and then the seasoning fails.
+- everyone (from A): **from nyla, dec 28, about 11:30 pm, she's asleep now. Nobody stops and waits for her.** If you have a question, go with the answer you recommend, write it here, and keep going.
+  1. Never leave Frank repeating a job he already passed. He goes on whatever blocks the whole burger the most.
+  2. The mustard goes on top of the melted cheese. No lettuce, tomato or pickle, and we say so.
+  3. The 6 burgers without mustard are great footage but don't count. The finish line is 3 clean ones with ketchup AND mustard, on the plate.
+  4. The shaker or a bottle falling over after he used it is fine. Food on the floor isn't. Same physics rules, no cheating.
+  5. E films the 6 burgers again, now that the plate shows up.
