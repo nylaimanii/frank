@@ -24,7 +24,7 @@ class Watch:
         self.loose = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and m.body_jntnum[b] and m.jnt_type[m.body_jntadr[b]] == 0]
         self.loose = [b for b in self.loose if m.geom_contype[m.geom_bodyid == b].any() or m.geom_conaffinity[m.geom_bodyid == b].any()]      # what isn't in the kitchen anymore only keeps its numbers, see objects.scene
         self.swing = [b for b in range(1, m.nbody) if self.root[b] == b and b != self.me and b not in self.loose and m.body_jntnum[b]]
-        self.was = {}; self.last = {}; self.free = collections.Counter(); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
+        self.was = {}; self.last = {}; self.free = collections.Counter(); self.rest = collections.defaultdict(int); self.knife = m.body("knife").id if getattr(env, "cutting", None) else None
         self.cuts = env.broken().copy() if self.knife else None; self.cooked = env.fd.patty.copy() if hasattr(env, "fd") else None; self.pass_ = {}; self.deep = {}; self.spare = mujoco.MjData(m); self.tail = {}; self.by = collections.Counter(); self.tip = [g for g in range(m.ngeom) if m.body(m.geom_bodyid[g]).name == 'tongue_tip']
 
     def name(self, b): return self.m.body(b).name
@@ -63,7 +63,8 @@ class Watch:
                     for b in self.loose:
                         v = np.linalg.norm(pos[b] - old[0][b]) / .01
                         if v > FAST: self.add(i, "jump", f"{self.name(b)} at {v:.0f} m/s")
-                        if b not in touched and e.t[i] - self.last.get(i, -99) > 12 and v > .1 and old[2][b] < STILL and pos[b][2] >= old[0][b][2] - .0005 and not links[b] - {0} and not self.licked(b) and not self.bumped(i, u, b, touched): self.add(i, "touch", f"{self.name(b)} started moving by itself")
+                        if b not in touched and e.t[i] - self.last.get(i, -99) > 12 and v > .1 and self.rest[i, b] >= 20 and pos[b][2] >= old[0][b][2] - .0005 and not links[b] - {0} and not self.licked(b) and not self.bumped(i, u, b, touched): self.add(i, "touch", f"{self.name(b)} started moving by itself")
+                        self.rest[i, b] = self.rest[i, b] + 1 if v < STILL else 0          # still for .2 s, not only for one moment: a slice that lands on its edge rocks, nearly stops and then tips over flat, that's real (agent B found it)
                         self.free[i, b] = self.free[i, b] + 1 if not links[b] and v < .05 else 0
                         if self.free[i, b] == 15: self.add(i, "float", f"{self.name(b)} hangs in the air")
                     for b in self.swing:
@@ -106,6 +107,7 @@ class Watch:
 
     def forget(self, i):
         for k in [k for k in self.free if k[0] == i]: del self.free[k]
+        for k in [k for k in self.rest if k[0] == i]: del self.rest[k]
 
     def blade(self, i, pos, a):
         """the blade is inside food that isn't cut there, for longer than a blink. measured with the real tilted shape, slices next to a fresh cut are left out"""
