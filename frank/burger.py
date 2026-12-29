@@ -208,7 +208,7 @@ class BurgerEnv:
                 "ketchup": (Sauce, 0, 10, 60), "mustard": (Sauce, 1, 10, 60), "patty in": (Move, "patty", 0, 4), "patty": (Patty, 8, 60), "patty out": (Pile, 1), "top in": (Move, "top", 0, 4), "wait top": (Move, "top", 0, 5), "top out": (Pile, 2)}
         if self.full: make.update({"lettuce": (Layer, "lettuce_1"), "tomato": (Layer, "tomato_2"), "pickle": (Layer, "pickle_2"), "top out": (Layer, "top")}); [make.pop("pickle") for _ in range(not self.pickle)]
         self.views = {p: view(c, p, *a) for p, (c, *a) in make.items() if self.only in (None, p)}
-        self.food, self.hinges, self.things, self.long, self.cutting = list(THINGS), ["knob"], ["knob"] + THINGS, True, None; self.target = np.zeros((n, 2)); self.item = np.zeros(n, int); self.bonus = np.full(n, 25.); self.got = np.zeros(n, int); self.calm = np.ones(n); self.held = np.zeros(n); self.win = np.zeros(n, bool); self.level = np.full(n, float(small or 13))
+        self.food, self.hinges, self.things, self.long, self.cutting = list(THINGS), ["knob"], ["knob"] + THINGS, True, None; self.target = np.zeros((n, 2)); self.item = np.zeros(n, int); self.bonus = np.full(n, 25.); self.got = np.zeros(n, int); self.calm = np.ones(n); self.held = np.zeros(n); self.win = np.zeros(n, bool); self.right = np.zeros(n, int); self.level = np.full(n, float(small or 13))
         self.reset(np.arange(n))
 
     # ---- where things are
@@ -306,7 +306,7 @@ class BurgerEnv:
                 w[m] = np.select([put, np.isin(j, (1, 2)) & go, np.isin(j, (1, 2)) & late, np.isin(j, (1, 2)), j == 0, j == 3, j == 4], ["putdown", "walk", "season2", "season", "stove", "flip", "cheese"], "wait")[m]
         if self.pick_brain and self.full:          # agent C: the lettuce's brain picks the tomato up, the tomato's brain lays it down. 214 of 400 instead of 113. only while the slice still lies on the counter and isn't on his tongue
             x, g = self.real("tomato_2"), self.spot("tomato_2"); lies = (np.linalg.norm((x[:, :3] - g)[:, :2], axis=1) > .12) & (x[:, 2] < C.TOP + .03) & (self.held == 0) & (self.since >= .6 / DT); w[(self.on == "tomato") & (w == "top_out") & lies] = "lettuce_on"
-        if self.PULL_IN: far = (self.since < .6 / DT) & (self.s[:, 21] > .05); w[(self.on == "top in") & far] = "bun_in"; w[(self.on == "mustard") & far] = "wait"          # he just finished the pile and his tongue is still out beside it. walking off right away swung it through the cheese in 57 of 144 starts
+        if self.PULL_IN: far = (self.since < .6 / DT) & (self.s[:, 21] > .05); w[(self.on == "top in") & far] = "wait" if self.full else "bun_in"; w[(self.on == "mustard") & far] = "wait"          # he just finished the pile and his tongue is still out beside it. walking off right away swung it through the cheese in 57 of 144 starts. with slices on the pile calmly standing there is better: 170 instead of 139 of 212 real moments got to the top half with everything still on, 69 instead of 50 burgers
         return w
 
     def step(self, a):
@@ -336,7 +336,9 @@ class BurgerEnv:
             again = np.flatnonzero(~fail & ~self.win & (self.since > AGAIN) & (self.on != "patty"))
             if len(again) and not self.practice: self.go(again, self.on[again])          # in a quiz he gets a second go at it, like in the whole recipe
             return r, fail, (self.t >= self.T) | self.win, info
-        new = self.next(); self.win |= (new == STOP) & end & ~fail;          # end: he has let go of it and it lies still
+        new = self.next()
+        if self.full: self.right = np.where((new == STOP) & ~fail & (end | (self.right > 0)), self.right + 1, 0); self.win |= (self.right > .5 / DT) & end          # everything on it: it still has to be a burger half a second after he let go. the top half slid off its place right after in 3 of 24
+        else: self.win |= (new == STOP) & end & ~fail          # end: he has let go of it and it lies still
         hold = np.isin(self.on, list(HOLD))
         rest = (self.on == "patty") & ~np.isin(self.views["patty"].job, (1, 2, 6)) & (self.held == 0)          # seasoned, the shaker is down again and nothing is on his tongue: time for the ketchup
         ch = np.flatnonzero(~fail & ~self.win & (new != STOP) & ((new != self.on) & (end | ~hold & (self.on != "patty") | (new == "ketchup") & rest | hold & (self.since > AGAIN)) | (new == self.on) & hold & (self.since > AGAIN)))
@@ -375,7 +377,7 @@ class BurgerEnv:
     def reset(self, idx):
         import mujoco; idx = np.asarray(idx, int)
         if not len(idx): return
-        self.win[idx] = False; self.got[idx] = 0; self.calm[idx] = 1; self.t[idx] = 0; self.tries[idx] = 0; self.lit_for[idx] = 0
+        self.win[idx] = False; self.right[idx] = 0; self.got[idx] = 0; self.calm[idx] = 1; self.t[idx] = 0; self.tries[idx] = 0; self.lit_for[idx] = 0
         if self.only and self.only != "stove":          # one part: where the part before it really ended in his own whole tries. a fifth of those tries is only for the quizzes
             if BurgerEnv.starts_ is None: BurgerEnv.starts_ = {}
             if self.lesson not in BurgerEnv.starts_: import os; BurgerEnv.starts_[self.lesson] = dict(np.load(os.path.join(os.path.dirname(__file__), "starts_full.npz" if self.full else "starts_burger.npz")))
