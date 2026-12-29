@@ -6,6 +6,7 @@
   say("recipe", job="sauce", good=5, n=20)  a whole recipe worked 3 times on camera
   done()                                    3 clean whole burgers, he's finished. python -m frank.notify done
   say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
+  say("ask")                                box A stopped on a question and waits for her
   say("trainer") say("camera") say("crash") something stopped
   say("video", what="the walking time lapse")   a big video is ready. `what` is 5 words max
 
@@ -96,6 +97,8 @@ LINES = {
     "done": [
         "frank's done. {good} clean whole burgers in {n} tries. he wants a tip.",
         "{good} clean whole burgers in {n} tries. frank's done. he already forgot how."],
+    "ask": [
+        "box A has a question for you. frank's stuck until you answer. he's no help."],
     "flat": [
         "no progress on {job} for 2 hours. best is {pct}. frank's not worried.",
         "2 hours on {job}, no better. best is {pct}. frank's thrilled anyway.",
@@ -143,7 +146,7 @@ LINES = {
         "this is a test. texts work. unlike frank.",
         "this is a test. texts work. frank's not involved."],
 }
-NEEDS = {"stuck", "flat", "crash", "trainer", "camera"}
+NEEDS = {"ask", "stuck", "flat", "crash", "trainer", "camera"}
 
 
 def fits(x): return len(x.split()) <= 15 and x.count("\n") < 3 and "!" not in x and x.isascii()

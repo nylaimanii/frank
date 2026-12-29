@@ -1,5 +1,5 @@
 """Keeps an eye on the machine. Runs inside the page server, looks once a minute."""
-import json, shutil, time
+import json, shutil, subprocess, time
 from pathlib import Path
 from . import jobs
 from .notify import say, tell, clear, told, _told
@@ -26,6 +26,14 @@ def load(p):
 def mtime(p):
     try: return p.stat().st_mtime
     except OSError: return 0
+
+
+def asking():
+    """Is A's window stopped on a question for Nyla? Then nobody moves frank on to his next job. Only looks at the screen, never presses anything."""
+    try: t = subprocess.run(["tmux", "capture-pane", "-p", "-t", "frank-agents:.0"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired): return False
+    end = "\n".join(t.rstrip().splitlines()[-4:]).lower()
+    return "enter to select" in end or "esc to cancel" in end
 
 
 def to_film():
@@ -67,6 +75,9 @@ class Watch:
         over = (jobs.patties("burger") or {}).get("t")      # 3 clean whole burgers: he's done, and the trainer is stopped on purpose
         busy = bool(st) and lesson_ready(st["lesson"]) and not over
         self.alert("trainer", self.quiet("trainer", st and max(st["updated"], mtime(RUNS / "live.json")), busy))
+        ask = asking() and not over
+        if self.quiet("ask", True, ask): say("ask")
+        elif not ask: clear("ask")
         for k, t in told().items():
             if k[:6] in ("stuck ", "stuck-") and k[6:].isdigit() and moved_on(int(k[6:]), t): clear(k)
         waiting = to_film()
