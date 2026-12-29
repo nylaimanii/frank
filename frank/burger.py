@@ -307,6 +307,8 @@ class BurgerEnv:
         near = (w == "walk") & np.isin(self.on, ("lettuce", "tomato", "pickle")) & (far < .70) & (turned >= .7) & (self.s[:, 2] > .25); w[near] = "top_out"          # agent C: he knocked the slice back a bit and already stands at the counter. he can't walk any closer and stood there until the time was up, now he tries with his tongue
         if self.pick_brain and self.full:          # agent C: the lettuce's brain picks the tomato up, the tomato's brain lays it down. 214 of 400 instead of 113. only while the slice still lies on the counter and isn't on his tongue
             x, g = self.real("tomato_2"), self.spot("tomato_2"); lies = (np.linalg.norm((x[:, :3] - g)[:, :2], axis=1) > .12) & (x[:, 2] < C.TOP + .03) & (self.held == 0) & (self.since >= .6 / DT); w[(self.on == "tomato") & (w == "top_out") & lies] = "lettuce_on"
+        if self.pick_pickle and self.full and self.pickle:          # agent C: the same for the pickle, one brain picks it up and carries it off the counter, "pickle_on" lays it down. his own pickle brain never let go of it, or wiped it off with his tongue right after
+            x, g = self.real("pickle_2"), self.spot("pickle_2"); lies = (np.linalg.norm((x[:, :3] - g)[:, :2], axis=1) > .12) & (x[:, 2] < C.TOP + .03) & (self.held == 0); w[(self.on == "pickle") & (w == "top_out") & lies] = "pickle_pick"
         if self.PULL_IN: far = (self.since < .6 / DT) & (self.s[:, 21] > .05); w[(self.on == "top in") & far] = "wait" if self.full else "bun_in"; w[(self.on == "mustard") & far] = "wait"          # he just finished the pile and his tongue is still out beside it. walking off right away swung it through the cheese in 57 of 144 starts. with slices on the pile calmly standing there is better: 170 instead of 139 of 212 real moments got to the top half with everything still on, 69 instead of 50 burgers
         return w
 
@@ -366,6 +368,7 @@ class BurgerEnv:
         del self.bank[:-3000]
         gone = one & ((c[:, 2] < p[:, 2]) | (np.linalg.norm((c - p)[:, :2], axis=1) > .10)); self.gone = np.where(gone & (self.t > 2), (self.gone if self.high is not None and hasattr(self, "gone") else 0) + 1, 0); return self.gone > .4 / DT          # it may slide a bit, it often comes back
 
+    pick_pickle = False                         # and this one when there is a brain that picks up the pickle
     pick_brain = False                          # the switcher turns it on when there is a lettuce brain
     salt_brain = False                          # one brain for the whole bottle, like the ketchup. the switcher turns it on when there is one
     starts_, high = None, None; PULL_IN = True; SALT_FIRST = True          # his tongue in first, and the salt before the ketchup
