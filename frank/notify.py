@@ -6,6 +6,7 @@
   say("recipe", job="sauce", good=5, n=20)  a whole recipe worked 3 times on camera
   say("kitchen", job="ketchup")             a job of the whole burger, lesson 12
   done()                                    3 clean whole burgers, he's finished. python -m frank.notify done
+  done_full()                               3 clean ones with the slices on, says which. python -m frank.notify done_full
   say("flat", job="season", rate=.81)       no better for 2 hours. jobs.py decides that
   say("ask")                                box A stopped on a question and waits for her
   say("trainer") say("camera") say("crash") something stopped
@@ -66,7 +67,7 @@ def clear(*keys):
 WORDS = {1: ("walk", "walking"), 2: ("stay in the kitchen", "staying in the kitchen"), 3: ("find everything", "finding things"),
          4: ("grab things", "grabbing things"), 5: ("open things", "opening things"), 6: ("turn on the stove", "the stove"),
          7: ("use a knife", "the knife"), 8: ("cook a patty", "the patty"), 9: ("toast buns", "the buns"),
-         10: ("do the sauce", "the sauce"), 11: ("stack a burger", "stacking the burger"), 12: ("make a whole burger", "the whole burger"), 13: ("cook calmly", "staying calm")}
+         10: ("do the sauce", "the sauce"), 11: ("stack a burger", "stacking the burger"), 12: ("make a whole burger", "the whole burger"), 13: ("make a burger with everything", "the burger with everything")}
 LINES = {
     "passed": [
         "frank can {can} now. took him {n} tries. proud, i guess.",
@@ -101,6 +102,11 @@ LINES = {
     "done": [
         "frank's done. {good} clean whole burgers in {n} tries. he wants a tip.",
         "{good} clean whole burgers in {n} tries. frank's done. he already forgot how."],
+    "done_full": [
+        "{good} clean burgers with everything on them, {n} tries. frank's done. again.",
+        "frank's done. {good} clean burgers with everything, {n} tries. he wants two tips."],
+    "done_two": [
+        "{good} clean burgers with {what}, {n} tries. no {missing} yet. frank blames it."],
     "ask": [
         "box A has a question for you. frank's stuck until you answer. he's no help."],
     "flat": [
@@ -199,16 +205,17 @@ def _log(text, needs_you, key):
 
 
 # how a text says each job
-JOB_WORDS = dict(season="seasoning", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting", side="the side cheese", season2="the other side", stove="the stove", flip="the flip", cheese="the cheese", buns="the buns", bun_in="putting the buns in", bun_out="taking the buns out", sauce="the sauce", ketchup="the ketchup", mustard="the mustard", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
+JOB_WORDS = dict(season="seasoning", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting", side="the side cheese", season2="the other side", stove="the stove", flip="the flip", cheese="the cheese", buns="the buns", bun_in="putting the buns in", bun_out="taking the buns out", sauce="the sauce", ketchup="the ketchup", mustard="the mustard", lettuce_on="the lettuce", tomato_on="the tomato", pickle_on="the pickle", top_all="the tall top bun", stack="stacking", plate="plating", patty="the whole patty", burger="the whole burger")
 
 
-def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None, called=None, n=None, good=None):
+def say(kind, lesson=None, total=None, rate=None, what=None, detail="", job=None, left=None, since=None, called=None, n=None, good=None, on=None, missing=None):
     """Texts her, once per thing. Returns True if it went out."""
     f = {}
     if lesson in WORDS: f["can"], f["on"] = WORDS[lesson]
     if total and kind == "passed" and (n := lesson_tries(lesson, total)): f["n"] = f"{n:,}"
     if rate is not None: f["pct"] = f"{rate:.0%}"
     if what: f["what"] = what
+    if on: f["what"], f["missing"] = on, missing
     if n: f["n"], f["good"] = f"{n:,}", good
     if job: f["job"] = JOB_WORDS.get(job) or (called if called and len(called.split()) < (7 if kind == "kitchen" else 5) else job.replace("_", " "))      # long names don't fit in 15 words
     if left is not None: f["left"] = f"{left} job" + "s" * (left != 1)
@@ -255,6 +262,18 @@ def done():
     return False
 
 
+def done_full():
+    """The second finish line: 3 clean burgers with the slices on. Looks in the saved runs what's really on all of them. If something is missing the text says so."""
+    from .jobs import patties, slices, SLICES
+    b, on = patties("full"), slices()
+    if not b or not b["t"]: print(f"not yet: {b['clean'] if b else 0} clean ones, he needs 3"); return False
+    if not on: print("not sent: no slice is on all of the clean ones, or a saved run is missing"); return False
+    kind = "done_full" if on == SLICES else "done_two"; missing = " or ".join(s for s in SLICES if s not in on)
+    if say(kind, good=b["clean"], n=b["tries"], on=None if kind == "done_full" else " and ".join(on), missing=missing): return True
+    if kind in told() and time.time() - told()[kind] < 5: clear(kind)      # it didn't get through
+    return False
+
+
 def test():
     with _told() as d: text = line("test", {}, d.setdefault("_used", {}).setdefault("test", []))
     return send(text)
@@ -262,5 +281,5 @@ def test():
 
 if __name__ == "__main__":
     words = " ".join(a for a in sys.argv[1:] if a != "--needs-you")
-    ok = done() if words == "done" else tell(words, "--needs-you" in sys.argv) if words else test()
+    ok = done() if words == "done" else done_full() if words == "done_full" else tell(words, "--needs-you" in sys.argv) if words else test()
     print("sent to telegram" if ok else "not sent" if ready() else "telegram not set up")

@@ -10,7 +10,8 @@ JOBS = ["patty", "bun_in", "bun_out", "ketchup", "mustard", "stack", "plate"]   
 PARTS = {"season", "first", "putdown", "stove", "wait", "flip", "season2", "cheese", "side"}      # the patty's own small jobs. they don't have to pass one by one anymore, the whole patty has to work 3 times
 CLEAN, PLAN = 3, 1798484700      # clean whole patties he needs. tries from before the new kitchen (dec 28, 2:05 pm) were the old recipe with two shakers
 NAMES = dict(season="seasoning the patty", first="walking up and seasoning", putdown="putting the shaker down", wait="waiting while the patty cooks", side="getting the cheese from the side", season2="seasoning the other side", stove="turning the stove on and off", flip="flipping the patty", cheese="putting the cheese on", buns="toasting the buns", bun_in="putting the buns in the pan", bun_out="taking the buns out", sauce="the sauce", ketchup="putting the ketchup on", mustard="putting the mustard on",
-             stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger")
+             stack="stacking the burger", plate="plating the burger", patty="the whole patty, start to finish", burger="the whole burger",
+             lettuce_on="lettuce on the burger", tomato_on="tomato on the burger", pickle_on="pickle on the burger", top_all="top bun on the tall pile")
 WITHIN = {8: ["patty"], 9: ["bun_in", "bun_out"], 10: ["ketchup", "mustard"], 11: ["stack", "plate"]}      # which lesson needs which jobs
 NEXT = dict(ketchup="the sauce", mustard="the sauce", stack="stacking", plate="the plate")      # what he's waiting for while he keeps practising something he passed
 UP, GAP = .05, 600      # points that count as going up, the longest wait between quizzes that still counts as training
@@ -57,7 +58,25 @@ def patties(name="whole"):
 
 def recipes():
     """{lesson: its clean ones on camera}, for the lessons that pass with 3 of them."""
-    return {8: patties(), 9: patties("buns"), 10: patties("sauce"), 11: patties("stack"), 12: patties("burger")}
+    return {8: patties(), 9: patties("buns"), 10: patties("sauce"), 11: patties("stack"), 12: patties("burger"), 13: patties("full")}
+
+
+SLICES = ["lettuce", "tomato", "pickle"]
+
+
+def slices(name="full"):
+    """Which slices are really on every one of the clean burgers, looked up in the saved runs, not in what they were meant to be. None when a run can't be read."""
+    for n in (f"{name}_tries.part", f"{name}_tries.json"):
+        try: good = [x for x in json.loads((RUNS / "jobs" / n).read_text())["tries"] if x.get("good") and not x.get("broken")]
+        except (OSError, ValueError, KeyError): continue
+        try: on = [json.loads((RUNS / f"{x['id']}.json").read_text())["food"][-1]["stack"] for x in good]
+        except (OSError, ValueError, KeyError, IndexError): return None
+        return [s for s in SLICES if on and all(s in o for o in on)]
+
+
+def over(st):
+    """Is he finished with what he's on? Then the trainer is stopped on purpose. Lesson 13 is nyla's second finish line, the burger with everything on it."""
+    return (patties("full" if (st or {}).get("lesson") == 13 else "burger") or {}).get("t")
 
 
 def doubted():
@@ -103,11 +122,11 @@ def look(now=None, recs=None, st=None):
     qs = sorted(qs, key=lambda r: r["t"]); mine = [r for r in qs if r["job"] == job]
     # he did another job in between: he starts again from another brain, often with a harder rule, so his old scores don't compare. start counting when he came back to it
     back = max((r["t"] for r in qs if r["job"] != job), default=0)
-    final = st.get("lesson") == 12      # the burger kitchen. every job there is a new one for him, also the ones he passed before, and what counts is the whole burger
-    if final: mine = [r for r in mine if r.get("lesson") == 12]
+    final = st.get("lesson") in (12, 13)      # the burger kitchen. every job there is a new one for him, also the ones he passed before, and what counts is the whole burger
+    if final: mine = [r for r in mine if r.get("lesson") == st["lesson"]]
     if (final or job not in passed(recs, st)) and job != "patty": mine = [r for r in mine if r["t"] > back]
-    done = {job_of(r): r["t"] for r in recs if r.get("what") == "passed the job" and r.get("lesson") == 12} if final else passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
-    out = dict(job=job, name=nice(job, now_on), final=final, left=0 if final else sum(j not in done for j in JOBS), whole=patties(), recipes=recipes(), burger=patties("burger"), next=None if final else next((NEXT[j] for j in JOBS if j not in done and j in NEXT), None), part=job in PARTS and not final, passed=done, undone=[] if final else [j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
+    done = {job_of(r): r["t"] for r in recs if r.get("what") == "passed the job" and r.get("lesson") == st["lesson"]} if final else passed(recs, st); now_on = recs + [dict(job=job, name=st.get("step_name"))]
+    out = dict(job=job, name=nice(job, now_on), final=final, left=0 if final else sum(j not in done for j in JOBS), whole=patties(), recipes=recipes(), burger=patties("burger"), full=patties("full"), lesson=st["lesson"], over=bool(over(st)), next=None if final else next((NEXT[j] for j in JOBS if j not in done and j in NEXT), None), part=job in PARTS and not final, passed=done, undone=[] if final else [j for j in team() if j not in done], now=None, ago=None, flat=0, step_name=st.get("step_name"), done=job in done)
     if not mine: return out
     last = mine[-1]; out.update(now=last["rate"], step=last.get("step"), step_name=last.get("name"))
     if st.get("step") != last.get("step"): out.update(now=None, step=st.get("step"), step_name=st.get("step_name"))      # a new step with no quiz yet
