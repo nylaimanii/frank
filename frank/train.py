@@ -37,8 +37,8 @@ HOLD = int(os.environ.get("FRANK_HOLD", 10))
 
 # one brain per job (dec 27): {job: the step that is the whole job}. see team.py. runs/team/team.json says which are frozen
 JOB_STEP = {"season": 3, "flip": 5, "cheese": 7, "putdown": 8.2, "wait": 8.3, "stove": 8.7, "first": 8.8, "side": 8.4}
-JOBS_IN = {8: JOB_STEP, 9: {"bun_in": 9.1, "bun_out": 9.2}, 10: {"ketchup": 10.1, "mustard": 10.2}, 12: {"mustard_on": 12.14, "salt": 12.5, "patty_out": 12.09, "top_in": 12.10, "top_out": 12.12, "plate": 12.05}}; JOB_STEP = {**JOB_STEP, **JOBS_IN[9], **JOBS_IN[10], **JOBS_IN[12]}      # which jobs are new in which lesson. the buns also use his stove, waiting and walking brains      # first: seasoning when he has just walked up. the biggest hole in the whole lesson, so it goes before the last one. dec 28: the second side is gone, he seasons one side
-def job_of(step): return {v: k for k, v in JOBS_IN[12].items()}.get(step) if step and step > 12 else "ketchup" if step == 10.1 else "mustard" if step == 10.2 else "bun_in" if step == 9.1 else "bun_out" if step == 9.2 else "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else "first" if step == 8.8 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
+JOBS_IN = {8: JOB_STEP, 9: {"bun_in": 9.1, "bun_out": 9.2}, 10: {"ketchup": 10.1, "mustard": 10.2}, 12: {"mustard_on": 12.14, "salt": 12.5, "patty_out": 12.09, "top_in": 12.10, "top_out": 12.12, "plate": 12.05}, 13: {"top_all": 13.12, "lettuce_on": 13.15, "tomato_on": 13.16, "pickle_on": 13.17}}; JOB_STEP = {**JOB_STEP, **JOBS_IN[9], **JOBS_IN[10], **JOBS_IN[12], **JOBS_IN[13]}      # which jobs are new in which lesson. the buns also use his stove, waiting and walking brains      # first: seasoning when he has just walked up. the biggest hole in the whole lesson, so it goes before the last one. dec 28: the second side is gone, he seasons one side
+def job_of(step): return {v: k for l in (12, 13) for k, v in JOBS_IN[l].items()}.get(step) if step and step > 12 else "ketchup" if step == 10.1 else "mustard" if step == 10.2 else "bun_in" if step == 9.1 else "bun_out" if step == 9.2 else "putdown" if step == 8.2 else "wait" if step == 8.3 else "side" if step == 8.4 else "season2" if step == 8.6 else "stove" if step == 8.7 else "first" if step == 8.8 else None if step is None or step > 7 else "season" if step <= 3 else "flip" if step <= 5 else "cheese"
 def team():
     try: return json.loads((RUNS / "team" / "team.json").read_text())
     except (OSError, ValueError): return {}
@@ -49,14 +49,14 @@ def test(brain, lesson, n=48, seed=12345, step=None, nudge=0.):
     if lesson == 7:                      # three rooms side by side, one per food. if the step is about one food, all three have that one
         p = STEPS[7][step] if step else dict(asks=CHOP, level=None); a = p["asks"]
         with ThreadPoolExecutor(3) as pool: return tuple(np.mean(list(pool.map(lambda k: quiz(brain, lesson, n // 3, seed + (31 * k if len(a) == 1 else 0), a[k % len(a)], p["level"], p.get("near")), range(3))), 0))
-    if lesson == 12 and step: nudge = nudge or .1          # only 28 to 130 different starts there. without a push 200 tries were really 38, each played out five times the same (agent C found it)
+    if lesson >= 12 and step: nudge = nudge or .1          # only 28 to 130 different starts there. without a push 200 tries were really 38, each played out five times the same (agent C found it)
     return quiz(brain, lesson, n, seed, small=STEPS[lesson][step]["level"] if step else None, nudge=nudge)
 
 
 def quiz(brain, lesson, n, seed, food=None, small=None, near=None, nudge=0.):
     """nudge: a little random push on his own muscles in the first .2 s, so no two tries are the same. a big quiz repeats the same starts many times, and without it he does exactly the same thing again"""
     push = np.random.default_rng(seed)
-    env = Env(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food, small=small, near=near, **(dict(threads=4) if lesson == 12 else {}))
+    env = Env(n, lesson, BY_ID[lesson].get("seconds", 10), seed=seed, food=food, small=small, near=near, **(dict(threads=4) if lesson >= 12 else {}))
     if hasattr(brain, "enter"): brain.enter(env)
     ok, done, calm = np.zeros(n, bool), np.zeros(n, bool), []
     for k in range(env.T):
@@ -167,7 +167,7 @@ def main():
         from .grill import GrillEnv; GrillEnv.alone = lesson in JOBS_IN and bool(team())
         if lesson in STEPS and (RUNS / "step.json").exists():
             p = STEPS[lesson][step or max(STEPS[lesson])]; recorder.STEP = p if step else None; plan = dict(small=p["level"], near=p.get("near"), foods=p.get("foods"))
-        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or (6 if lesson == 12 else None), extra=extra, **plan,
+        return Classroom(args.envs, lesson, BY_ID[lesson].get("seconds", 10), seed=lesson, practice=.4, threads=args.threads or (6 if lesson >= 12 else None), extra=extra, **plan,
                          tape=None if args.no_tape else lambda env, n: Tape(env, n, attempts))
 
     def day_one():
@@ -186,7 +186,7 @@ def main():
     if steps and began != lesson: day_one()
     env = classroom()
     H, G, LAM = 24, .98, .95
-    if lesson == 12:          # agent C found this: small wobbles and small learning steps, bigger ones made the stacking worse
+    if lesson >= 12:          # agent C found this: small wobbles and small learning steps, bigger ones made the stacking worse
         with torch.no_grad(): brain.logstd.clamp_(max=-2.1); brain.logstd[14] = -1.2
         for g_ in opt.param_groups: g_["lr"] = float(os.environ.get("FRANK_LR", 1e-4))
     if steps == 0:
@@ -277,7 +277,7 @@ def main():
                 elif not job and r >= PASS_STEP and test(brain, lesson, QUIZ, 777, step)[0] >= PASS_STEP:
                     shutil.copy(SAVE, RUNS / f"brain_L{lesson}_step{step}_passed.pt"); note("passed the step", rate=round(float(r), 3), name=STEPS[lesson][step]["name"]); low = 0; status(rate=whole, calm=c, step=next_step(lesson, step), step_name=STEPS[lesson][next_step(lesson, step)]["name"], step_rate=None)
                     (RUNS / "step.json").write_text(json.dumps(dict(lesson=lesson, step=next_step(lesson, step)))); step, last = read_step(), None; env = classroom()
-                if it % 180 or lesson == 12: continue          # whole burgers take four minutes each. those get counted next to the training, not in it
+                if it % 180 or lesson >= 12: continue          # whole burgers take four minutes each. those get counted next to the training, not in it
             who = brain
             if lesson in JOBS_IN and team():       # the whole lesson is done by all his brains together, the one he's training included
                 from .team import Team

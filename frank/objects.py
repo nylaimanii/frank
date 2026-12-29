@@ -98,6 +98,7 @@ def scene(names, cut=(), edge=False, places=None, gone=()):
     # his tongue already pulled from 2 mm away, and nothing pushes back there yet. the cheese only weighs 20 g: it jumped at him at 3.7 m/s, 18 mm in one step,
     # right through the tongue, and then it hung on it like on a skewer. now the tongue only pulls the cheese when it really touches it
     slices = [p for n in loose if n in cut for p in C.pieces(n)] if "board" not in names else []          # loose slices weigh 5 to 26 g. not at the board, he learned to cut with it like this
+    slices += [n for n in names if n in C.PIECES and n not in gone]          # one slice alone, lesson 13
     for food in ("cheese", "bottom", "top", *slices):          # the bun halves are light too, and once his tongue went right through one (agent E saw it)
         if food in names or food in slices: x = x.replace("</contact>", f'<pair geom1="tongue_tip" geom2="{food}" condim="6" friction="2 2 .02 .015 .015" solref=".01 1" solimp=".95 .999 .002" margin=".002" gap="0"/></contact>', 1)
     return x
@@ -132,7 +133,8 @@ class Rules:
     def __init__(self, m):
         self.m, self.at = m, Index(m); self.name = [m.body(i).name for i in range(m.nbody)]
         frog = m.body("frank").id; self.his = np.array([self._under(b, frog) for b in range(m.nbody)])
-        self.loose = {m.body(n).id: n for n in self.at.free}; self.tip = m.body("tongue_tip").id
+        there = lambda b: any(m.geom_contype[g] or m.geom_conaffinity[g] for g in range(m.ngeom) if m.geom_bodyid[g] == b)          # what left the kitchen only keeps its numbers, it can't float
+        self.loose = {m.body(n).id: n for n in self.at.free if there(m.body(n).id)}; self.tip = m.body("tongue_tip").id
         self.owner = np.array([next((r for r in self.loose if self._under(b, r)), b) for b in range(m.nbody)])     # a bottle's soft side is the bottle
         self.broken = {}; self.worst = {}
 

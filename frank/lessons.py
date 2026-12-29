@@ -17,7 +17,8 @@ LESSONS = [
     dict(id=10, key="sauce", title="the sauce", ready=True, pass_at=0.80, goal=9, seconds=60),     # ketchup on the bottom half, mustard on the top half. he shakes a bottle like the salt
     dict(id=11, key="stack", title="stack and plate", ready=False),     # not a lesson of its own anymore: he learns it inside the whole burger, with real starts
     dict(id=12, key="full", title="the whole burger", ready=True, pass_at=0.80, goal=9, seconds=240),         # only passes if every step is done and it ends up on the plate
-    dict(id=13, key="expert", title="chef frank", ready=False),       # full burger, calm score 90+
+    dict(id=13, key="full_all", title="the burger with everything", ready=True, pass_at=0.80, goal=9, seconds=330),         # lettuce, tomato and pickle too. the slices are already cut, he learned that in lesson 7
+    dict(id=14, key="expert", title="chef frank", ready=False),       # full burger, calm score 90+
 ]
 BY_ID = {l["id"]: l for l in LESSONS}
 
@@ -57,7 +58,10 @@ STEPS = {7: {
     12: {k: dict(name=n, does=d, level=k if k < 13 else None) for k, n, d in [          # from where the job before really ended, in the one big kitchen. see burger.py
         (12.05, "bottom bun onto the plate", "toasted and turned over, he lifts it out of the pan and lays it on the plate"), (12.5, "salt on the patty", "he gets the shaker, shakes enough on and puts it down, all with one brain"), (12.14, "mustard on the cheese", "the finished pile stands on the plate, and he shakes mustard on the cheese"), (12.09, "patty onto the bun", "he lifts the patty with the melted cheese on it onto the bottom bun"),
         (12.10, "top bun into the pan", "he gets the top bun while the rest of the burger is on the plate"), (12.12, "top bun onto the burger", "toasted, he lays it on top of everything"),
-        (13, "the whole burger", "all of it in one take")]}}
+        (13, "the whole burger", "all of it in one take")]},
+    13: {k: dict(name=n, does=d, level=k if k < 14 else None) for k, n, d in [
+        (13.12, "top bun on the tall pile", "he lays the top bun on the burger with lettuce, tomato and pickle"), (13.15, "lettuce on", "he lays a real slice of lettuce on the cheese"),
+        (13.16, "tomato on", "a real slice of tomato on the lettuce"), (13.17, "pickle on", "a real slice of pickle next to the tomato"), (14, "the burger with everything", "all of it in one take")]}}
 PASS_STEP = .80
 
 

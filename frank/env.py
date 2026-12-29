@@ -677,7 +677,7 @@ def Env(n, lesson, *a, **k):
     from .buns import BunEnv
     from .sauce import SauceEnv
     from .burger import BurgerEnv
-    return {8: GrillEnv, 9: BunEnv, 10: SauceEnv, 12: BurgerEnv}.get(lesson, FrankEnv)(n, lesson, *a, **k)
+    return {8: GrillEnv, 9: BunEnv, 10: SauceEnv, 12: BurgerEnv, 13: BurgerEnv}.get(lesson, FrankEnv)(n, lesson, *a, **k)
 
 
 KNIFE_AGAIN = dict(lettuce=1.8, pickle=1.2, tomato=1)      # reviewing the knife means all three foods. it was only tomato before

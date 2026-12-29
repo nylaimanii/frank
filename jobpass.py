@@ -6,6 +6,8 @@
   python jobpass.py buns            the same for both bun halves, toasted and out of the pan
   python jobpass.py burger          the whole burger, each one in one take: records until 3 are clean and then stops, every fail is kept and counted
   python jobpass.py burger --more   it got interrupted: go on after the last try that was counted, with the same brains
+  python jobpass.py full            the burger with lettuce, tomato and pickle: the same, with its own count (full_tries.json), the first burgers stay as they are. the slices start already cut, he learned the cutting in its own lesson
+  python jobpass.py full --no-pickle        only lettuce and tomato on it. every file and the count say so
   python jobpass.py --todo          jobs with a frozen brain that aren't on the page yet
 
 That brain does its job by itself, from the same starts as its quiz. Nothing is thrown away: flip_tries.json has all 20, the bad ones too.
@@ -17,11 +19,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 RUNS = Path(os.environ.get("FRANK_RUNS", ROOT / "runs"))
 TEAM, OUT = RUNS / "team", RUNS / "jobs"
-STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8), "bun_in": (9, 9.1), "bun_out": (9, 9.2), "ketchup": (10, 10.1), "mustard": (10, 10.2), "stack_job": (11, 11.1), "plate": (12, 12.05), "patty_out": (12, 12.09), "top_in": (12, 12.10), "top_out": (12, 12.12), "mustard_on": (12, 12.14), "salt": (12, 12.5)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
-WHOLES = {"whole": (8, "the whole patty"), "buns": (9, "both buns"), "sauce": (10, "the sauce"), "stack": (11, "stacking and the plate"), "burger": (12, "the whole burger")}      # start to finish, all his brains taking turns
+STEP = {"season": (8, 3), "flip": (8, 5), "cheese": (8, 7), "putdown": (8, 8.2), "wait": (8, 8.3), "side": (8, 8.4), "season2": (8, 8.6), "stove": (8, 8.7), "first": (8, 8.8), "bun_in": (9, 9.1), "bun_out": (9, 9.2), "ketchup": (10, 10.1), "mustard": (10, 10.2), "stack_job": (11, 11.1), "plate": (12, 12.05), "patty_out": (12, 12.09), "top_in": (12, 12.10), "top_out": (12, 12.12), "mustard_on": (12, 12.14), "salt": (12, 12.5), "lettuce_on": (13, 13.15), "tomato_on": (13, 13.16), "pickle_on": (13, 13.17), "top_all": (13, 13.12)}      # the lesson and the step that is the whole job, like JOB_STEP in frank/train.py. new jobs go in here
+WHOLES = {"whole": (8, "the whole patty"), "buns": (9, "both buns"), "sauce": (10, "the sauce"), "stack": (11, "stacking and the plate"), "burger": (12, "the whole burger"), "full": (13, "the burger with everything")}      # start to finish, all his brains taking turns
 FILES = {"stack": "stack_job"}      # stack is a job and also a whole recipe. the job by itself gets its own files, stack_tries.json is the recipe
-UNTIL = {"burger": 1}               # nyla's finish line: stop at the third clean one. the others go on to at least 20
+UNTIL = {"burger": 1, "full": 1}               # nyla's finish line: stop at the third clean one. the others go on to at least 20
 N, SEED, ENV = 20, 5000, None
+if "--no-pickle" in sys.argv: os.environ["FRANK_PICKLE"] = "0"      # before frank/burger.py is loaded, and the recording workers get it from here too
+PICKLE = os.environ.get("FRANK_PICKLE") != "0"
 
 
 def one(a):
@@ -43,7 +47,7 @@ def one(a):
         e.step = step_; return e
     recorder.Env = watched
     run = recorder.play(brain, lesson, BY_ID[lesson].get("seconds", 10), SEED + k)
-    m = recorder._meta(run, lesson, 0, 0, WHOLES[job][1] + ", a different brain for every job" if whole else "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update({} if whole else dict(step=STEPS[lesson][step]["name"])); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=sha(file), seed=SEED + k)
+    m = recorder._meta(run, lesson, 0, 0, WHOLES[job][1] + (", lettuce and tomato, no pickle yet" if job == "full" and not PICKLE else "") + ", a different brain for every job" if whole else "the brain for this job, by itself", f"jobs/{job}_{k:02d}"); m.update({} if whole else dict(step=STEPS[lesson][step]["name"])); m.update(job=job, good=seen["good"], broken=seen["w"].found, brain=sha(file), seed=SEED + k)
     if whole: m["stove"] = seen["knob"].log if seen["knob"] else []
     if job == "wait": m["patty_up"], m["patty_moved"] = patty_moved(run, m["events"][-1]["t"])
     recorder._write(f"jobs/{job}_{k:02d}", m, run); return m
@@ -77,7 +81,9 @@ def whole(job="whole", good=3, least=N, most=1000, again=False, more=False):
     if again and log.exists(): keep_old(job)
     import subprocess; part, mine, t = log.with_suffix(".part"), OUT / f"{job}_team", time.time(); code = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()      # the same brains do something else when his senses change, so a try can only be done over with this code
     assert not log.exists(), "already recorded"; ms, again = [], []
-    if more: old = json.loads(part.read_text()); ms, again, team = old["tries"], old["repeats"], old["team"]; codes = old.get("codes", [old["code"]]) + ([code] if code != old["code"] else [])
+    if more:
+        old = json.loads(part.read_text()); assert old.get("pickle", True) == PICKLE, "those tries were recorded " + ("with" if old.get("pickle", True) else "without") + " a pickle, the same again please"
+        ms, again, team = old["tries"], old["repeats"], old["team"]; codes = old.get("codes", [old["code"]]) + ([code] if code != old["code"] else [])
     else:
         assert not part.exists(), "it was interrupted. go on with --more, the tries so far count"
         mine.mkdir(parents=True); team = json.loads((TEAM / "team.json").read_text()); codes = [code]
@@ -86,9 +92,9 @@ def whole(job="whole", good=3, least=N, most=1000, again=False, more=False):
         import shutil; shutil.copytree(ROOT / "frank", mine / "code" / "frank", ignore=shutil.ignore_patterns("__pycache__")); dirty = subprocess.run(["git", "status", "--porcelain", "frank"], cwd=ROOT, capture_output=True, text=True).stdout.strip(); (mine / "code" / "commit.txt").write_text(code + (" and these weren't committed yet:\n" + dirty if dirty else "") + "\n")
     if (mine / "code").exists(): sys.path.insert(0, str(mine / "code")); os.environ["FRANK_RUNS"] = str(RUNS); codes = [(mine / "code" / "commit.txt").read_text().strip()]; code = codes[0]      # his own copy of the code too: he can go on training and changing, and all these tries are still the same frank. --more uses the same copy
     first = len(ms) + len(again) + 1
-    with mp.get_context("spawn").Pool(3 if job == "burger" else 2) as pool:          # not more, he's practising
+    with mp.get_context("spawn").Pool(6 if job == "full" else 3 if job == "burger" else 2) as pool:          # not more, he's practising
         for m in pool.imap(one, [(job, k, str(mine)) for k in range(first, most + 1)]):          # in order, so the count is honest
-            (again if any(m["events"] == x["events"] and same(m["id"], x["id"]) for x in ms) else ms).append(m); tmp = log.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(job=job, code=code, codes=codes, team=team, tries=ms, repeats=again), indent=1)); tmp.replace(part)
+            (again if any(m["events"] == x["events"] and same(m["id"], x["id"]) for x in ms) else ms).append(m); tmp = log.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(job=job, code=code, codes=codes, team=team, tries=ms, repeats=again, **({} if PICKLE else dict(pickle=False))), indent=1)); tmp.replace(part)
             print(m["id"], "DID IT" if m["good"] else "didn't", m["end"], m["events"][-1]["t"], [(e.get("what"), e["t"]) for e in m["events"] if e["type"] == "reached"], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", "stove on by", [(x["t"], x["by"]) for x in m["stove"] if x["on"]], flush=True)
             if sum(x["good"] and not x["broken"] for x in ms) >= good and len(ms) >= UNTIL.get(job, least): break
         pool.terminate()
@@ -133,7 +139,7 @@ def main():
     ms, again, k = [], [], 0
     while len(ms) < N and k < 3 * N:      # until there are 20 different ones. a repeat never counts, good or bad
         k += 1; m = one((job, k, str(mine))); (again if any(same(m["id"], x["id"]) for x in ms) else ms).append(m)
-    log.write_text(json.dumps(dict(job=job, team=x, tries=ms, repeats=again), indent=1))
+    log.write_text(json.dumps(dict(job=job, team=x, tries=ms, repeats=again, **({} if PICKLE else dict(pickle=False))), indent=1))
     for m in ms: print(m["id"], "did it" if m["good"] else "didn't", "end", m["end"], [(e["type"], e["t"]) for e in m["events"]], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", f"PATTY up {m['patty_up']} cm, moved {m['patty_moved']} cm" if "patty_up" in m else "", flush=True)
     print(f"{sum(m['good'] for m in ms)} of {len(ms)} different tries, {len(again)} repeats left out, {sum(m['good'] and not m['broken'] for m in ms)} with nothing broken, {time.time() - t:.0f} s")
 

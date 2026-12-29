@@ -368,6 +368,32 @@ class Burger(unittest.TestCase):
                 np.testing.assert_allclose(x.obs()[0], seen[k][0][i], atol=1e-5, err_msg=f"{p} {k}"); np.testing.assert_allclose(x.s[0], seen[k][1][i], atol=1e-9); x.step(acts[k][i:i + 1])
             for q in KEEP: np.testing.assert_allclose(getattr(x.fd, q)[0], getattr(e.fd, q)[i], atol=1e-9, err_msg=f"{p} {q}")
 
+    def test_full(self):
+        """lesson 13: lettuce, tomato, the pickle beside it, then the top half. in this order, from what's in front of him, and the finished burger reads right"""
+        from frank.burger import BurgerEnv, C as food, PAN, HALF, UP, DOWN, PLATE, SLICES, THINGS, PARTS, STOP
+        for l, k in ((12, -.34), (13, -.36)): x = BurgerEnv(4, l, 5, seed=2); self.assertLess(np.abs(x.real("ketchup")[:, 0] - k).max(), .011)          # lesson 12 keeps its own places
+        self.assertEqual(BurgerEnv(1, 12, 5).all, THINGS); e = BurgerEnv(1, 13, 20, seed=1); f = e.fd; job = lambda: e.next()[0]; self.assertEqual(e.all, THINGS + SLICES); self.assertEqual(e.lost()[0], "")
+        def put(n, xy, z, q=UP): a = 23 + 7 * e.all.index(n); e.s[0, a:a + 2] = xy; e.s[0, a + 2] = z + HALF[n]; e.s[0, a + 3:a + 7] = q
+        def on(n, dx=0, dy=0, dz=0, q=UP): g = e.spot(n)[0]; put(n, (g[0] + dx, g[1] + dy), g[2] - HALF[n] + dz, q)
+        z = food.PLATE[2]; f.stove[:] = True; f.toast[:] = .8; f.season[0, 1] = .8; f.patty[:] = .9; f.melt[:] = .8; f.sauced[0, 0] = True
+        put("bottom", PLATE, z); put("patty", PLATE, z + .024, DOWN); put("cheese", PLATE, z + .052); self.assertEqual(job(), "mustard"); f.sauced[0, 1] = True
+        self.assertEqual(job(), "lettuce"); on("lettuce_1", dx=.04); self.assertEqual(job(), "lettuce"); on("lettuce_1", q=DOWN); self.assertEqual(job(), "tomato")          # both sides of a slice are the same
+        on("tomato_2"); self.assertEqual(job(), "pickle"); on("pickle_2", dy=.072, dz=.0126); self.assertEqual(job(), "pickle"); on("pickle_2"); self.assertEqual(job(), "top in")          # on top of the tomato it doesn't count
+        put("top", PAN[:2], PAN[2]); self.assertEqual(job(), "top out"); on("top"); self.assertEqual(job(), STOP); self.assertTrue(e.burger()[0]); keep = e.s.copy()
+        st = food.read_stack({m: (p[0], q[0]) for m, (p, q) in e.pose().items()}, {k: v[0] for k, v in f.cuts.items()}, f.sauce[0]); self.assertEqual(set(st[0]), {"bottom", "ketchup", "patty", "cheese", "lettuce", "tomato", "pickles", "mustard", "top"}); self.assertTrue(st[3])
+        on("top", q=DOWN); self.assertFalse(e.burger()[0]); e.s[:] = keep; put("pickle_2", (-.88, .72), food.TOP); self.assertFalse(e.burger()[0]); put("tomato_2", (0., -.5), 0); self.assertEqual(e.lost()[0], "tomato_2 on the floor")
+        for n in SLICES: self.assertIn(n, [e.m.geom(int(g)).name for g in e.m.pair_geom2])          # his tongue feels them the firm way
+
+    def test_no_pickle(self):
+        """lettuce and tomato only, its own setting. the burger says what's really on it"""
+        from frank.burger import BurgerEnv, C as food, PAN, UP, DOWN, PLATE, HALF, STOP
+        self.assertTrue(BurgerEnv(1, 13, 5).pickle); e = BurgerEnv(1, 13, 20, seed=1, pickle=False); f = e.fd; job = lambda: e.next()[0]; g = e.m.geom("pickle_2"); self.assertEqual((int(g.contype[0]), int(g.conaffinity[0])), (0, 0)); self.assertNotIn("pickle", e.views); self.assertNotIn(g.id, [int(x) for x in e.m.pair_geom2])          # his tongue can't feel it either
+        def put(n, xy, z, q=UP): a = 23 + 7 * e.all.index(n); e.s[0, a:a + 2] = xy; e.s[0, a + 2] = z + HALF[n]; e.s[0, a + 3:a + 7] = q
+        z = food.PLATE[2]; f.stove[:] = True; f.toast[:] = .8; f.season[0, 1] = .8; f.patty[:] = .9; f.melt[:] = .8; f.sauced[:] = True; put("bottom", PLATE, z); put("patty", PLATE, z + .024, DOWN); put("cheese", PLATE, z + .052); self.assertEqual(job(), "lettuce")
+        for n, then in (("lettuce_1", "tomato"), ("tomato_2", "top in")): p = e.spot(n)[0]; self.assertAlmostEqual(p[1], PLATE[1]); put(n, p[:2], p[2] - HALF[n]); self.assertEqual(job(), then)
+        put("top", PAN[:2], PAN[2]); self.assertEqual(job(), "top out"); p = e.spot("top")[0]; put("top", p[:2], p[2] - HALF["top"]); self.assertEqual(job(), STOP); self.assertTrue(e.burger()[0])
+        st = food.read_stack({m: (p[0], q[0]) for m, (p, q) in e.pose().items()}, {k: v[0] for k, v in f.cuts.items()}, f.sauce[0])[0]; self.assertNotIn("pickles", st); self.assertIn("tomato", st); put("pickle_2", (0., -.5), 0); self.assertEqual(e.lost()[0], "")
+
     def test_mustard(self):
         """only what lands on the cheese counts, and the cheese takes it along"""
         from frank.cooking import Food, GRID

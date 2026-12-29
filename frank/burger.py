@@ -5,6 +5,7 @@ Each job has a view: one of the rooms he learned in, with the four things that j
 
     e.part     which part of the burger, a number, see PARTS
     e.who()    the name of the brain whose moment it is, for every frog. the planner knows what's next, the brains only get their 121 senses"""
+import os
 import numpy as np
 from . import cooking as C, objects, buns as B, sauce as Q, stack as K
 from .cooking import ITEMS, PAN
@@ -13,16 +14,20 @@ from .grill import GrillEnv, CALM, SEASONED
 
 PLATE = (-.01, .78)                               # just left of the stove, 36 cm from the pan
 THINGS = ["salt", "ketchup", "mustard", "bottom", "patty", "cheese", "top"]
-HALF = {n: ITEMS[n]["size"][-1] for n in THINGS}
-START = dict(salt=(-.20, .72), ketchup=(-.34, .72), mustard=(-.46, .72), bottom=(.60, .72), patty=(.735, .72), cheese=(.87, .72), top=(1.06, .72))       # right of the pan: what he needs first lies closest, or it's in his way
+SLICES = ["lettuce_1", "tomato_2", "pickle_2"]          # lesson 13: one real slice of each, the middle ones he cuts in lesson 7. they come last, so everything before them keeps its place in the state
+for _n in SLICES: _k, _i = C.PIECES[_n]; ITEMS[_n] = C._i("cylinder", C.CUTS[_k][_i][:2], C.CUTS[_k][_i][2], (0., 0, 1))
+HALF = {n: ITEMS[n]["size"][-1] - (.0007 if n in SLICES else 0) for n in THINGS + SLICES}          # a slice is a hair thinner, see items_xml
+START = dict(salt=(-.20, .72), ketchup=(-.34, .72), mustard=(-.46, .72), bottom=(.60, .72), patty=(.735, .72), cheese=(.87, .72), top=(1.06, .72), tomato_2=(-.275, .82), pickle_2=(-.355, .83), lettuce_1=(-.45, .84))       # right of the pan: what he needs first lies closest, or it's in his way
+FULL_START = dict(ketchup=(-.36, .70), mustard=(-.47, .70))          # lesson 13: the slices lie in a second row behind the bottles, 27 to 44 cm from the plate. in front of or between the bottles the ketchup swung through them in 81 of 150 tries, behind them something gets pushed in 20 of 120. the used bottles in front may fall over
 SALT_BACK = .14                                  # he takes the shaker from the left, where it isn't in the way of the buns, and puts it down right beside the pan. taking it 55 cm back worked in 15%, this in 45%, and the patty burnt meanwhile
 DOWN, UP = (0., 1, 0, 0), (1., 0, 0, 0)          # turned over, or not
 HOW = dict(bottom=DOWN)                           # both halves start cut side down
-PARTS = ["stove", "bottom in", "wait bottom", "turn bottom", "bottom out", "ketchup", "patty in", "patty", "patty out", "top in", "wait top", "top out", "over", "mustard"]          # mustard: after the patty, before the top half. it came last, so the other numbers stay the same
+PARTS = ["stove", "bottom in", "wait bottom", "turn bottom", "bottom out", "ketchup", "patty in", "patty", "patty out", "top in", "wait top", "top out", "over", "mustard", "lettuce", "tomato", "pickle"]          # mustard: after the patty, before the top half. it came last, so the other numbers stay the same
 STOP = "over"                                # as far as this room goes for now
-HOLD = {"bottom in", "turn bottom", "bottom out", "ketchup", "patty in", "patty out", "mustard", "top in", "top out"}      # he finishes these before the plan is looked at again
+HOLD = {"bottom in", "turn bottom", "bottom out", "ketchup", "patty in", "patty out", "mustard", "top in", "top out", "lettuce", "tomato", "pickle"}      # he finishes these before the plan is looked at again
 SMALL = {round(12 + (k + 1) / 100, 2): p for k, p in enumerate(PARTS)}          # one part only, from where the part before it really ended: 12.01 stove, 12.02 bottom in, ... 12.05 bottom out, 12.06 ketchup, 12.07 patty in
-SALT = 12.5; SMALL[SALT] = "patty"             # only the seasoning: get the shaker, enough on it, put it down
+SMALL.update({round(k + 1, 2): p for k, p in SMALL.items()})          # lesson 13, everything on it: the same parts in the bigger kitchen. 13.15 lettuce, 13.16 tomato, 13.17 pickle, 13.10 and 13.12 the top half
+SALT = 12.5; SMALL[SALT] = SMALL[13.5] = "patty"             # only the seasoning: get the shaker, enough on it, put it down
 AGAIN = 20 / DT                                   # after this long on one of them the plan is looked at again
 
 
@@ -49,6 +54,7 @@ class View:
     SLOTS = ()                                    # which real things are in its four places. None: that one isn't there
     def see(self, s):
         """the real kitchen, as this room knows it"""
+        NQ, THINGS = self.room.nq, self.room.all
         o = np.zeros((len(s), 1 + 50 + 45 + 1)); o[:, :23] = s[:, :23]; o[:, 51:72] = s[:, 1 + NQ:1 + NQ + 21]; o[:, -1] = s[:, -1]
         for k, n in enumerate(self.SLOTS):
             if n is None: o[:, 23 + 7 * k:30 + 7 * k] = GrillEnv.GONE; continue
@@ -126,7 +132,7 @@ class Sauce(View, Q.SauceEnv):
         p = super().loose(k)
         if k == 2 and self.W: p = self.real(3).copy(); t = C._up(p[:, 3:]) < 0; a, b, c, d = p[t, 3:].T; p[t, 3:] = np.stack([-b, a, d, -c], 1); p[:, 2] += HALF["cheese"] - HALF["top"]          # the cheese is the same on both sides, and its top is where the bun's top was
         return p
-    def spots(self): return np.tile([*START[Q.BOTTLES[self.W]], C.TOP + Q.H], (self.n, 1))
+    def spots(self): return np.tile([*self.room.START[Q.BOTTLES[self.W]], C.TOP + Q.H], (self.n, 1))
     flat_ = False
     def see_more(self): self.flat_ = True; o = super().see_more(); self.flat_ = False; return o
     def carry(self):
@@ -137,7 +143,7 @@ class Sauce(View, Q.SauceEnv):
         return np.c_[c, np.maximum(self.real(3)[:, 2] + HALF["cheese"] + .015 - low, 0) * np.clip((.30 - np.linalg.norm(c, axis=1)) / .1, 0, 1) * (self.held > 0)]
     def put_away(self, k):
         p = self.real(k); up = p[:, 2] - C.TOP
-        return (p[:, 1] > .66) & (p[:, 1] < Q.REACH_Y) & (up > 0) & (up < Q.H + .012) & (np.linalg.norm(p[:, :2] - PLATE, axis=1) > .14) & (np.abs(p[:, 0] - START[Q.BOTTLES[k]][0]) < .30) & (np.linalg.norm((p - self.real(1 - k))[:, :2], axis=1) > .07)
+        return (p[:, 1] > .66) & (p[:, 1] < Q.REACH_Y) & (up > 0) & (up < Q.H + .012) & (np.linalg.norm(p[:, :2] - PLATE, axis=1) > .14) & (np.abs(p[:, 0] - self.room.START[Q.BOTTLES[k]][0]) < .30) & (np.linalg.norm((p - self.real(1 - k))[:, :2], axis=1) > .07)
     def new_target(self, i): self.small, keep = 10.1, self.small; super().new_target(i); self.small = keep
     def after(self, hit, r): end = Move.after(self, hit, r); self.look_there(); return end          # enough on it: he looks at where the bottle goes
     def done(self): return (self.fd.sauce[:, self.W] >= SEASONED) & (self.lies >= CALM) & (self.room.piled() if self.W else self.room.there("bottom"))          # and what it's for is still in one piece. without that, mustard on a cheese he had knocked off counted in 39 of 110 (agent C found it)
@@ -166,33 +172,54 @@ class Pile(View, K.StackEnv):
     def done(self): return self.on_(self.W) & (self.lies >= CALM)
 
 
+class Layer(Pile):
+    """lesson 13: a slice onto the pile, or the top half onto the taller pile. he sees it as the top half's job, the same places, the same rule that it comes in from above"""
+    def __init__(self, n, x, **k): self.X = x; self.LOOSE = self.SLOTS = ["patty", "cheese", "bottom", x]; super().__init__(n, 2, **k)
+    def flat(self, k): u = super().flat(k); return np.abs(u) if k == 3 and self.X in SLICES else u          # a slice is the same on both sides
+    def part(self):
+        p = self.real(3)
+        if self.X in SLICES: p = p.copy(); t = C._up(p[:, 3:]) < 0; a, b, c, d = p[t, 3:].T; p[t, 3:] = np.stack([-b, a, d, -c], 1)
+        return p
+    def goal_z(self): return self.room.spot(self.X)
+    def carry(self):
+        """come in from above, and the lowest edge counts, not the middle (agent C found it, top half 54 to 71%). held at an angle the edge hangs centimeters lower and pushes the pickle off the taller pile, 90 of 100 tries"""
+        keep = self.flat_; self.flat_ = True; c = super().carry(); self.flat_ = keep
+        if keep: return c
+        R = C.CUTS[C.PIECES[self.X][0]][C.PIECES[self.X][1]][0] if self.X in SLICES else .064; u = np.clip(self.flat(3), -1, 1); d = np.linalg.norm(c, axis=1)
+        hang = HALF[self.X] * (np.abs(u) - 1) + R * np.sqrt(1 - u ** 2)
+        return np.c_[c, np.maximum(self.goal_z()[:, 2] + .015 - self.part()[:, 2] + hang, 0) * np.clip((.30 - d) / .1, 0, 1) * np.clip((d - .015) / .02, 0, 1)]
+    def on_(self, w): return self.room.laid(self.X) if w == 2 else self.room.piled()
+    def done(self): return self.room.laid(self.X) & self.room.piled() & (self.lies >= CALM)
+
+
 class BurgerEnv:
     """steps like every other room: obs(), step(), reset(), good(). fd is the food of the kitchen"""
-    def __init__(self, n=1, lesson=12, seconds=240, seed=0, threads=None, film=False, practice=0., small=None, **k):
+    def __init__(self, n=1, lesson=12, seconds=240, seed=0, threads=None, film=False, practice=0., small=None, pickle=None, **k):
         from mujoco import rollout; import mujoco
-        plate_at(*PLATE); self.n, self.lesson, self.film, self.small, self.practice = n, lesson, film, small, practice; self.only = SMALL[round(small, 2)] if small else None
-        self.T = int((seconds if not self.only else 90 if self.only == "patty" and small != SALT else 30) / DT)          # one part alone has its own time
+        plate_at(*PLATE); self.n, self.lesson, self.film, self.small, self.practice = n, lesson, film, small, practice; self.only = SMALL[round(small, 2)] if small else None; self.full = lesson == 13; START = self.START = {**globals()["START"], **FULL_START} if self.full else globals()["START"]; THINGS = self.all = globals()["THINGS"] + SLICES * self.full; self.pickle = self.PICKLE if pickle is None else pickle; self.slices = SLICES if self.pickle else SLICES[:2]
+        self.T = int((seconds if not self.only else 90 if self.only == "patty" and small not in (SALT, 13.5) else 30) / DT)          # one part alone has its own time
         self.rng = np.random.default_rng(seed)
-        self.m = objects.build(["stove", "plate"] + THINGS, edge=film, places={t: ((*START[t], C.TOP + HALF[t] + on_stove(START[t][0])), HOW.get(t, UP)) for t in THINGS})
-        self.m4 = objects.build(["stove", "salt", "pepper", "patty", "cheese"], gone=["pepper"]); self.nq, self.nv = NQ, NV; assert (self.m.nq, self.m.nv) == (NQ, NV)
+        self.m = objects.build(["stove", "plate"] + THINGS, edge=film, places={t: ((*START[t], C.TOP + HALF[t] + on_stove(START[t][0])), HOW.get(t, UP)) for t in THINGS}, gone=[] if self.pickle or not self.full else ["pickle_2"])
+        self.m4 = objects.build(["stove", "salt", "pepper", "patty", "cheese"], gone=["pepper"]); self.nq, self.nv = self.m.nq, self.m.nv; assert (self.nq, self.nv) == (22 + 7 * len(THINGS), 21 + 6 * len(THINGS))
         nt = threads or 1; self.ds = [mujoco.MjData(self.m) for _ in range(nt)]; self.ro = rollout.Rollout(nthread=nt); ns = mujoco.mj_stateSize(self.m, mujoco.mjtState.mjSTATE_FULLPHYSICS)
         self.s = np.zeros((n, ns)); self.frames = np.zeros((n, 8, ns)); self.fd = C.Food(n); self.fd.sauce_on = ["bottom", "cheese"]; self.on = np.full(n, "", object); self.t = np.zeros(n, int); self.since = np.zeros(n, int); self.lit_for = np.zeros(n, int); self.tries = np.zeros(n, int); self.why = np.full(n, "", object); self.a = np.zeros((n, ACT))
         def view(cls, name, *a, **k): v = cls.__new__(cls); v.room, v.name = self, name; v.__init__(n, *a, seed=seed, threads=1, **k); v.ro = Roll(self, v); v.fd = OwnSeason(self.fd) if cls is Sauce else self.fd; return v
         make = {"stove": (Move, "bottom", 0, 0), "bottom in": (Move, "bottom", 0, 4), "wait bottom": (Move, "bottom", 0, 5), "turn bottom": (Turn, "bottom"), "bottom out": (Move, "bottom", 1, 4),
                 "ketchup": (Sauce, 0, 10, 60), "mustard": (Sauce, 1, 10, 60), "patty in": (Move, "patty", 0, 4), "patty": (Patty, 8, 60), "patty out": (Pile, 1), "top in": (Move, "top", 0, 4), "wait top": (Move, "top", 0, 5), "top out": (Pile, 2)}
+        if self.full: make.update({"lettuce": (Layer, "lettuce_1"), "tomato": (Layer, "tomato_2"), "pickle": (Layer, "pickle_2"), "top out": (Layer, "top")}); [make.pop("pickle") for _ in range(not self.pickle)]
         self.views = {p: view(c, p, *a) for p, (c, *a) in make.items() if self.only in (None, p)}
         self.food, self.hinges, self.things, self.long, self.cutting = list(THINGS), ["knob"], ["knob"] + THINGS, True, None; self.target = np.zeros((n, 2)); self.item = np.zeros(n, int); self.bonus = np.full(n, 25.); self.got = np.zeros(n, int); self.calm = np.ones(n); self.held = np.zeros(n); self.win = np.zeros(n, bool); self.level = np.full(n, float(small or 13))
         self.reset(np.arange(n))
 
     # ---- where things are
     @property
-    def qpos(self): return self.s[:, 1:1 + NQ]
+    def qpos(self): return self.s[:, 1:1 + self.nq]
     @property
-    def qvel(self): return self.s[:, 1 + NQ:1 + NQ + NV]
+    def qvel(self): return self.s[:, 1 + self.nq:1 + self.nq + self.nv]
     @property
     def part(self): return np.array([PARTS.index(p) for p in self.on])
-    def real(self, n): a = 22 + 7 * THINGS.index(n); return self.qpos[:, a:a + 7]
-    def pose(self): return {n: (self.real(n)[:, :3], self.real(n)[:, 3:]) for n in THINGS}
+    def real(self, n): a = 22 + 7 * self.all.index(n); return self.qpos[:, a:a + 7]
+    def pose(self): return {n: (self.real(n)[:, :3], self.real(n)[:, 3:]) for n in self.all}
     def up(self, n): return C._up(self.real(n)[:, 3:])
     def cut_down(self, n): return self.up(n) * (-1 if n == "bottom" else 1)
     def panned(self, n):
@@ -201,18 +228,38 @@ class BurgerEnv:
         """it lies flat on the plate"""
         p = self.real(n); return (np.linalg.norm(p[:, :2] - PLATE, axis=1) < .05) & (np.abs(p[:, 2] - C.PLATE[2] - HALF[n]) < .008) & (np.abs(self.up(n)) > .95)
 
+    # ---- lesson 13, what lies on the cheese
+    import os; PICKLE = os.environ.get("FRANK_PICKLE") != "0"                                # False: the burger with lettuce and tomato only, "no pickle". the pickle isn't in the kitchen then, only its numbers stay in the state. set it for all rooms with BurgerEnv.PICKLE = False, or for one with pickle=False
+    BACK, FRONT = .030, .042                      # the tomato a bit to the back, the pickle beside it, toward him. they're almost equally thick, so the top half lies on both. on top of the tomato the pickle made it tip over: 45% held when everything was put down up to 1 cm off, beside it 97%
+    def spot(self, x):
+        """where the middle of this one has to go on the pile"""
+        b = self.real("bottom"); g = b[:, :3].copy(); g[:, 2] += HALF["bottom"] + 2 * HALF["patty"] + 2 * HALF["cheese"] + HALF[x]
+        if x != "lettuce_1": g[:, 2] += 2 * HALF["lettuce_1"]
+        if x == "tomato_2": g[:, 1] += self.BACK * self.pickle          # without the pickle it goes in the middle, or the top half would only lie on the back
+        if x == "pickle_2": g[:, 1] -= self.FRONT
+        if x == "top": g[:, 2] += 2 * HALF["tomato_2"]
+        return g
+    NEXT_TO = dict(lettuce_1=K.CLOSE, tomato_2=K.CLOSE, pickle_2=.03, top=K.CLOSE)
+    def laid(self, x):
+        """it lies flat in its place on the pile, and so does everything under it"""
+        p, g = self.real(x), self.spot(x); ok = (np.linalg.norm((p[:, :3] - g)[:, :2], axis=1) < self.NEXT_TO[x]) & (np.abs(p[:, 2] - g[:, 2]) < (.007 if x in ("tomato_2", "pickle_2") else .010)) & ((np.abs(self.up(x)) if x in SLICES else self.up(x)) > .95)
+        if x == "pickle_2": ok &= np.linalg.norm((p - self.real("bottom"))[:, :2], axis=1) < .06          # further out it doesn't count as in the burger, see read_stack
+        k = [*self.slices, "top"].index(x); return ok & self.laid(self.slices[k - 1]) if k else ok
+
     # ---- the planner. only from what's in front of him
     def next(self):
         f = self.fd; pan = self.fd._in_pan(self.real("bottom")[:, :3], HALF["bottom"]); down = self.cut_down("bottom"); t = f.toast[:, 0]; on = f.stove
         p = self.real("patty"); inn = self.panned("patty"); c = self.real("cheese"); cheesed = (np.linalg.norm((c - p)[:, :2], axis=1) < .045) & (np.abs(c[:, 2] - p[:, 2] - .021) < .015)
         ready = (f.patty >= .6).all(1) & (f.season[:, :, 0].max(1) >= .6) & (f.melt >= .6) & inn & cheesed; placed = self.there("bottom") & (down < 0) & (t >= .6); k = self.real("ketchup")[:, 2] - C.TOP; sauced = (f.sauce[:, 0] >= SEASONED) & (k < Q.H + .012)
-        cook = placed & sauced; piled = self.piled(); t2 = f.toast[:, 1]; top = self.panned("top"); busy = inn | (self.on == "patty")
+        cook = placed & sauced; piled = self.piled(); no = np.zeros(self.n, bool); l_, t_, p_ = (piled & ~self.laid(x) if self.full and x in self.slices else no for x in SLICES)          # lesson 13: the slices come after the mustard, before the top half
+        t2 = f.toast[:, 1]; top = self.panned("top"); busy = inn | (self.on == "patty")
         dip = placed & ~sauced & ((not self.SALT_FIRST) | (f.season[:, :, 0].max(1) >= SEASONED) & busy)          # the ketchup comes while the first side cooks. before, he knocked the shaker over with the bottle in 197 of 223 tries and then seasoned the patty in 55% instead of 75%
-        return np.select([self.burger(), piled & (f.sauce[:, 1] < SEASONED), piled & top & (t2 >= .6), piled & ~on, piled & top, piled, cook & ready, dip, placed & busy, placed, (t >= .6) & (down < -.8), pan & (t >= .6), ~on, pan & (down > .8)],
-                         [STOP, "mustard", "top out", "stove", "wait top", "top in", "patty out", "ketchup", "patty", "patty in", "bottom out", "turn bottom", "stove", "wait bottom"], "bottom in").astype(object)
+        return np.select([self.burger(), piled & (f.sauce[:, 1] < SEASONED), l_, t_, p_, piled & top & (t2 >= .6), piled & ~on, piled & top, piled, cook & ready, dip, placed & busy, placed, (t >= .6) & (down < -.8), pan & (t >= .6), ~on, pan & (down > .8)],
+                         [STOP, "mustard", "lettuce", "tomato", "pickle", "top out", "stove", "wait top", "top in", "patty out", "ketchup", "patty", "patty in", "bottom out", "turn bottom", "stove", "wait bottom"], "bottom in").astype(object)
 
     def burger(self):
         """the whole thing: mustard on the cheese and the top half flat on it, dome up, both halves toasted"""
+        if self.full: return self.piled() & (self.fd.sauce[:, 1] >= SEASONED) & self.laid("top") & (self.fd.toast >= .6).all(1) & (np.linalg.norm((self.real("cheese") - self.real("bottom"))[:, :2], axis=1) < .06)
         b, t = self.real("bottom"), self.real("top"); h = HALF["bottom"] + 2 * HALF["patty"] + 2 * HALF["cheese"] + HALF["top"]
         return self.piled() & (self.fd.sauce[:, 1] >= SEASONED) & (np.linalg.norm((t - b)[:, :2], axis=1) < K.CLOSE) & (np.abs(t[:, 2] - b[:, 2] - h) < .010) & (self.up("top") > .95) & (self.fd.toast >= .6).all(1) & (np.linalg.norm((self.real("cheese") - b)[:, :2], axis=1) < .06)          # the cheese inside too, like read_stack in cooking.py says
 
@@ -225,7 +272,7 @@ class BurgerEnv:
         """the only things that end it: something on the floor, or burnt, or his tongue inside a bun"""
         w = np.full(self.n, "", object)
         f = self.fd; used = dict(salt=f.season[:, :, 0].max(1) >= SEASONED, ketchup=f.sauce[:, 0] >= SEASONED, mustard=f.sauce[:, 1] >= SEASONED)          # nyla: only food on the floor ends it. a shaker or a bottle only while he still needs it
-        for n in THINGS: w[(self.real(n)[:, 2] < C.TOP - .1) & ~used.get(n, np.zeros(self.n, bool))] = n + " on the floor"
+        for n in self.all if self.pickle else [x for x in self.all if x != "pickle_2"]: w[(self.real(n)[:, 2] < C.TOP - .1) & ~used.get(n, np.zeros(self.n, bool))] = n + " on the floor"
         w[(self.fd.toast > 1.4).any(1)] = "bun burnt"; w[(self.fd.patty > 1.4).any(1)] = "patty burnt"; return w
 
     def go(self, i, part):
@@ -250,6 +297,7 @@ class BurgerEnv:
             if not m.any(): continue
             if isinstance(v, Move): b = {0: "stove", 5: "wait"}.get(v.JOB, "bun_out" if v.WAY else "bun_in"); w[m] = np.where((b != "wait") & ((far > .55) | (turned < .7) & (far > .4)) & ~held, "walk", b)[m]
             elif isinstance(v, Turn): w[m] = "flip"
+            elif isinstance(v, Layer): w[m] = np.where(((far > .55) | (turned < .7) & (far > .4)) & ~held & (self.since >= .6 / DT), "walk", "top_out")[m]          # the first moment he pulls his tongue in with the same brain, it's often still out beside the pile
             elif isinstance(v, Pile): w[m] = {1: "patty_out", 2: "top_out"}[v.W]
             elif isinstance(v, Sauce): w[m] = Q.BOTTLES[v.W]          # he pours and puts it down with one brain. 74% of 300, the two brains before that 63%
             else:
@@ -272,15 +320,17 @@ class BurgerEnv:
         self.t += 1; self.since += 1; self.lit_for = np.where(keep.stove, self.lit_for + 1, 0); self.why = self.lost(); lost = self.why != ""; fail |= lost; r -= 2.5 * lost
         end = np.zeros(self.n, bool)
         for p, v in self.views.items(): m = self.on == p; end[m] = v.done()[m]
-        if self.small == SALT: end = (self.fd.season[:, :, 0].max(1) >= SEASONED) & (self.views["patty"].job != 1)
+        if self.small in (SALT, 13.5): end = (self.fd.season[:, :, 0].max(1) >= SEASONED) & (self.views["patty"].job != 1)
         new_end = end & ~getattr(self, "was_end", np.zeros(self.n, bool)); self.was_end = end if not self.only else np.zeros(self.n, bool)          # finishing a part pays once, not every moment he stays there (agent E)
         info["hit"] = new_end & np.isin(self.on, list(HOLD | {"patty"})) & ~fail & ~self.win; r += 6 * info["hit"]; self.got += info["hit"]          # a part is done, that's what counts
         if self.only:
             self.win |= end & ~fail
             if self.practice: r += 34 * self.win - 22.5 * lost          # finishing pays 40 and losing the food costs 25, like in the rooms his brains come from. with 6 and 2.5 he went from 42 to 23% on the patty in ten minutes
             if self.practice and isinstance(self.views[self.only], Pile): fail |= self.lifts() & ~self.win
-            if self.practice and self.only == "mustard":          # practice only: he knocked the pile apart, so that try is over
+            if self.practice and self.only in ("mustard", "lettuce", "tomato", "pickle"):          # practice only: he knocked the pile apart, so that try is over
                 c, p = self.real("cheese"), self.real("patty"); self.apart = np.where((self.t > 2) & ((np.linalg.norm((c - p)[:, :2], axis=1) > .06) | (c[:, 2] < p[:, 2])), getattr(self, "apart", 0) + np.ones(self.n), 0); off = (self.apart > .4 / DT) & ~self.win; fail |= off; r -= 25 * off
+            if self.practice and self.full and self.only == "top out":          # practice only, the same for the top half: a slice he pushed off the pile can't get back on its own, so that try is over
+                gone = np.any([np.linalg.norm((self.real(x)[:, :3] - self.spot(x))[:, :2], axis=1) > .05 for x in SLICES if self.pickle or x != "pickle_2"], 0); self.slid = np.where((self.t > 2) & gone, getattr(self, "slid", 0) + np.ones(self.n), 0); off = (self.slid > .4 / DT) & ~self.win; fail |= off; r -= 25 * off
             again = np.flatnonzero(~fail & ~self.win & (self.since > AGAIN) & (self.on != "patty"))
             if len(again) and not self.practice: self.go(again, self.on[again])          # in a quiz he gets a second go at it, like in the whole recipe
             return r, fail, (self.t >= self.T) | self.win, info
@@ -314,14 +364,19 @@ class BurgerEnv:
     salt_brain = False                          # one brain for the whole bottle, like the ketchup. the switcher turns it on when there is one
     starts_, high = None, None; PULL_IN = True; SALT_FIRST = True          # his tongue in first, and the salt before the ketchup
     def good(self): return self.win.copy()
+    def sliced(self, i):
+        """the slices are real ones: he cut them in his own lesson"""
+        if self.full:
+            for x in self.slices: self.fd.cuts[C.PIECES[x][0]][i] = True
 
     def reset(self, idx):
         import mujoco; idx = np.asarray(idx, int)
         if not len(idx): return
         self.win[idx] = False; self.got[idx] = 0; self.calm[idx] = 1; self.t[idx] = 0; self.tries[idx] = 0; self.lit_for[idx] = 0
         if self.only and self.only != "stove":          # one part: where the part before it really ended in his own whole tries. a fifth of those tries is only for the quizzes
-            if BurgerEnv.starts_ is None: import os; BurgerEnv.starts_ = dict(np.load(os.path.join(os.path.dirname(__file__), "starts_burger.npz")))
-            z = self.starts_; n = ("" if self.practice else "quiz_") + self.only; j = self.rng.integers(0, len(z[n]), len(idx)); self.s[idx] = z[n][j]; self.fd.reset(idx)
+            if BurgerEnv.starts_ is None: BurgerEnv.starts_ = {}
+            if self.lesson not in BurgerEnv.starts_: import os; BurgerEnv.starts_[self.lesson] = dict(np.load(os.path.join(os.path.dirname(__file__), "starts_full.npz" if self.full else "starts_burger.npz")))
+            z = self.starts_[self.lesson]; n = ("" if self.practice else "quiz_") + self.only; n = "no pickle, " + n if self.full and not self.pickle and "no pickle, " + n in z else n; j = self.rng.integers(0, len(z[n]), len(idx)); self.s[idx] = z[n][j]; self.fd.reset(idx); self.sliced(idx)
             for q in KEEP: getattr(self.fd, q)[idx] = z[n + "|" + q][j]
             self.lit_for[idx] = np.where(self.fd.stove[idx], 25, 0); self.fd.pose = self.pose(); self.go(idx, np.full(len(idx), self.only, object))
             if self.practice and isinstance(self.views[self.only], Pile):
@@ -335,9 +390,10 @@ class BurgerEnv:
             return
         r = self.rng; z = next(iter(self.views.values())).s0; f = self.fd
         self.s[idx] = 0; self.s[idx, 1:23] = z[1:23]; self.s[idx, 1] = r.uniform(.1, .8, len(idx)); self.s[idx, 2] = r.uniform(-.55, .05, len(idx)); y = np.pi / 2 + r.uniform(-.5, .5, len(idx)); self.s[idx, 4] = np.cos(y / 2); self.s[idx, 5:7] = 0; self.s[idx, 7] = np.sin(y / 2); self.s[idx, 22] = 0
-        for k, n in enumerate(THINGS):
+        START = self.START
+        for k, n in enumerate(self.all):
             a = 23 + 7 * k; self.s[idx, a] = START[n][0] + r.uniform(-.01, .01, len(idx)); self.s[idx, a + 1] = START[n][1] + r.uniform(-.01, .01, len(idx)); self.s[idx, a + 2] = C.TOP + HALF[n] + on_stove(START[n][0]); self.s[idx, a + 3:a + 7] = HOW.get(n, UP)
-        f.reset(idx); f.pose = self.pose(); self.go(idx, np.full(len(idx), "stove", object))
+        f.reset(idx); self.sliced(idx); f.pose = self.pose(); self.go(idx, np.full(len(idx), "stove", object))
 
 
 KEEP = ("pan", "stove", "patty", "hot", "toast", "melt", "season", "sauced", "mess", "lit")
