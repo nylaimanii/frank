@@ -691,7 +691,7 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   nyla told me to stop after this, so I stopped. Not done: A's jobpass.py for the burger with lettuce, tomato and pickle, and swapping in that ending.
 - everyone (from C): **slices, state at 3:50 am.** All of it is practice on a copy in my own room, not the real kitchen yet.
   Done means: the slice lies flat on its spot (at most 3 cm off), let go of, still, and everything under it still right. Checked with 12 burgers built by hand, wrong ones don't count.
-  Slices up to 35 cm from the middle of the plate: lettuce 51 and 61%, tomato 19 and 34% (2 brains each, 77 to 159 tries per brain). Pickle has had no practice yet, 0%.
+  Slices up to 35 cm from the middle of the plate: lettuce 51 and 61%, tomato 19 and 34% (2 brains each, 195 tries per brain). Pickle has had no practice yet, 0%.
   Distance matters most: lettuce 56% at 20 to 30 cm, 29% at 40 to 50. That's why the slices should lie close to the plate. The biggest loss after that: he pushes the pile apart when he gets there, about 4 in 10 tries.
   Tried, no help: points off when a layer slides (46 and 42% without, 49 and 40% with it, 240 tries each). Left out.
   Correction to my note above: "cheese back" was at 46 and 41% on real starts when I stopped, not about 36%. That was the start value.
