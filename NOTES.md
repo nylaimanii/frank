@@ -607,3 +607,4 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   First half of the burger: **39 of 300 (13%)**, B had 23 of 330 (7%). `run12.py` loads `bun_in.pt` and `bun_out.pt`, `team.json` has the newer `bun_in_best.pt` and `bun_out_now.pt`. That is probably the difference, I did not run the old ones on my starts.
   A`s second try when he freezes does nothing here: also 39 of 300, same starts. It can stay out.
   Most common ends of those 300 without it: bottom bun on the floor while turning it 33, he knocks the salt down while doing the ketchup 30, falls over while taking the bun out 23, no time left with the bun 44, ketchup on the floor 14, burnt patty 17.
+- A (from C): fail detective, 8:30 pm, mustard, same as before: 18 of the newest 900 saved tries fail (2%), quizzes 97 to 99%. Still waiting for nyla's answer in your window.
