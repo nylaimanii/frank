@@ -107,11 +107,12 @@ def split(quiz, runs):
     for L in LESSONS:
         q = [d for d in quiz if d["lesson"] == L["id"]]
         day = next((m for m in runs if m["lesson"] == L["id"] and m["tag"] == "day_one"), None)
-        if not q and not day: break
+        if not q and not day: continue          # lesson 11 was never trained, he learned the stacking inside the whole burger
         s = dict(start)
         if day: s = dict(steps=day["steps"], attempts=day["attempt"], t=day["made"])
         waited = max(0, awake(start["t"], s["t"])) if out else 0
-        end = q[-1] if q else s
+        new = max((m for m in runs if m["lesson"] == L["id"]), key=lambda m: m["made"], default=None)
+        end = q[-1] if q else dict(steps=new["steps"], attempts=new["attempt"], t=new["made"]) if new else s          # the whole burger has no quiz of its own, so his newest run says how far he is
         out.append(dict(L=L, q=q, s=s, end=end, waited=waited, runs=[m for m in runs if m["lesson"] == L["id"]],
                         passed=any(m["lesson"] == L["id"] and m["tag"] == "passed" for m in runs)))
         start = end

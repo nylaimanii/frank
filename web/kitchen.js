@@ -273,6 +273,7 @@ export function makeKitchen() {
   for (const n of ['ketchup', 'mustard', 'salt', 'pepper']) props[n] = items[n].group;
   const bn = group(1.655, .76, TOP, K); box(.31, .18, .014, C.oak, 0, 0, .007, bn, .006); props.buns = { group: bn, bottom: items.bottom, top: items.top }; props.items = items;
   const lines = { ketchup: { on: makeLine(f.ketchup, items.bottom.group, .018, 9000, .28), off: makeLine(f.ketchup, K, .008) }, mustard: { on: makeLine(f.mustard, items.top.group, .018, 9000, .28), off: makeLine(f.mustard, K, .008) } };
+  const onCheese = makeLine(f.mustard, items.cheese.group, .018, 9000, .28);      // the whole burger: the mustard goes on the cheese, and stays on it wherever the cheese goes
   const grains = [0, 1].map(k => { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(.003, .003, .003), S(k ? '#2b2420' : '#fffdf6'), 16); im.count = 0; im.frustumCulled = false; K.add(im); return im; });
 
   // ---- plate. empty until he earns it
@@ -307,9 +308,10 @@ export function makeKitchen() {
     for (const [name, o] of [['fridge_door', door], ['knife', kn], ['knob', kn2[0]]]) if (P[name]) hung.push([o, P[name]]);
     for (const s in lines) { items[s].soft.scale.x = .72; const p = ['a', 'b'].map(k => P[`${s}_${k}`]).filter(Boolean); if (p.length && P[s]) pads.push([items[s].soft, p, P[s]]); }
     for (const s in lines) {
-      const on = [], off = []; food?.forEach((q, i) => q.drip?.forEach(([w, where, x, y, z]) => { if (w === s) where ? on.push([i, x, y, s === 'ketchup' ? .0135 : -.0245]) : off.push([i, x, y, (z ?? 0) + .003]); }));
+      const on = [], off = []; food?.forEach((q, i) => q.drip?.forEach(([w, where, x, y, z]) => { if (w === s && where !== 'cheese') where ? on.push([i, x, y, s === 'ketchup' ? .0135 : -.0245]) : off.push([i, x, y, (z ?? 0) + .003]); }));
       dripped[s] = on.length + off.length > 0; lines[s].on.fill(dripped[s] ? on : squiggle(s === 'ketchup' ? .0135 : -.0245, s === 'ketchup' ? 0 : 1.4)); lines[s].off.fill(off);
     }
+    { const c = []; food?.forEach((q, i) => q.drip?.forEach(([w, where, x, y]) => { if (where !== 'cheese') return; const u = P.cheese?.quat[Math.min(i, P.cheese.quat.length - 1)] ?? UPR; c.push([i, x, y, 1 - 2 * (u[1] * u[1] + u[2] * u[2]) > 0 ? .0085 : -.0085]); })); onCheese.fill(c); if (c.length) { dripped.mustard = true; lines.mustard.on.fill([]); } }
     // a run that only says what's in the burger, not where it is
     chop = food?.some(q => q.chop); chopped = {}; juice = [];
     for (const name in CUT_R) { const it = items[name]; if (!it.parts || !P[`${name}_0`]) continue; const last = CUT_R[name].length - 1;
@@ -334,7 +336,7 @@ export function makeKitchen() {
     juice.forEach(([at, w], j) => { const v = Math.max(0, Math.min(1, (x - at) / 25)), g = spots[j]; g.visible = v > 0; const z = wet[w][1] * (1 - (1 - v) ** 2); g.scale.set(z, z, 1); });
     const sides = [0, 1].map(s => num(q => q.patty_sides?.[s] ?? q.patty)); patty.cook(...sides);
     patty.season(a?.season); cheese.melt(num(q => q.melt)); items.bottom.toast(num(q => q.toast_each?.[0] ?? q.toast)); items.top.toast(num(q => q.toast_each?.[1] ?? q.toast));
-    for (const s in lines) { if (dripped[s]) lines[s].on.upTo(x); else lines[s].on.share(num(q => q.sauce?.[s])); lines[s].off.upTo(x); }
+    for (const s in lines) { if (dripped[s]) lines[s].on.upTo(x); else lines[s].on.share(num(q => q.sauce?.[s])); lines[s].off.upTo(x); } onCheese.upTo(x);
     // the flame grows when the knob turns and shrinks when it's off
     let on = 0; if (food) for (let j = 0; j < 12; j++) on += food[Math.max(0, Math.min(food.length - 1, i - j))].stove ? 1 / 12 : 0; else if (P.knob) on = 2 * Math.asin(Math.min(1, Math.abs(P.knob.quat[Math.min(i, P.knob.quat.length - 1)][2]))) > .8 ? 1 : 0; burn(on, t);
     const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .78) < .1, hot = num(q => q.hot, 0);

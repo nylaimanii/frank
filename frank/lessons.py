@@ -55,7 +55,7 @@ STEPS = {7: {
         (10.1, "ketchup on the bottom bun", "he picks up the ketchup, shakes it over the bun and puts it down again"), (10.2, "mustard on the top bun", "the same with the mustard"),
         (11, "sauce on both", "ketchup, then mustard. he may try a job again")]},
     12: {k: dict(name=n, does=d, level=k if k < 13 else None) for k, n, d in [          # from where the job before really ended, in the one big kitchen. see burger.py
-        (12.05, "bottom bun onto the plate", "toasted and turned over, he lifts it out of the pan and lays it on the plate"), (12.09, "patty onto the bun", "he lifts the patty with the melted cheese on it onto the bottom bun"),
+        (12.05, "bottom bun onto the plate", "toasted and turned over, he lifts it out of the pan and lays it on the plate"), (12.5, "salt on the patty", "he gets the shaker, shakes enough on and puts it down, all with one brain"), (12.14, "mustard on the cheese", "the finished pile stands on the plate, and he shakes mustard on the cheese"), (12.09, "patty onto the bun", "he lifts the patty with the melted cheese on it onto the bottom bun"),
         (12.10, "top bun into the pan", "he gets the top bun while the rest of the burger is on the plate"), (12.12, "top bun onto the burger", "toasted, he lays it on top of everything"),
         (13, "the whole burger", "all of it in one take")]}}
 PASS_STEP = .80

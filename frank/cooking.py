@@ -175,6 +175,7 @@ class Food:
         self.patty = z(2); self.hot = z()                 # each side, and how hot it is
         self.toast = z(2); self.melt = z()                # bottom and top bun
         self.season = z(2, 2)                             # [side of the patty][salt, pepper]
+        self.sauce_on = list(SAUCE_ON)          # in the whole burger the mustard goes on the cheese, nyla decided that on dec 28
         self.sauced = np.zeros((n, 2, len(GRID)), bool); self.mess = z()
         self.cuts = {k: np.zeros((n, len(p) - 1), bool) for k, p in CUTS.items()}
         self.out = np.zeros((n, len(FROM_FRIDGE)), bool)
@@ -192,6 +193,7 @@ class Food:
         self._last = None; self._bottle = None
 
     _last, _bottle = None, None
+    sauce_on = None                         # what each sauce has to land on
 
     def _where(self, name):
         """middle of a food, whole or in pieces"""
@@ -275,16 +277,17 @@ class Food:
         flows = (_up(bq) < .3) & (fast > .1) & (fast < 5)
         way = _turn(bq, np.tile([0., 0, 1], (self.n, 1))); way[:, 2] = 0; tip = tip + .02 * way
         hit = np.zeros(self.n, bool); at = np.zeros((self.n, 3))
-        if SAUCE_ON[k] in self.pose:
-            t, tq = self.pose[SAUCE_ON[k]]
+        on = self.sauce_on[k]
+        if on in self.pose:
+            t, tq = self.pose[on]
             at = _turn(tq * np.array([1, -1, -1, -1]), tip - t)
-            hit = flows & (np.hypot(at[:, 0], at[:, 1]) < .062) & (_up(tq) * (1, -1)[k] > .7) & (tip[:, 2] > t[:, 2])
+            hit = flows & (np.hypot(at[:, 0], at[:, 1]) < .062) & ((np.abs(_up(tq)) if on == "cheese" else _up(tq) * (1, -1)[k]) > .7) & (tip[:, 2] > t[:, 2])
             near = np.linalg.norm(at[:, None, :2] - GRID[None], axis=2) < BLOB
             self.sauced[:, k] |= hit[:, None] & near
         self.mess += (flows & ~hit) * dt / SQUIRT * .25
         self.mess = self.mess.clip(0, 1)
         for i in np.flatnonzero(flows):
-            if hit[i]: self.drips[i].append([name, SAUCE_ON[k], *np.round(at[i, :2], 4).tolist()])
+            if hit[i]: self.drips[i].append([name, on, *np.round(at[i, :2], 4).tolist()])
             else:
                 x, y = tip[i, :2]
                 self.drips[i].append([name, "", *np.round([x, y, TOP if .635 < y < 1.35 and -1.75 < x < 2.75 else 0], 4).tolist()])

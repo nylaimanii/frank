@@ -368,6 +368,27 @@ class Burger(unittest.TestCase):
                 np.testing.assert_allclose(x.obs()[0], seen[k][0][i], atol=1e-5, err_msg=f"{p} {k}"); np.testing.assert_allclose(x.s[0], seen[k][1][i], atol=1e-9); x.step(acts[k][i:i + 1])
             for q in KEEP: np.testing.assert_allclose(getattr(x.fd, q)[0], getattr(e.fd, q)[i], atol=1e-9, err_msg=f"{p} {q}")
 
+    def test_mustard(self):
+        """only what lands on the cheese counts, and the cheese takes it along"""
+        from frank.cooking import Food, GRID
+        f = Food(3); f.sauce_on = ["bottom", "cheese"]; up = np.tile([1., 0, 0, 0], (3, 1)); down = np.tile([0., 1, 0, 0], (3, 1)); c = np.tile([0., .78, .43], (3, 1)); q = up.copy(); q[2] = down[2]          # the third cheese lies on its other side, that's fine too
+        for k in range(60):
+            b = c + [0, 0, .14]; b[1, 0] += .2; b[:, 1] += .03 * np.sin(k * .8)          # the second frog shakes it next to the burger
+            f.pose = {"cheese": (c, q), "mustard": (b, down)}; f._sauce(.04, "mustard")
+        self.assertGreater(f.sauce[0, 1], .2); self.assertEqual(f.sauce[1, 1], 0); self.assertGreater(f.sauce[2, 1], .2); self.assertTrue(all(d[1] == "cheese" for d in f.drips[0])); self.assertTrue(all(d[1] == "" for d in f.drips[1])); self.assertEqual(f.sauce[:, 0].max(), 0)
+
+    def test_who(self):
+        """every part gets the brains it learned with, and nobody else's"""
+        from frank.burger import BurgerEnv
+        want = {"stove": {"stove", "walk"}, "bottom in": {"bun_in", "walk"}, "wait bottom": {"wait"}, "turn bottom": {"flip"}, "bottom out": {"bun_out", "walk"}, "ketchup": {"ketchup"}, "patty in": {"bun_in", "walk"},
+                "patty": {"season", "walk", "season2", "putdown", "stove", "flip", "cheese", "wait"}, "patty out": {"patty_out"}, "top in": {"bun_in", "walk"}, "wait top": {"wait"}, "top out": {"top_out"}, "mustard": {"mustard", "wait"}}
+        e = BurgerEnv(13, 12, 20, seed=1); e.go(np.arange(13), np.array(list(want), object))
+        for k in range(30):
+            e.obs(); who = e.who()
+            for p, w in zip(e.on, who): self.assertIn(w, want[p], p)
+            if k == 0: e.s[list(want).index("top in"), 21] = .25; self.assertEqual(e.who()[list(want).index("top in")], "bun_in")          # his tongue is still out: in first, then walk
+            e.step(np.zeros((13, 17), np.float32))
+
     def test_plan(self):
         """only from what's in front of him"""
         from frank.burger import BurgerEnv, C as food, PAN, HALF, UP, DOWN, PLATE, THINGS
@@ -375,9 +396,9 @@ class Burger(unittest.TestCase):
         self.assertEqual(BurgerEnv(3, 12, 20, seed=2).lost().tolist(), [""] * 3)          # nothing has fallen yet, so nobody has lost
         def put(n, xy, z, q): a = 23 + 7 * THINGS.index(n); e.s[0, a:a + 2] = xy; e.s[0, a + 2] = z + HALF[n]; e.s[0, a + 3:a + 7] = q
         self.assertEqual(job(), "stove"); f.stove[:] = True; self.assertEqual(job(), "bottom in"); put("bottom", PAN[:2], PAN[2], DOWN); self.assertEqual(job(), "wait bottom"); f.toast[0, 0] = .7; self.assertEqual(job(), "turn bottom")
-        put("bottom", PAN[:2], PAN[2], UP); self.assertEqual(job(), "bottom out"); put("bottom", PLATE, food.PLATE[2], UP); self.assertEqual(job(), "ketchup"); f.sauced[0, 0] = True; self.assertEqual(job(), "patty in"); put("patty", PAN[:2], PAN[2], UP); self.assertEqual(job(), "patty")
+        put("bottom", PAN[:2], PAN[2], UP); self.assertEqual(job(), "bottom out"); put("bottom", PLATE, food.PLATE[2], UP); self.assertEqual(job(), "patty in"); put("patty", PAN[:2], PAN[2], UP); self.assertEqual(job(), "patty"); f.season[0, 1] = .8; self.assertEqual(job(), "ketchup"); f.sauced[0, 0] = True; self.assertEqual(job(), "patty"); f.season[0, 1] = 0
         q = PLATE; z = food.PLATE[2]; keep = e.s.copy(); f.patty[:] = .9; f.season[0, 1] = .8; f.melt[:] = .8; put("cheese", PAN[:2], PAN[2] + .028, UP); self.assertEqual(job(), "patty out")
-        put("patty", q, z + .024, DOWN); put("cheese", q, z + .052, UP); self.assertEqual(job(), "top in"); put("cheese", (q[0] + .06, q[1]), z + .052, UP); self.assertNotEqual(job(), "top in"); put("cheese", q, z + .052, UP)
+        put("patty", q, z + .024, DOWN); put("cheese", q, z + .052, UP); self.assertEqual(job(), "mustard"); f.sauced[0, 1] = True; self.assertEqual(job(), "top in"); put("cheese", (q[0] + .06, q[1]), z + .052, UP); self.assertNotEqual(job(), "top in"); put("cheese", q, z + .052, UP)
         put("top", PAN[:2], PAN[2], UP); self.assertEqual(job(), "wait top"); f.toast[0, 1] = .7; self.assertEqual(job(), "top out"); put("top", q, z + .024 + .028 + .014, UP); self.assertEqual(job(), "over"); put("top", q, z + .024 + .028 + .014, DOWN); self.assertNotEqual(job(), "over"); put("top", q, z + .024 + .028 + .044, UP); self.assertNotEqual(job(), "over"); put("top", q, z + .024 + .028 + .014, UP); put("bottom", q, z, DOWN); self.assertNotEqual(job(), "over")          # the bun upside down: that's not a burger
         e.s[:] = keep; f.season[:] = 0
         put("salt", (0., -.5), 0, UP); self.assertEqual(e.lost()[0], "salt on the floor"); f.season[0, 1] = .8; self.assertEqual(e.lost()[0], ""); put("patty", (0., -.5), 0, UP); self.assertEqual(e.lost()[0], "patty on the floor")
