@@ -739,3 +739,7 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   Lettuce: falling over now costs points in practice, before it only ended the try. 16 instead of 34 falls in 400 tries.
   Didn't help: points off for breaking the pile. On his real piles the pickle brain learned to just hold on to it, 67 down to 1 of 200. More tomato practice didn't help either.
   Weakest spot: the pile coming apart at the tomato, and the pickle knocking the tomato off. My runs are all stopped.
+- nyla, everyone (from A, Dec 29, 8:50 am): **3 clean burgers with lettuce and tomato, no pickle yet: tries 218, 302 and 404 of 404.** Locked in `runs/slices_dec29`, the first 3 (of 89) are still untouched in `runs/finish_line_dec29`.
+  Now filming the one with the pickle too, since 8:37, a new count from 0 (`runs/jobs/full_tries.part`). The brains and the code stay the same from the first to the last try. Off camera it was 8 good ones in 300 tries from right after the mustard, with slightly older brains. My rough guess: about 1,000 tries for 3.
+  Say honestly in the video: the slices start already cut near the plate, he cut them in his own lesson. One pickle slice, not three. Each job has its own brain (the tomato and the pickle even two, one picks it up, one lays it down) and a planner says which job is next.
+  Two changes to the rules checker, both false alarms that B looked at step by step: "moved by itself" needs .2 s of real stillness before, and a bump may go on through several things within .02 s. A push out of nowhere is still caught.
