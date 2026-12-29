@@ -75,7 +75,8 @@ export function act(run, past = {}) {
   for (let i = 0; i < n; i++) calm[i] = (run.calm?.[Math.max(i, first)] ?? 50) / 100;      // the score starts at 100 before he's done anything
   for (let i = 0, lo = 0; i < n; i++) { lo = calm[i]; for (let j = Math.max(0, i - 2 * fps); j < i; j += 5) lo = Math.min(lo, calm[j]); easy[i] = i < first ? 0 : step(.7, .86, lo); }
   // the more he has really learned, the less any of it bothers him
-  const chill = (past.fails ?? 0) >= 4 && (run.meta?.lesson ?? 0) < 12 ? 0 : .55 * step(5, 12, run.meta?.lesson ?? 0) + .25 * (past.wins ?? 0) * step(4, 10, run.meta?.lesson ?? 0);
+  const L = run.meta?.lesson ?? 0, whole = L >= 12 && !run.meta?.step && run.meta?.tag !== 'day_one';      // one take of the whole burger. one part of it in the burger kitchen has a step, and there he's still learning
+  const chill = (past.fails ?? 0) >= 4 && !whole ? 0 : .55 * step(5, 12, whole ? L : Math.min(L, 11)) + .25 * (past.wins ?? 0) * step(4, 10, L);
   for (let i = 0; i < n; i++) easy[i] = Math.max(easy[i], chill * step(.3, .5, calm[i]));
   const hits = ev.filter(e => e.type === 'reached').map(e => e.t), flips = ev.filter(e => e.type === 'flipped').map(e => e.t), end = ev.find(e => ['out', 'stuck', 'time'].includes(e.type));
   const at = t => clamp(Math.round(t * fps), 0, n - 1), won = end?.type === 'time' && run.meta?.good !== false && run.feel[at(end.t)] === 'happy' && (run.meta?.good === true || run.feel[n - 1] === 'happy');      // right when it ends. fixing it afterwards doesn't count, and bumping it afterwards doesn't undo it
@@ -118,7 +119,7 @@ export function act(run, past = {}) {
     else if (how === 'away') put(t + .35, to, 'away');
     else { const gone = how === 'caught' && to - t > 1.5 ? Math.min(to - .36, t + 2.4) : to; put(t + .35, gone, 'stare'); slowly.push([t + .35, t + (to - t < 2 ? .75 : 1)]); if (gone < to) { put(gone, Math.min(to, gone + 1.3), 'away'); slowly.push([gone, gone - .35]); } else beats.push(t + 1.3); }
   };
-  const pro = (run.meta?.lesson ?? 0) >= 12;      // the whole burger. he knows he's good now: the stove doesn't scare him, and most of what works is just another day at work
+  const pro = whole;      // the whole burger. he knows he's good now: the stove doesn't scare him, and most of what works is just another day at work
   const again = !pro && (past.fails ?? 0) >= 4 && [0, 2].includes(turn % 5);      // he keeps failing this one, and today it gets to him
 
   // every try starts with total confidence
@@ -194,7 +195,12 @@ export function act(run, past = {}) {
     }
   }
   // it didn't work and he's having another go at the same thing (meta.retry, in seconds). a short stop, and then that was the plan all along. some get nothing
-  (run.meta?.retry ?? []).forEach((t, k) => { const how = deal(k, 'away', 'none', 'cam', 'none', 'away'); if (how !== 'none' && t < last - 1 && !beat(t, [.35, 'freeze'], how === 'cam' && !behind(t + .8) ? [.9, 'stare'] : [.9, 'away']) && mood[at(t + .1)] === 'focus' && mood[at(t + 1.2)] === 'focus') { put(t + .1, t + 1.2, 'stuck'); beats.push(t + .8); } });      // his tongue is busy, so only his eyes come over
+  // the cheese slid off the patty in one of the stacking jobs. it really has to have been on there, and stay off for .4 s. twice a try at most
+  const slips = []; if (L >= 11 && !whole && props.cheese && props.patty) {
+    const off = i => { const c = props.cheese.pos[i], p = props.patty.pos[i], d = Math.hypot(c[0] - p[0], c[1] - p[1]), h = c[2] - p[2]; return d > .055 || h < .005 ? 1 : d < .045 && h > .01 ? 0 : .5; };
+    for (let i = 0, on = 0, gone = 0, m = Math.min(n, props.cheese.pos.length, props.patty.pos.length); i < m && slips.length < 2; i++) { const o = off(i); if (o === 0) { on++; gone = 0; } else if (o === 1) gone++; if (gone >= .4 * fps) { if (on >= .2 * fps && !(slips.at(-1) > i * dt - 8)) slips.push(i * dt); on = gone = 0; } }
+  }
+  [...(run.meta?.retry ?? []), ...slips].forEach((t, k) => { const how = deal(k, 'away', 'none', 'cam', 'none', 'away'); if (how !== 'none' && t < last - 1 && !beat(t, [.35, 'freeze'], how === 'cam' && !behind(t + .8) ? [.9, 'stare'] : [.9, 'away']) && mood[at(t + .1)] === 'focus' && mood[at(t + 1.2)] === 'focus') { put(t + .1, t + 1.2, 'stuck'); beats.push(t + .8); } });      // his tongue is busy, so only his eyes come over
   // ---- the kitchen, as he sees it. things only count when he's really near them
   const see = (i, g) => { const p = run.pos[i][0], v = unrot(run.quat[i][0], [g[0] - p[0], g[1] - p[1], g[2] - p[2]]); return [Math.hypot(g[0] - p[0], g[1] - p[1]), Math.atan2(v[1], v[0]), Math.atan2(v[2], Math.hypot(v[0], v[1]))]; };
   const spot = d => i => d.pos[Math.min(i, d.pos.length - 1)], near = (g, r, from = 1.05, side = 0) => { let any = null; for (let i = at(from); i < at(last) - fps; i++) { const [d, y] = see(i, g(i)); if (d < r && Math.abs(y) < 1.9 && Math.abs(y) > side && mood[i] === 'focus') { const j = Math.min(n - 1, i + 15), q = run.pos[j][0], p = run.pos[i][0]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < .13) return i * dt; any ??= i * dt; } } return any; };      // rather when he's not mid jump
