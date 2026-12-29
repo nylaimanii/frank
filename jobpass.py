@@ -67,7 +67,7 @@ class Knob:
 
 def sha(file):
     """which brain it was. for the whole patty: all of them together"""
-    f = Path(file); return hashlib.sha256(b"".join(x.read_bytes() for x in (sorted(f.iterdir()) if f.is_dir() else [f]))).hexdigest()[:12]
+    f = Path(file); return hashlib.sha256(b"".join(x.read_bytes() for x in (sorted(x for x in f.iterdir() if x.is_file()) if f.is_dir() else [f]))).hexdigest()[:12]
 
 
 def whole(job="whole", good=3, least=N, most=1000, again=False, more=False):
@@ -83,6 +83,8 @@ def whole(job="whole", good=3, least=N, most=1000, again=False, more=False):
         mine.mkdir(parents=True); team = json.loads((TEAM / "team.json").read_text()); codes = [code]
         for f in {x["file"] for x in team.values()} | {"knife.pt"}: (mine / f).write_bytes((TEAM / f).read_bytes())
         (mine / "team.json").write_text(json.dumps(team, indent=1))
+        import shutil; shutil.copytree(ROOT / "frank", mine / "code" / "frank", ignore=shutil.ignore_patterns("__pycache__")); dirty = subprocess.run(["git", "status", "--porcelain", "frank"], cwd=ROOT, capture_output=True, text=True).stdout.strip(); (mine / "code" / "commit.txt").write_text(code + (" and these weren't committed yet:\n" + dirty if dirty else "") + "\n")
+    if (mine / "code").exists(): sys.path.insert(0, str(mine / "code")); os.environ["FRANK_RUNS"] = str(RUNS); codes = [(mine / "code" / "commit.txt").read_text().strip()]; code = codes[0]      # his own copy of the code too: he can go on training and changing, and all these tries are still the same frank. --more uses the same copy
     first = len(ms) + len(again) + 1
     with mp.get_context("spawn").Pool(2) as pool:          # 2 at a time, he's practising
         for m in pool.imap(one, [(job, k, str(mine)) for k in range(first, most + 1)]):          # in order, so the count is honest
