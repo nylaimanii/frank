@@ -13,17 +13,19 @@ from frank.lessons import LESSONS
 ROOT = Path(__file__).resolve().parent
 OUT, CLIPS = ROOT / "video", ROOT / "video" / ".clips"
 WORKERS = 2         # few cameras, so his training stays fast
-UP_TO = 12          # the last lesson in the cut: from his first try ever to the 3 clean burgers. the old cut that ends at the knife is video/rough_cut_to_the_knife.mp4
+UP_TO = int(os.environ.get("UP_TO", 12))          # the last lesson in the cut: from his first try ever to the 3 clean burgers. the old cut that ends at the knife is video/rough_cut_to_the_knife.mp4
 INTRO = ["01_wide", "02_front", "05_glasses", "07_tie", "09_hands", "10_legs"]      # him standing still, so nyla can introduce him. right after his first try. posed
 # the same moments as on the page, but longer, so there's a calm stretch to talk over in every lesson: name of the pick -> from, to, the moment, what happens
 LONG = dict(passes_walking=(3.2, 13.7, 5.4, "He goes from target to target without falling, eight in a row in this clip."), passes_edge=(0, 9.4, 6.76, "He goes from target to target and never goes over the edge, nine in this clip."), passes_places=(0, 13.7, 2.2, "He goes to nine places in a row, all the right ones."),
             patty=(0, 11.5, 5.24, "He gets the patty, then the cheese."), passes_opening=(.8, 10.8, 4.68, "He pulls the lid off the jar, walks to the fridge and opens it."), just_sits=None); LONG.pop("just_sits")
-MORE = ["burger_fail_15", "burger_fail_24", "burger_fail_48", "burger_fail_85"]      # good, but not in the lists on the page
+MORE = ["burger_fail_15", "burger_fail_24", "burger_fail_48", "burger_fail_85", "two_fail_36", "two_fail_178", "two_fail_352"]      # good, but not in the lists on the page
 SKIP = ["tomato_best"]          # on the page, but the cut already ends on a tomato
 LAST = ["lettuce_best", "pickle_best", "knife_pass"]      # the knife ends on all three foods done right, after its time lapse
 # from the patty on, picked by hand and in this order
 PICKED = {8: ["cheese_overhead", "wait_then_steals", "cheese_after_fall", "patty_rolls_away", "lapse_L08", "patty_new_a"], 9: ["bun_throw", "bun_faint", "lapse_L09", "buns_fast"], 10: ["first_sauce", "ketchup_war", "bun_comes_along", "lapse_L10", "sauce_mess"],
-          12: ["on_his_back_with_patty", "lapse_L12", "burger_fail_15", "burger_23_end", "burger_fail_24", "burger_fail_48", "burger_73_end", "burger_fail_85", "burger_89"]}
+          12: ["on_his_back_with_patty", "lapse_L12", "burger_fail_15", "burger_23_end", "burger_fail_24", "burger_fail_48", "burger_73_end", "burger_fail_85", "burger_89"],
+          13: ["two_fail_36", "two_fail_178", "two_302_end", "two_fail_352", "two_302"]}      # lettuce and tomato. when the 3 with the pickle are there: swap the last one for the best of those and set UP_TO to 13
+if UP_TO > 12: PICKED[12] = ["on_his_back_with_patty", "lapse_L12", "burger_23_end", "burger_fail_24", "burger_89_end"]      # shorter, so it stays around 20 minutes, and only one whole burger, the one at the very end
 WHY = json.loads((ROOT / "why.json").read_text())      # why each moment matters for the story, for nyla's voiceover
 FORCE = False       # film even if the file is there
 
@@ -44,7 +46,7 @@ def intro():
 
 def story():
     """Per lesson: what he does, in order of tries, then the time lapse, then the try where he passes. It ends on the pass of the last lesson."""
-    E = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if not e["wide"] and (ROOT / "footage" / e["file"]).exists()]; E += [e for e in json.loads((ROOT / "footage" / "clips_hidden.json").read_text()) if e["moment"] in MORE and not e["wide"] and e["file"].startswith("picks/")]; laps = {e["moment"]: e for e in E if e["type"] == "time lapse"}; parts = []; picks = {p["name"]: p for p in json.loads((ROOT / "footage" / "picks.json").read_text())}
+    E = [e for e in json.loads((ROOT / "footage" / "clips.json").read_text()) if not e["wide"] and (ROOT / "footage" / e["file"]).exists()]; E += [e for e in json.loads((ROOT / "footage" / "clips_hidden.json").read_text()) if e["moment"] in MORE and not e["wide"] and e["file"].startswith("picks/")]; E += [e for e in json.loads((ROOT / "footage" / "clips_more.json").read_text()) if not e["wide"] and not any(x["file"] == e["file"] for x in E)]; laps = {e["moment"]: e for e in E if e["type"] == "time lapse"}; parts = []; picks = {p["name"]: p for p in json.loads((ROOT / "footage" / "picks.json").read_text())}
     use = lambda e: longer(e, picks[e["moment"]]) if e["moment"] in LONG else used(e)
     for l in LESSONS[:UP_TO]:
         if l["id"] in PICKED: parts.append((l["title"], [used(next(e for e in E if e["moment"] == n and e.get("slow") in (1, None))) for n in PICKED[l["id"]]])); continue
@@ -90,7 +92,7 @@ def numbers():
 
 def total(l): t = l["totals"]; return f"{t['tries']:,} tries (up to number {t['last_try']:,}), {t['hours']:,.1f} hours for him, " + (f"{t['minutes'] / 60:.1f} hours" if t["minutes"] >= 90 else f"{t['minutes']:.1f} minutes") + " for us."
 def two(e): return " A second frank, trained the same way. The real one wasn't saving every try yet." if "second frank" in e["what"] else ""
-def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else "a test try, his finished brains"
+def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else f"burger with lettuce and tomato, try {int(e['run'].split('_')[-1])} of 404" if e["moment"].startswith("two_") else "a test try, his finished brains"
 def why(e): return WHY.get(e["moment"]) or WHY.get(Path(e["file"]).stem, "")
 def says(e): return "posed: " + e["title"] if e.get("posed") or e["type"] == "intro" else f"time lapse, {e['what'].split('. ')[0]}." + two(e) if e["type"] == "time lapse" else f"{whose(e)}: {e['what']}"
 

@@ -67,5 +67,11 @@
  "burger_fail_48": "More than 20 tries since the first good one, and he falls over with the first bun.",
  "burger_73_end": "Number two, 50 tries after the first.",
  "burger_fail_85": "Four tries before the last one, he falls over after 4 seconds.",
- "burger_89": "Number three, his fastest, and the goal: 3 clean burgers in 89 tries. One take, nothing cut out, every move is his own. A planner in the code picks which of his brains is next. He couldn't stay on his feet at the start."
+ "burger_89": "Number three, his fastest, and the goal: 3 clean burgers in 89 tries. One take, nothing cut out, every move is his own. A planner in the code picks which of his brains is next. He couldn't stay on his feet at the start.",
+ "two_fail_36": "A harder burger now: lettuce and tomato too. The slices were already cut when he started, he learned the cutting in its own lesson. New count from zero, and it takes 404 tries to get 3.",
+ "two_fail_178": "This was almost a finished burger. A taller pile slips more easily. It has to stay in one piece to count, so this one doesn't.",
+ "two_302_end": "One of 3 that worked. Every layer is there: lettuce, tomato, melted cheese, patty.",
+ "two_fail_352": "50 tries after a clean one, he falls over with the tomato. One good try doesn't mean he can always do it.",
+ "two_302": "The whole burger with lettuce and tomato in one take, nothing cut out. 3 clean ones in 404 tries. No pickle yet.",
+ "burger_89_end": "Number three, and his first goal: 3 clean burgers in 89 tries."
 }

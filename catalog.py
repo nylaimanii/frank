@@ -26,6 +26,12 @@ NOT_YET = "almost, he hasn't passed it yet: {}"; UNSURE = set()      # frozen, b
 PASSED = "he passed it: {}"             # these go above everything, nyla wants to see a job the night it passes
 WHOLE = "he passed it: a whole patty, start to finish"      # every job in one try, a different brain for each job. jobpass.py whole
 RECIPES = dict(buns="he passed it: toasting both buns, start to finish", sauce="he passed it: the sauce, start to finish", stack="he passed it: stacking and the plate, start to finish", early_burger="HIS FIRST WHOLE BURGERS: 6 of 440 tries on a practice copy. no mustard and no slices, so they don't count for the finish line", burger="THE WHOLE BURGER, start to finish: 3 clean ones in 89 real tries. ketchup, patty, melted cheese, mustard, toasted buns, no slices, one brain per job")      # whole recipes, all his brains taking turns. the last one here comes first on the page
+TWO = "THE BURGER WITH LETTUCE AND TOMATO, start to finish: 3 clean ones in 404 real tries. no pickle yet. the slices start already cut, one brain per job"      # jobs/full_old1_*. the 3 good ones are in clips_more.json, the fails here are for the rough cut
+def full():
+    """The name of the burger with the pickle, with the real count from the recordings."""
+    try: d = json.loads((ROOT / "runs" / "jobs" / "full_tries.json").read_text()); assert d.get("pickle", True); return f"THE BURGER WITH EVERYTHING, start to finish: {sum(m['good'] and not m['broken'] for m in d['tries'])} clean ones in {len(d['tries']):,} real tries. lettuce, tomato and pickle. the slices start already cut, one brain per job"
+    except (OSError, ValueError, AssertionError): return "the burger with everything, not finished yet"
+RECIPES["full"] = full()
 WHOLE_OLD = "a whole patty, the old recipe: two shakers, both sides (not passed)"      # nyla made the recipe simpler on dec 28. the clips stay up, under their own name
 BIG = "lapse_L07"                   # nyla wants this one above everything
 TONGUE_FIX, TONGUE_TRY = 29736960, 195772   # last training step and try with the old tongue, which sank into things (runs/brain_before_new_tongue_switch.pt)
@@ -88,7 +94,8 @@ def copies():
 def jobs():
     """Tries by the one brain that passed a job, by itself. jobpass.py records them. No try number: it isn't practice."""
     out = {}
-    for f in sorted((ROOT / "runs" / "jobs").glob("*_[0-9][0-9]*.json")): m = json.loads(f.read_text())["meta"]; out[f"jobs/{f.stem}"] = dict(m, id=f"jobs/{f.stem}", attempt=0, steps=TONGUE_FIX + 1)
+    used = {p["run"] for p in json.loads(PICKS.read_text())}      # only the ones with a clip. there are thousands and they're big
+    for f in sorted(f for f in (ROOT / "runs" / "jobs").glob("*_[0-9][0-9]*.json") if f"jobs/{f.stem}" in used): m = json.loads(f.read_text())["meta"]; out[f"jobs/{f.stem}"] = dict(m, id=f"jobs/{f.stem}", attempt=0, steps=TONGUE_FIX + 1)
     return out
 
 
@@ -109,7 +116,7 @@ def rows(p, r):
         a, b = p["slowmo"] if slow > 1 else (p["from"], p["to"]); secs = round((b - a) * slow, 1)
         job = dict(id=r["id"], shot=shot, at=at, to=b, slow=slow, width=1920, height=1080, out=str(FOOT / file), **{"from": a})
         if shot == "near" and p.get("cam"): job["cam"] = p["cam"]
-        out.append(dict(file=file, moment=p["name"], wide=wide, group=(WHOLE_OLD if "_old" in r["id"] else WHOLE) if r.get("job") == "whole" else RECIPES[r["job"]] if r.get("job") in RECIPES else ((NOT_YET if r["job"] in UNSURE else PASSED) if frozen(r["job"]) else AGAIN).format(JOB_NAMES.get(r["job"], r["job"])) if r.get("job") else TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", slow mo" if slow > 1 else ", whole kitchen"), what=p["what"], why=p["why"],
+        out.append(dict(file=file, moment=p["name"], wide=wide, group=(WHOLE_OLD if "_old" in r["id"] else WHOLE) if r.get("job") == "whole" else TWO if r["id"].startswith("jobs/full_old1_") else RECIPES[r["job"]] if r.get("job") in RECIPES else ((NOT_YET if r["job"] in UNSURE else PASSED) if frozen(r["job"]) else AGAIN).format(JOB_NAMES.get(r["job"], r["job"])) if r.get("job") else TOP if p.get("best") and (p.get("score") or 0) >= GOOD else BY_ID[p["lesson"]]["title"], type=p["kind"], title=p["title"] + ("" if not wide else ", slow mo" if slow > 1 else ", whole kitchen"), what=p["what"], why=p["why"],
                         watch=[dict(t=round((at - a) * slow, 1), see="the moment")], lesson=p["lesson"], tries=None if r.get("copy") or r.get("job") else tries(r), copy=bool(r.get("copy")), angle="wide" if not wide or slow > 1 else "whole kitchen", angle_why="close enough to see his face and what he's using" if not wide else "the whole kitchen, so you can see where he is",
                         slow=slow, job_passed=r.get("job") if r.get("job") not in ("whole", *RECIPES) else None, speed=None, posed=False, fact=None, step=None, extra=False, secs=secs, run=r["id"], score=p.get("score"), best=p.get("best"), off=p.get("off"), before_tongue_fix=r["steps"] <= TONGUE_FIX, before_real_cutting=tries(r) <= CUT_TRY if p["lesson"] == 7 and not r.get("copy") else None, job=job))
     return out
@@ -134,7 +141,7 @@ def main():
     try: cut = [e for e in [json.loads((FOOT / "rough_cut.json").read_text())] if there(e)]       # montage.py writes this
     except (OSError, ValueError): cut = []
     done = {j: json.loads((ROOT / "runs" / "jobs" / f"{j}_tries.json").read_text())["team"].get("t", (ROOT / "runs" / "jobs" / f"{j}_tries.json").stat().st_mtime) for j in {r["job"] for r in by.values() if r.get("job")} - {"whole", *RECIPES}}; done |= {"whole": 0, "whole_old": 0} if any(r.get("job") == "whole" for r in by.values()) else {}; done |= {j: 0 for j in RECIPES if any(r.get("job") == j for r in by.values())}      # the jobs he passed go above everything, the newest pass first, 3 clips each
-    new = [clean(e) for j in sorted(done, key=lambda j: (j != "whole_old", [*RECIPES].index(j) + 1 if j in RECIPES else 0, j.startswith("bun"), j == "whole", frozen(j) and j not in UNSURE, done[j]), reverse=True) for p in sorted([p for p in picks if by[p["run"]].get("job") == j.removesuffix("_old") and ("_old" not in p["run"]) == (j != "whole_old") and not p.get("off") and (p.get("score") or 0) >= GOOD], key=lambda p: -p["score"])[:8 if j == "early_burger" else 6 if j == "burger" else 3] for e in rows(p, by[p["run"]]) if there(e)]
+    new = [clean(e) for j in sorted(done, key=lambda j: (j != "whole_old", [*RECIPES].index(j) + 1 if j in RECIPES else 0, j.startswith("bun"), j == "whole", frozen(j) and j not in UNSURE, done[j]), reverse=True) for p in sorted([p for p in picks if by[p["run"]].get("job") == j.removesuffix("_old") and ("_old" not in p["run"]) == (j != "whole_old") and not p.get("off") and (p.get("score") or 0) >= GOOD], key=lambda p: -p["score"])[:8 if j == "early_burger" else 6 if j in ("burger", "full") else 3] for e in rows(p, by[p["run"]]) if there(e)]
     best = [e for e in show if e["group"] == TOP]; order = [l["title"] for l in LESSONS]; rest = sorted([e for e in show if e["group"] != TOP], key=lambda e: order.index(e["group"])); big = [dict(e, group="the big one") for e in laps if e["moment"] == BIG]; show = new + big + best + [e for e in laps if e["moment"] != BIG] + cut + rest
     try: known = json.loads(KEEP.read_text())
     except (OSError, ValueError): known = {}
