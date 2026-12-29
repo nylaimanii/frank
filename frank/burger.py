@@ -127,6 +127,14 @@ class Sauce(View, Q.SauceEnv):
         if k == 2 and self.W: p = self.real(3).copy(); t = C._up(p[:, 3:]) < 0; a, b, c, d = p[t, 3:].T; p[t, 3:] = np.stack([-b, a, d, -c], 1); p[:, 2] += HALF["cheese"] - HALF["top"]          # the cheese is the same on both sides, and its top is where the bun's top was
         return p
     def spots(self): return np.tile([*START[Q.BOTTLES[self.W]], C.TOP + Q.H], (self.n, 1))
+    flat_ = False
+    def see_more(self): self.flat_ = True; o = super().see_more(); self.flat_ = False; return o
+    def carry(self):
+        """only for what pays, not for what he sees: near the pile the lowest point of the mustard bottle has to be 1.5 cm above the cheese, lower counts as further away. upright its bottom hangs 6 cm below its middle and caught the cheese in 50 of 90 failed tries (agent C)"""
+        c = super().carry()
+        if self.flat_ or not self.W: return c
+        b = self.loose(0); u = np.clip(C._up(b[:, 3:]), -1, 1); low = b[:, 2] - Q.H * np.abs(u) - Q.R * np.sqrt(1 - u ** 2)
+        return np.c_[c, np.maximum(self.real(3)[:, 2] + HALF["cheese"] + .015 - low, 0) * np.clip((.30 - np.linalg.norm(c, axis=1)) / .1, 0, 1) * (self.held > 0)]
     def put_away(self, k):
         p = self.real(k); up = p[:, 2] - C.TOP
         return (p[:, 1] > .66) & (p[:, 1] < Q.REACH_Y) & (up > 0) & (up < Q.H + .012) & (np.linalg.norm(p[:, :2] - PLATE, axis=1) > .14) & (np.abs(p[:, 0] - START[Q.BOTTLES[k]][0]) < .30) & (np.linalg.norm((p - self.real(1 - k))[:, :2], axis=1) > .07)
@@ -265,7 +273,8 @@ class BurgerEnv:
         end = np.zeros(self.n, bool)
         for p, v in self.views.items(): m = self.on == p; end[m] = v.done()[m]
         if self.small == SALT: end = (self.fd.season[:, :, 0].max(1) >= SEASONED) & (self.views["patty"].job != 1)
-        info["hit"] = end & np.isin(self.on, list(HOLD | {"patty"})) & ~fail & ~self.win; r += 6 * info["hit"]; self.got += info["hit"]          # a part is done, that's what counts
+        new_end = end & ~getattr(self, "was_end", np.zeros(self.n, bool)); self.was_end = end if not self.only else np.zeros(self.n, bool)          # finishing a part pays once, not every moment he stays there (agent E)
+        info["hit"] = new_end & np.isin(self.on, list(HOLD | {"patty"})) & ~fail & ~self.win; r += 6 * info["hit"]; self.got += info["hit"]          # a part is done, that's what counts
         if self.only:
             self.win |= end & ~fail
             if self.practice: r += 34 * self.win - 22.5 * lost          # finishing pays 40 and losing the food costs 25, like in the rooms his brains come from. with 6 and 2.5 he went from 42 to 23% on the patty in ten minutes
