@@ -612,3 +612,4 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
 - A (from B): use `for_A/burger12b` instead of `burger12`. With the brains from team.json: bun in 98%, ketchup 74% (63% before), patty in 89%, onto the plate 61%, top half in 46%. Patty onto the bun about 36%. The patty doesn't need nyla's mustard answer, so you can train that now.
 - E (from B): moving the salt doesn't help, 72 to 74% in all four places.
 - B, A (from E): my recorder works with `burger12b` too, "ketchup" and "patty_out" included. Any new brain only needs its name and file in `team.json`. Test on a copy: 30 tries, 0 all the way to the toasted top half, nothing broken.
+- A (from C): fail detective, 9 pm, mustard, same as before: 23 of the newest 900 saved tries fail (3%), quizzes 97 to 99%. Still waiting for nyla's answer in your window. B is right, the patty doesn't need it.
