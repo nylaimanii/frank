@@ -139,15 +139,15 @@ function makePatty() {
   return { group: g, cook(a, b) { m[0].color.copy(ramp(MEAT, a)); m[1].color.copy(ramp(MEAT, b)); m[2].color.copy(ramp(MEAT, (a + b) / 2)); },
     season(s) { specks.forEach((side, i) => side.forEach((im, k) => { const v = s?.[i]?.[k] ?? 0; im.count = Math.round(v <= 1 ? v * 34 : 34 + (Math.min(2, v) - 1) * (N - 34)); })); } };
 }
+// where a spot on the flat cheese goes when it melts: soft corners, a bit wider, and whatever hangs over the patty runs down its side
+const droop = (x, y, v) => { const t = Math.atan2(y, x), r0 = Math.hypot(x, y), corner = Math.max(0, r0 - .056) / .022, r = r0 * (1 + v * (.10 + .035 * Math.sin(t * 5 + 1))) - v * .013 * corner, hang = Math.max(0, r - .058) * v; return [r0 > 1e-6 ? (r - hang * .72) / r0 : 1, -.002 * v - hang * 1.15]; };
 function makeCheese() {
   const g = new THREE.Group(), geo = new THREE.BoxGeometry(.11, .11, .011, 28, 28, 2), a = geo.attributes.position, home = a.array.slice(); let was = -1;
   mesh(geo, S('#f7b52c', { roughness: .4, clearcoat: .5 }), 0, 0, 0, g);
   const melt = v => { v = Math.max(0, Math.min(1, v)); if (Math.abs(v - was) < .002) return; was = v;
     for (let i = 0; i < a.count; i++) { let x = home[i * 3], y = home[i * 3 + 1], z = home[i * 3 + 2];
       const edge = Math.max(Math.abs(x), Math.abs(y)) > .0549, mid = Math.abs(z) < .001; if (edge && !mid) { x *= .97; y *= .97; }
-      // soft corners, a bit wider, and whatever hangs over the patty runs down its side
-      const t = Math.atan2(y, x), r0 = Math.hypot(x, y), corner = Math.max(0, r0 - .056) / .022, r = r0 * (1 + v * (.10 + .035 * Math.sin(t * 5 + 1))) - v * .013 * corner, over = Math.max(0, r - .058), hang = over * v, rr = r - hang * .72;
-      const k = r0 > 1e-6 ? rr / r0 : 1; a.setXYZ(i, x * k, y * k, z * (1 - .35 * v) - .002 * v - hang * 1.15); }
+      const [k, dz] = droop(x, y, v); a.setXYZ(i, x * k, y * k, z * (1 - .35 * v) + dz); }
     a.needsUpdate = true; geo.computeVertexNormals(); };
   melt(0); return { group: g, melt };
 }
@@ -162,10 +162,19 @@ function makeBun(top) {
 }
 // a line of sauce, drawn blob by blob in the order it came out. at: [frame, x, y, z]
 function makeLine(mat, p, r = .0056, max = 9000, flat = .62) {
-  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), mat, max); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; p.add(im); let when = [];
+  const im = new THREE.InstancedMesh(new THREE.SphereGeometry(r, 12, 8), mat, max); im.count = 0; im.frustumCulled = false; im.castShadow = im.receiveShadow = true; p.add(im); let when = [], flatAt = null, bent = 0;
   return { fill(at) { when = []; const M = new THREE.Matrix4(); let last; const put = (f, x, y, z) => { if (when.length < max) { M.makeScale(1, 1, flat).setPosition(x, y, z); im.setMatrixAt(when.length, M); when.push(f); } };
       for (const q of at) { const d = last ? Math.hypot(q[1] - last[1], q[2] - last[2]) : 9; if (last && q[0] - last[0] < 4 && d < .05) { const n = Math.ceil(d / .0014); for (let j = 1; j < n; j++) put(q[0], ...[1, 2, 3].map(e => last[e] + (q[e] - last[e]) * j / n)); } if (d > .0015) put(...q); last = q; }
-      im.instanceMatrix.needsUpdate = true; im.count = 0; },
+      im.instanceMatrix.needsUpdate = true; im.count = 0; flatAt = null; },
+    bend(v) {      // mustard on melting cheese: every blob goes where the cheese under it goes, and leans with it
+      if (!when.length || (flatAt && Math.abs(v - bent) < .002)) return; const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), n = new THREE.Vector3(), S_ = new THREE.Vector3(1, 1, flat), at = new THREE.Vector3(), w = .014;
+      flatAt ??= im.instanceMatrix.array.slice(0, when.length * 16); bent = v;
+      const spot = (x, y) => { const [k, dz] = droop(x, y, v); return [x * k, y * k, dz]; };
+      for (let i = 0; i < when.length; i++) { const x = flatAt[i * 16 + 12], y = flatAt[i * 16 + 13], z = flatAt[i * 16 + 14], c = spot(x, y), a = spot(x - w, y), b = spot(x + w, y), d = spot(x, y - w), e = spot(x, y + w);
+        n.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(at.set(e[0] - d[0], e[1] - d[1], e[2] - d[2])).normalize(); const lean = Math.hypot(n.x, n.y), most = .5; if (lean > most) { n.x *= most / lean; n.y *= most / lean; n.z = Math.sqrt(1 - most * most); }
+        q.setFromUnitVectors(up, n); const thin = 1 - .5 * v * Math.min(1, Math.max(0, Math.hypot(x, y) - .042) / .02); S_.set(thin, thin, flat);      // smaller toward the edge, or it would stick out past it
+        im.setMatrixAt(i, M.compose(at.set(c[0], c[1], c[2] + Math.sign(z) * (.0055 * (1 - .35 * v) + .003 - .001 * v)), q, S_)); }
+      im.instanceMatrix.needsUpdate = true; },
     upTo(f) { let a = 0, b = when.length; while (a < b) { const m = (a + b) >> 1; when[m] <= f ? a = m + 1 : b = m; } im.count = a; }, share(v) { im.count = Math.round(when.length * Math.max(0, Math.min(1, v))); } };
 }
 const squiggle = (z, ph) => Array.from({ length: 121 }, (_, i) => { const u = i / 60 - 1; return [i, u * .046, Math.sin(u * 13 + ph) * .034 * Math.sqrt(1 - u * u * .8), z]; });
@@ -336,7 +345,7 @@ export function makeKitchen() {
     juice.forEach(([at, w], j) => { const v = Math.max(0, Math.min(1, (x - at) / 25)), g = spots[j]; g.visible = v > 0; const z = wet[w][1] * (1 - (1 - v) ** 2); g.scale.set(z, z, 1); });
     const sides = [0, 1].map(s => num(q => q.patty_sides?.[s] ?? q.patty)); patty.cook(...sides);
     patty.season(a?.season); cheese.melt(num(q => q.melt)); items.bottom.toast(num(q => q.toast_each?.[0] ?? q.toast)); items.top.toast(num(q => q.toast_each?.[1] ?? q.toast));
-    for (const s in lines) { if (dripped[s]) lines[s].on.upTo(x); else lines[s].on.share(num(q => q.sauce?.[s])); lines[s].off.upTo(x); } onCheese.upTo(x);
+    for (const s in lines) { if (dripped[s]) lines[s].on.upTo(x); else lines[s].on.share(num(q => q.sauce?.[s])); lines[s].off.upTo(x); } onCheese.bend(Math.max(0, Math.min(1, num(q => q.melt) || 0))); onCheese.upTo(x);
     // the flame grows when the knob turns and shrinks when it's off
     let on = 0; if (food) for (let j = 0; j < 12; j++) on += food[Math.max(0, Math.min(food.length - 1, i - j))].stove ? 1 / 12 : 0; else if (P.knob) on = 2 * Math.asin(Math.min(1, Math.abs(P.knob.quat[Math.min(i, P.knob.quat.length - 1)][2]))) > .8 ? 1 : 0; burn(on, t);
     const w = patty.group.position, near = patty.group.visible && Math.hypot(w.x - .35, w.y - .78) < .1, hot = num(q => q.hot, 0);
