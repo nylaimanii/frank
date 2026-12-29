@@ -203,7 +203,7 @@ def film(key, p, draft=False):
 
 
 NAME = lambda key: "lapse_journey" if key == "journey" else f"lapse_L{key:02d}"
-TITLE = lambda key: "from his first step to cutting a tomato" if key == "journey" else BY_ID[key]["title"]
+TITLE = lambda key: "from his first step to cutting a tomato" if key == "journey" else "practising the burger: the patty, then the mustard" if key == 12 else BY_ID[key]["title"]
 
 
 def laps(entry=None, key=None, score=None):
