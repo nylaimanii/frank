@@ -102,7 +102,11 @@ def small_steps(where, lesson):
 
 def split(quiz, runs):
     """one dict per lesson he has started"""
-    out = []
+    out, done = [], set()          # recipes pass with 3 clean ones on camera, not with a quiz, so there is no "passed" run of them
+    try: done |= set(json.loads((RUNS / "status.json").read_text()).get("passed", []))
+    except (OSError, ValueError): pass
+    try: done |= {12} if sum(bool(t.get("good")) and not t.get("broken") for t in json.loads((RUNS / "jobs" / "burger_tries.json").read_text())["tries"]) >= 3 else set()
+    except (OSError, ValueError, KeyError): pass
     start = dict(steps=0, attempts=0, t=min((m["made"] for m in runs), default=quiz[0]["t"] if quiz else 0))
     for L in LESSONS:
         q = [d for d in quiz if d["lesson"] == L["id"]]
@@ -114,7 +118,7 @@ def split(quiz, runs):
         new = max((m for m in runs if m["lesson"] == L["id"]), key=lambda m: m["made"], default=None)
         end = q[-1] if q else dict(steps=new["steps"], attempts=new["attempt"], t=new["made"]) if new else s          # the whole burger has no quiz of its own, so his newest run says how far he is
         out.append(dict(L=L, q=q, s=s, end=end, waited=waited, runs=[m for m in runs if m["lesson"] == L["id"]],
-                        passed=any(m["lesson"] == L["id"] and m["tag"] == "passed" for m in runs)))
+                        passed=any(m["lesson"] == L["id"] and m["tag"] == "passed" for m in runs) or L["id"] in done))
         start = end
     return out
 
