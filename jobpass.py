@@ -86,7 +86,7 @@ def whole(job="whole", good=3, least=N, most=1000, again=False, more=False):
         import shutil; shutil.copytree(ROOT / "frank", mine / "code" / "frank", ignore=shutil.ignore_patterns("__pycache__")); dirty = subprocess.run(["git", "status", "--porcelain", "frank"], cwd=ROOT, capture_output=True, text=True).stdout.strip(); (mine / "code" / "commit.txt").write_text(code + (" and these weren't committed yet:\n" + dirty if dirty else "") + "\n")
     if (mine / "code").exists(): sys.path.insert(0, str(mine / "code")); os.environ["FRANK_RUNS"] = str(RUNS); codes = [(mine / "code" / "commit.txt").read_text().strip()]; code = codes[0]      # his own copy of the code too: he can go on training and changing, and all these tries are still the same frank. --more uses the same copy
     first = len(ms) + len(again) + 1
-    with mp.get_context("spawn").Pool(2) as pool:          # 2 at a time, he's practising
+    with mp.get_context("spawn").Pool(3 if job == "burger" else 2) as pool:          # not more, he's practising
         for m in pool.imap(one, [(job, k, str(mine)) for k in range(first, most + 1)]):          # in order, so the count is honest
             (again if any(m["events"] == x["events"] and same(m["id"], x["id"]) for x in ms) else ms).append(m); tmp = log.with_suffix(".tmp"); tmp.write_text(json.dumps(dict(job=job, code=code, codes=codes, team=team, tries=ms, repeats=again), indent=1)); tmp.replace(part)
             print(m["id"], "DID IT" if m["good"] else "didn't", m["end"], m["events"][-1]["t"], [(e.get("what"), e["t"]) for e in m["events"] if e["type"] == "reached"], "BROKEN " + str(m["broken"][:2]) if m["broken"] else "", "stove on by", [(x["t"], x["by"]) for x in m["stove"] if x["on"]], flush=True)

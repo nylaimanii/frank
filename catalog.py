@@ -88,7 +88,7 @@ def copies():
 def jobs():
     """Tries by the one brain that passed a job, by itself. jobpass.py records them. No try number: it isn't practice."""
     out = {}
-    for f in sorted((ROOT / "runs" / "jobs").glob("*_[0-9][0-9].json")): m = json.loads(f.read_text())["meta"]; out[f"jobs/{f.stem}"] = dict(m, id=f"jobs/{f.stem}", attempt=0, steps=TONGUE_FIX + 1)
+    for f in sorted((ROOT / "runs" / "jobs").glob("*_[0-9][0-9]*.json")): m = json.loads(f.read_text())["meta"]; out[f"jobs/{f.stem}"] = dict(m, id=f"jobs/{f.stem}", attempt=0, steps=TONGUE_FIX + 1)
     return out
 
 
