@@ -15,7 +15,7 @@ export function poseRun(run, secs = 16) {
 }
 
 export const COUNTER = { x: [-1.75, 2.75], y: [.62, 1.35], z: [0, .37] }, FRIDGE = { x: [-2.52, -1.84], y: [.62, 1.32], z: [0, 1.1] };
-const PLATE = [2.1, .78, .38], FACE_Z = .09, D = Math.PI / 180;
+const PLATE_AT = lesson => [lesson >= 11 ? -.01 : 2.1, .78, .38], FACE_Z = .09, D = Math.PI / 180;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul = (a, k) => a.map(v => v * k);
 const len = a => Math.hypot(...a), norm = a => mul(a, 1 / (len(a) || 1)), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -43,6 +43,7 @@ export class Cameras {
     // once he drops off the edge the camera stays put and lets him go
     const spot = run.pos.map((p, i) => { const q = run.pos[Math.min(i, this.fall)][0]; return [q[0], q[1], Math.max(.1, q[2])]; });
     this.path = smooth(spot, .07); this.near = smooth(spot, .2);
+    this.plate = PLATE_AT(run.meta?.lesson ?? 0);      // the same place kitchen.js draws it
     this.goal = smooth(run.target.map(t => [t[0], t[1], 0]), .05);
     // which way he faces, as an angle away from "facing the front". held within 85 degrees so we never end up in the counter
     const facing = (off) => { let side = 0; return run.quat.map((_, i) => {
@@ -154,7 +155,7 @@ case 'wide': return this.aspect < 1 ? { pos: [p[0] * .9, -4.5, 1.75], at: [p[0] 
       case 'crash': { const l = L(), k = ease((t - this.at - .7) / .35), z = add(q, [0, 0, .03]); return { pos: l.pos, at: mix(l.at, z, k), fov: mix(l.fov, this.tight(l.pos, z, .34, .85), k) }; }
       case 'shoulder': { const o = this.front(this.back[i][0] + 14, .85, .42), f = norm([-o[0], -o[1], 0]); return { pos: add(p, o), at: add(p, [f[0] * .22, f[1] * .22, .1]), fov: 40 }; }   // from behind him, onto whatever he's working on
       case 'counter': return { pos: [clamp(p[0] + .35, -1.6, 2.6), .67, .62], at: add(p, [0, 0, .02]), fov: 44 };   // from the worktop, down at him
-      case 'plate': { const d = norm([PLATE[0] - p[0], Math.max(.25, PLATE[1] - p[1]), 0]), e = [PLATE[0] + d[0] * .52, Math.min(1.6, PLATE[1] + d[1] * .52), .66], a = add(p, [0, 0, .05]); return { pos: e, at: a, fov: clamp(this.tight(e, a, .9, 1), 14, 44) }; }
+      case 'plate': { const PLATE = this.plate, d = norm([PLATE[0] - p[0], Math.max(.25, PLATE[1] - p[1]), 0]), e = [PLATE[0] + d[0] * .52, Math.min(1.6, PLATE[1] + d[1] * .52), .66], a = add(p, [0, 0, .05]); return { pos: e, at: a, fov: clamp(this.tight(e, a, .9, 1), 14, 44) }; }
       case 'board': return { pos: [-.5, 1.28, .74], at: [-.99, .66, .4], fov: 40 };                  // bolted down behind the cutting board: the food, the blade, and his face behind them
       case 'tip': {                                                                                 // right beside the tip of his tongue, side on, so you see what it touches
         const T = this.tips ??= smooth(this.run.tongue?.tip ?? this.path, .2), at = i => T[Math.min(i, T.length - 1)], a = at(i), j = clamp(Math.round((this.at) * this.fps), 0, this.n - 1), d = sub(at(j), this.path[j]); let o = norm([d[1], -d[0], 0]); if (o[1] > 0) o = mul(o, -1); return { pos: add(a, [o[0] * .5, o[1] * .5, .13]), at: add(a, [0, 0, .01]), fov: 34 };
