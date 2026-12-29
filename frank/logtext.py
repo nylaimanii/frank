@@ -657,7 +657,7 @@ CHANGES = [
          before="0", after="3 of 404 on camera, with lettuce and tomato, nothing broken", worked="yes"),
     dict(id="L13-done", short=dict(wrong="No pickle on the burger yet.", did="Two small brains for the pickle: one picks it up, one lays it down.", before="0", after="3 of 1,191, with everything", worked="done"), lesson=13, title="frank made the burger with everything", at="dec 29, 10:57 am", frog="the real Frank, a different brain for every job",
          wrong="He got the pickle right above its spot and then didn't let go. And when he did, his tongue swung 2 cm to the side and took the pickle and the tomato along.",
-         tell="1,191 whole tries in a row on camera, every one kept. Tries 486, 772 and 1,191 were clean, 166, 239 and 186 seconds long. The other 1,188 failed. In 486 the pickle peeks out from under the bun, 42% of it is covered. The rule was fixed before the filming, so it counts.",
+         tell="1,191 whole tries in a row on camera, every one kept. Tries 486, 772 and 1,191 were clean, 166, 239 and 186 seconds long. The other 1,188 failed. In 486 and 1,191 the pickle peeks out from under the bun, 42% and 53% of it is covered. In 772 it's all the way under. The rule was fixed before the filming, so it counts.",
          did="One brain picks the pickle up and carries it, another one only practised laying it down and what comes after letting go (0 to 32%). The lettuce went from 53 to 72% when falling over started to cost points in practice. The top bun practised on his own crooked piles with a pickle (43 to 48%). What didn't help: catching him when he tips over, other orders of the slices, laying the cheese back on. Honest notes: the slices start already cut near the plate, he cut them in his own lesson. It's one pickle slice, not three. The mustard is on the cheese. A planner decides which job is next, his brains do the moving. Two false alarms in the rules checker were fixed before this filming, a push out of nowhere is still caught. The first burgers and their brains are locked away unchanged.", kind="the finish line",
          before="3 of 404 with lettuce and tomato", after="3 of 1,191 on camera, with lettuce, tomato and pickle, nothing broken", worked="yes, done"),
 ]
@@ -681,6 +681,11 @@ TECH = {
     7: ["The food is made of slices held together by invisible glue. When the blade really goes through, the glue between two slices is gone (weld constraints).",
         "One chop is one cut. He has to lift the blade over the food again before the next one counts.",
         "Practice starts from different moments, so he learns the end of the job before he can do the start (a reverse curriculum)."],
+    12: ["Every job has its own small brain, and a planner that looks at the kitchen says whose turn it is. The planner never moves him (a hierarchy: a hand-written planner on top, learned skills below).",
+         "Each small brain practises from the moments where the job before it really ended, not from perfect starts (training on the states the policy itself reaches)."],
+    13: ["The new brains for the slices started from the brain that already knew how to put the top bun on, so they didn't start from zero (transfer learning).",
+         "The pickle was two problems, picking it up and letting go of it, so it got two brains (splitting a skill where it fails).",
+         "Chances multiply. Even if every single job works half of the time, a dozen in a row almost never do, and that's why 3 burgers took 1,191 tries (compounding error)."],
 }
 
 FACTS = {
@@ -704,4 +709,10 @@ FACTS = {
     7: ["It took him almost 1.4 million tries, from the evening of dec 26 to 7:17 pm on dec 27. The stove before it was the quickest thing he ever learned.",
         "For hours the wiggling of the knife earned him more points than finishing the cut, so that's what he did. That was our mistake, and once it was fixed, fetching food went from 12% to 94% within minutes.",
         "He passed just barely, and for real: 80% on 1,200 fresh tries afterwards. Tomato 89%, pickle 78%, lettuce 73%."],
+    12: ["He made 3 clean burgers in 89 tries on camera. That's about 1 in 30.",
+         "The fastest one took him 94 seconds, from a cold stove to the top bun.",
+         "In 30 of the 89 tries he ended up on his back."],
+    13: ["3 clean burgers with everything on them in 1,191 tries on camera. That's about 1 in 400.",
+         "All those tries together are 79 hours of frank time. He ended up on his back in 429 of them.",
+         "On the same morning, still without a pickle, everything was on the burger in try 178, but the top bun slid 3 millimeters too far. It didn't count, and then he knocked it over."],
 }

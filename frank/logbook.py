@@ -100,6 +100,12 @@ def small_steps(where, lesson):
                       for d in sorted(out.values(), key=lambda d: d["step"]) if d["rates"]], back=back)
 
 
+def clean3(name):
+    """3 clean ones on camera, that's how a recipe passes"""
+    try: d = json.loads((RUNS / "jobs" / name).read_text()); return d.get("pickle", True) and sum(bool(t.get("good")) and not t.get("broken") for t in d["tries"]) >= 3
+    except (OSError, ValueError, KeyError): return False
+
+
 def split(quiz, runs):
     """one dict per lesson he has started"""
     out, done = [], set()          # recipes pass with 3 clean ones on camera, not with a quiz, so there is no "passed" run of them
@@ -216,11 +222,15 @@ def build(where=RUNS):
         doc["lessons"].append(dict(id=L["id"], start_steps=s["steps"], title=L["title"], passed=x["passed"], pass_at=L.get("pass_at"), totals=t, points=pts, by_hour=by_hour(x),
                                    small=small_steps(where, L["id"]) if L["id"] in STEPS else None,
                                    line=[[round(hrs(d["steps"] - s["steps"]), 2), d["rate"], d["calm"]] for d in q],
-                                   changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"] or L["id"] == 12 and c["lesson"] == 13], tech=W.TECH.get(L["id"], []),
+                                   changes=[] if second else [fill(c) for c in W.CHANGES if c["lesson"] == L["id"]], tech=W.TECH.get(L["id"], []),
                                    no_changes=bool(x["passed"]) and not second and not any(c["lesson"] == L["id"] for c in W.CHANGES),
                                    facts=[f.format(**P2) for f in W.FACTS.get(L["id"], [])] if x["passed"] else []))
     done = {l["id"] for l in doc["lessons"]}
-    # lesson 13 (lettuce, tomato and pickle) was only practised on copies next to it, so it has no quizzes here and its changes stand with the whole burger. lesson 11 became part of the whole burger too
+    # lesson 13 (lettuce, tomato and pickle) was only practised on copies next to it, so it has no quizzes and no hours of its own here. lesson 11 became part of the whole burger
+    full = next(L for L in LESSONS if L["id"] == 13)
+    if not second and doc["lessons"] and doc["lessons"][-1]["id"] == 12 and any(c["lesson"] == 13 for c in W.CHANGES):
+        doc["lessons"].append(dict(id=13, start_steps=les[-1]["end"]["steps"], title=full["title"], passed=clean3("full_tries.json"), pass_at=full["pass_at"], totals=dict(hours=None, minutes=None, tries=None), points=[], by_hour=[], small=None, line=[],
+                                   changes=[fill(c) for c in W.CHANGES if c["lesson"] == 13], tech=W.TECH.get(13, []), no_changes=False, facts=W.FACTS.get(13, []) if clean3("full_tries.json") else []))
     nxt = next((L for L in LESSONS if L["id"] not in done and not (12 in done and L["id"] in (11, 13))), None); nxt = nxt if nxt and nxt["ready"] else None
     doc["next"] = nxt and dict(id=nxt["id"], title=nxt["title"], changes=[fill(c) for c in W.CHANGES if c["lesson"] == nxt["id"]], tech=W.TECH.get(nxt["id"], []))
     return doc
@@ -244,8 +254,9 @@ def md(d):
     for l in d["lessons"]:
         t = l["totals"]
         o += [f"## lesson {l['id']}: {l['title']}" + ("" if l["passed"] else " (still learning)"), "", "### totals", "",
+              *(["- He practised this only on copies, next to the main training, so there are no hours and tries of his own to count here.", ""] if t["tries"] is None else [
               f"- {t['hours']} frank hours", f"- {t['minutes']} real minutes" + (f", after waiting {t['waited']} minutes for the lesson to be built" if t["waited"] > 1 else ""),
-              f"- {t['tries']:,} tries (number {t['first_try']:,} to {t['last_try']:,})", f"- passing bar: {pct(l['pass_at'])}", ""]
+              f"- {t['tries']:,} tries (number {t['first_try']:,} to {t['last_try']:,})", f"- passing bar: {pct(l['pass_at'])}", ""])]
         o += ["### hour by hour", "", "| frank hours | pass rate | calm | what he was doing |", "|---|---|---|---|"] + [f"| {h['hours']} | {h['rate']} | {h['calm']} | {h['doing']} |" for h in l["by_hour"]] + [""]
         if l.get("small") and l["small"]["rows"]:
             o += ["### in smaller steps", "", "A step quiz is 201 tries. He moves up at 80% on two of them in a row. None of these count as passing the lesson, only the full real cut does.", "",
