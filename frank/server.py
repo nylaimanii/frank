@@ -73,6 +73,13 @@ def clips():
     return [x for x in c if isinstance(x, dict) and isinstance(x.get("file"), str)]
 
 
+def all_clips():
+    """The camera crew's list, with the clips filmed after they stopped on top (footage/clips_more.json, same format). The same list as long as neither changed. One that's also in clips.json shows from there."""
+    a, b = cached(FOOTAGE / "clips.json", clips), cached(FOOTAGE / "clips_more.json", lambda: load(FOOTAGE / "clips_more.json") or [])
+    if memo.get("all", (None,))[0] != (id(a), id(b)): have = {x["file"] for x in a}; memo["all"] = ((id(a), id(b)), [x for x in b if x["file"] not in have] + a)
+    return memo["all"][1]
+
+
 big = dict(t=0., sig=None, v="", b=b"{}")
 
 
@@ -86,7 +93,7 @@ def heavy():
         d = dict(lessons=school(), step_info={str(l): {str(k): dict(name=v["name"], does=v.get("does")) for k, v in s.items()} for l, s in getattr(lessons, "STEPS", {}).items()},
                  step_line=cached(RUNS / "steps.jsonl", steps), progress=cached(RUNS / "progress.jsonl", progress),
                  runs=cached(RUNS / "index.jsonl", lambda: [small(m) for m in rows(RUNS / "index.jsonl") if "timelapse" not in m["id"]]),
-                 clips=cached(FOOTAGE / "clips.json", clips), footage=[f for _, f in sorted(vids)],
+                 clips=all_clips(), footage=[f for _, f in sorted(vids)],
                  made={f: int(m) for m, f in vids})      # a clip filmed again keeps its name, so the page needs to know it's a new one
         sig = [id(d[k]) for k in ("lessons", "step_line", "progress", "runs", "clips")] + d["footage"] + sorted(d["made"].items())
         if sig != big["sig"] or not big["v"]:
