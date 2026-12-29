@@ -71,7 +71,7 @@ def slices(name="full"):
         except (OSError, ValueError, KeyError): continue
         try: on = [json.loads((RUNS / f"{x['id']}.json").read_text())["food"][-1]["stack"] for x in good]
         except (OSError, ValueError, KeyError, IndexError): return None
-        return [s for s in SLICES if on and all(s in o for o in on)]
+        return [s for s in SLICES if on and all(s in o or s + "s" in o for o in on)]      # the kitchen says pickles
 
 
 def over(st):
