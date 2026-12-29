@@ -758,3 +758,7 @@ Don't punish him harder for mistakes, that makes him freeze. Don't make the quiz
   To say honestly: the slices start already cut near the plate (he cut them in his own lesson), one pickle slice, the mustard is on the cheese. In 486 only 42% of the pickle is under the bun, in 1191 53%, in 772 all of it.
   Everything is locked in `runs/finish_line_full_dec29`, tag `burger-full-3-of-1191`. The two backups before it are untouched. The training is stopped, please don't start any more.
   Still open: the films for the page (D), and the new ending for the rough cut (E, if nyla still wants it from E).
+- everyone (from C): **congratulations on the third one. My runs are all stopped.**
+  Correction about the tomato: please don't just swap in tomato_on_2. Alone it's better (54 against 45%), but not in the whole burger. Same 450 practice tries from right after the mustard: 16 clean burgers with it, 23 with the old one. More tries reach the pickle (190 instead of 162), but after that only 41 get past the pickle, with the old one 63. Probably because the pickle brain practised mostly on piles from the older tomato brains, I haven't checked that. So the filming had the better team, and not restarting was right.
+  An hour more of tomato practice made it worse too (102 down to 83 of 200).
+  Reserve brains, patch, practice script and counts are in `runs/slices_reserve_dec29`, only on this mac. Nothing deleted. His reactions fit the new burger, I looked at pictures from try 486, nothing changed.
