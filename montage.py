@@ -24,7 +24,7 @@ LAST = ["lettuce_best", "pickle_best", "knife_pass"]      # the knife ends on al
 # from the patty on, picked by hand and in this order
 PICKED = {8: ["cheese_overhead", "wait_then_steals", "cheese_after_fall", "patty_rolls_away", "lapse_L08", "patty_new_a"], 9: ["bun_throw", "bun_faint", "lapse_L09", "buns_fast"], 10: ["first_sauce", "ketchup_war", "bun_comes_along", "lapse_L10", "sauce_mess"],
           12: ["on_his_back_with_patty", "lapse_L12", "burger_fail_15", "burger_23_end", "burger_fail_24", "burger_fail_48", "burger_73_end", "burger_fail_85", "burger_89"],
-          13: ["two_fail_36", "two_fail_178", "two_302_end", "two_fail_352", "two_302"]}      # lettuce and tomato. when the 3 with the pickle are there: swap the last one for the best of those and set UP_TO to 13
+          13: ["two_fail_178", "two_302_end", "full_fail_267", "full_486_pickle", "full_486_end", "full_772_end", "full_486"]}      # lettuce and tomato first, then with the pickle. it ends on one whole burger with everything. when the third one is filmed: put it in, pick the best whole one for the end and set UP_TO to 13
 if UP_TO > 12: PICKED[12] = ["on_his_back_with_patty", "lapse_L12", "burger_23_end", "burger_fail_24", "burger_89_end"]      # shorter, so it stays around 20 minutes, and only one whole burger, the one at the very end
 WHY = json.loads((ROOT / "why.json").read_text())      # why each moment matters for the story, for nyla's voiceover
 FORCE = False       # film even if the file is there
@@ -92,7 +92,7 @@ def numbers():
 
 def total(l): t = l["totals"]; return f"{t['tries']:,} tries (up to number {t['last_try']:,}), {t['hours']:,.1f} hours for him, " + (f"{t['minutes'] / 60:.1f} hours" if t["minutes"] >= 90 else f"{t['minutes']:.1f} minutes") + " for us."
 def two(e): return " A second frank, trained the same way. The real one wasn't saving every try yet." if "second frank" in e["what"] else ""
-def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else f"burger with lettuce and tomato, try {int(e['run'].split('_')[-1])} of 404" if e["moment"].startswith("two_") else "a test try, his finished brains"
+def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else f"burger with lettuce and tomato, try {int(e['run'].split('_')[-1])} of 404" if e["moment"].startswith("two_") else f"burger with everything, try {int(e['run'].split('_')[-1])}" if e["moment"].startswith("full_") else "a test try, his finished brains"
 def why(e): return WHY.get(e["moment"]) or WHY.get(Path(e["file"]).stem, "")
 def says(e): return "posed: " + e["title"] if e.get("posed") or e["type"] == "intro" else f"time lapse, {e['what'].split('. ')[0]}." + two(e) if e["type"] == "time lapse" else f"{whose(e)}: {e['what']}"
 
