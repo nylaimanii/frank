@@ -29,7 +29,7 @@ RECIPES = dict(buns="he passed it: toasting both buns, start to finish", sauce="
 TWO = "THE BURGER WITH LETTUCE AND TOMATO, start to finish: 3 clean ones in 404 real tries. no pickle yet. the slices start already cut, one brain per job"      # jobs/full_old1_*. the 3 good ones are in clips_more.json, the fails here are for the rough cut
 def full():
     """The name of the burger with the pickle, with the real count from the recordings."""
-    try: d = json.loads((ROOT / "runs" / "jobs" / "full_tries.json").read_text()); assert d.get("pickle", True); return f"THE BURGER WITH EVERYTHING, start to finish: {sum(m['good'] and not m['broken'] for m in d['tries'])} clean ones in {len(d['tries']):,} real tries. lettuce, tomato and pickle. the slices start already cut, one brain per job"
+    try: d = json.loads((ROOT / "runs" / "jobs" / "full_tries.json").read_text()); assert d.get("pickle", True); return f"THE BURGER WITH EVERYTHING, start to finish: {sum(m['good'] and not m['broken'] for m in d['tries'])} clean ones in {len(d['tries']):,} real tries. one slice each of lettuce, tomato and pickle. the slices start already cut, he learned the cutting in its own lesson. one brain per job"
     except (OSError, ValueError, AssertionError): return "THE BURGER WITH EVERYTHING: lettuce, tomato and pickle. he is still going for 3 clean ones"
 RECIPES["full"] = full()
 WHOLE_OLD = "a whole patty, the old recipe: two shakers, both sides (not passed)"      # nyla made the recipe simpler on dec 28. the clips stay up, under their own name

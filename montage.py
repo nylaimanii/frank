@@ -13,7 +13,7 @@ from frank.lessons import LESSONS
 ROOT = Path(__file__).resolve().parent
 OUT, CLIPS = ROOT / "video", ROOT / "video" / ".clips"
 WORKERS = 2         # few cameras, so his training stays fast
-UP_TO = int(os.environ.get("UP_TO", 12))          # the last lesson in the cut: from his first try ever to the 3 clean burgers. the old cut that ends at the knife is video/rough_cut_to_the_knife.mp4
+UP_TO = int(os.environ.get("UP_TO", 13))          # the last lesson in the cut: from his first try ever to the 3 clean burgers with everything. older cuts: video/rough_cut_to_the_burger.mp4 (12), video/rough_cut_to_the_knife.mp4 (7)
 INTRO = ["01_wide", "02_front", "05_glasses", "07_tie", "09_hands", "10_legs"]      # him standing still, so nyla can introduce him. right after his first try. posed
 # the same moments as on the page, but longer, so there's a calm stretch to talk over in every lesson: name of the pick -> from, to, the moment, what happens
 LONG = dict(passes_walking=(3.2, 13.7, 5.4, "He goes from target to target without falling, eight in a row in this clip."), passes_edge=(0, 9.4, 6.76, "He goes from target to target and never goes over the edge, nine in this clip."), passes_places=(0, 13.7, 2.2, "He goes to nine places in a row, all the right ones."),
@@ -24,8 +24,8 @@ LAST = ["lettuce_best", "pickle_best", "knife_pass"]      # the knife ends on al
 # from the patty on, picked by hand and in this order
 PICKED = {8: ["cheese_overhead", "wait_then_steals", "cheese_after_fall", "patty_rolls_away", "lapse_L08", "patty_new_a"], 9: ["bun_throw", "bun_faint", "lapse_L09", "buns_fast"], 10: ["first_sauce", "ketchup_war", "bun_comes_along", "lapse_L10", "sauce_mess"],
           12: ["on_his_back_with_patty", "lapse_L12", "burger_fail_15", "burger_23_end", "burger_fail_24", "burger_fail_48", "burger_73_end", "burger_fail_85", "burger_89"],
-          13: ["two_fail_178", "two_302_end", "full_fail_267", "full_486_pickle", "full_486_end", "full_772_end", "full_486"]}      # lettuce and tomato first, then with the pickle. it ends on one whole burger with everything. when the third one is filmed: put it in, pick the best whole one for the end and set UP_TO to 13
-if UP_TO > 12: PICKED[12] = ["on_his_back_with_patty", "lapse_L12", "burger_23_end", "burger_fail_24", "burger_89_end"]      # shorter, so it stays around 20 minutes, and only one whole burger, the one at the very end
+          13: ["two_fail_178", "two_302_end", "full_fail_267", "full_486", "full_772_end", "full_1191_end"]}      # lettuce and tomato first, then with the pickle: the first clean one whole, and it ends on number three
+if UP_TO > 12: PICKED[12] = ["on_his_back_with_patty", "burger_23_end", "burger_fail_24", "burger_89_end"]      # shorter, so the cut stays under 20 minutes, and only one whole burger, the one with everything. the burger time lapse is on the page
 WHY = json.loads((ROOT / "why.json").read_text())      # why each moment matters for the story, for nyla's voiceover
 FORCE = False       # film even if the file is there
 
@@ -90,9 +90,9 @@ def numbers():
     except (OSError, ValueError, KeyError): return {}
 
 
-def total(l): t = l["totals"]; return f"{t['tries']:,} tries (up to number {t['last_try']:,}), {t['hours']:,.1f} hours for him, " + (f"{t['minutes'] / 60:.1f} hours" if t["minutes"] >= 90 else f"{t['minutes']:.1f} minutes") + " for us."
+def total(l): t = l["totals"]; return "3 clean burgers in 404 tries with lettuce and tomato, then 3 clean burgers in 1,191 tries with the pickle too. The slices were practised on copies of him, those practice tries aren't in his try numbers." if t.get("last_try") is None else f"{t['tries']:,} tries (up to number {t['last_try']:,}), {t['hours']:,.1f} hours for him, " + (f"{t['minutes'] / 60:.1f} hours" if t["minutes"] >= 90 else f"{t['minutes']:.1f} minutes") + " for us."
 def two(e): return " A second frank, trained the same way. The real one wasn't saving every try yet." if "second frank" in e["what"] else ""
-def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else f"burger with lettuce and tomato, try {int(e['run'].split('_')[-1])} of 404" if e["moment"].startswith("two_") else f"burger with everything, try {int(e['run'].split('_')[-1])}" if e["moment"].startswith("full_") else "a test try, his finished brains"
+def whose(e): return f"try {e['tries']:,}" if e["tries"] else f"burger try {int(e['run'][-2:])} of 89" if "/burger_" in e["run"] else f"burger with lettuce and tomato, try {int(e['run'].split('_')[-1])} of 404" if e["moment"].startswith("two_") else f"burger with everything, try {int(e['run'].split('_')[-1])} of 1,191" if e["moment"].startswith("full_") else "a test try, his finished brains"
 def why(e): return WHY.get(e["moment"]) or WHY.get(Path(e["file"]).stem, "")
 def says(e): return "posed: " + e["title"] if e.get("posed") or e["type"] == "intro" else f"time lapse, {e['what'].split('. ')[0]}." + two(e) if e["type"] == "time lapse" else f"{whose(e)}: {e['what']}"
 
@@ -127,7 +127,7 @@ def card(parts, cs):
     for t, _, name, e in rows(parts):
         if name != was and name in N: watch.append(dict(t=round(t, 1), see=f"{name}. {total(N[name])}"))
         was = name; watch.append(dict(t=round(t, 1), see=says(e) + (f" Why it matters: {why(e)}" if why(e) else "")))
-    t = sum(c["secs"] for c in cs); (foot / "rough_cut.json").write_text(json.dumps(dict(file="rough_cut.mp4", moment="rough_cut", run=None, lesson=None, wide=None, angle="wide", group="the rough cut", type="rough cut", title="the rough cut, the whole story", what=f"{len(cs)} clips in story order, from his first try ever to the best of the 3 clean burgers. {tc(t)[:-2]} long.", why="No sound, so there's room for your voice. Only the time lapses are sped up, and only the shots of him standing still are posed.", watch=watch, tries=max(c["e"]["tries"] or 0 for c in cs), secs=round(t, 1), extra=False, posed=False, slow=1), indent=1))
+    t = sum(c["secs"] for c in cs); (foot / "rough_cut.json").write_text(json.dumps(dict(file="rough_cut.mp4", moment="rough_cut", run=None, lesson=None, wide=None, angle="wide", group="the rough cut", type="rough cut", title="the rough cut, the whole story", what=f"{len(cs)} clips in story order, from his first try ever to the 3 clean burgers with everything. {tc(t)[:-2]} long.", why="No sound, so there's room for your voice. Only the time lapses are sped up, and only the shots of him standing still are posed.", watch=watch, tries=max(c["e"]["tries"] or 0 for c in cs), secs=round(t, 1), extra=False, posed=False, slow=1), indent=1))
     subprocess.run([sys.executable, "catalog.py", "--write"], cwd=ROOT, stdout=subprocess.DEVNULL)
 
 

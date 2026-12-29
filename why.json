@@ -62,7 +62,7 @@
  "on_his_back_with_patty": "Now everything has to work in a row, and it falls apart again. Here he gets the patty already cooked and still can't put it down.",
  "lapse_L12": "He practises the two hardest steps: the patty onto the bun, and the mustard on the cheese. These are practice tries, not whole burgers.",
  "burger_fail_15": "The real test: whole burgers, every try counted. 86 of the 89 don't work, and this is one of them.",
- "burger_23_end": "The first clean one, after 22 fails. Toasted buns, ketchup, patty, cheese, mustard.",
+ "burger_23_end": "The real test: whole burgers, every try counted. This is the first clean one, after 22 fails. Toasted buns, ketchup, patty, cheese, mustard.",
  "burger_fail_24": "The very next try, and the saddest one: everything is on it, and he knocks it apart. He can do it, but not every time.",
  "burger_fail_48": "More than 20 tries since the first good one, and he falls over with the first bun.",
  "burger_73_end": "Number two, 50 tries after the first.",
@@ -78,5 +78,6 @@
  "full_486_pickle": "485 fails, and then this. The pickle needed two brains: one picks it up, the other one lays it down.",
  "full_486_end": "His first clean burger with everything on it.",
  "full_772_end": "Number two, 286 tries later.",
- "full_486": "The whole burger with everything in one take, nothing cut out. Every move is his own, and a planner in the code picks which of his brains is next. He couldn't stay on his feet at the start."
+ "full_486": "485 fails, and then this: his first clean burger with everything on it. The whole thing in one take, nothing cut out. Every move is his own, and a planner in the code picks which of his brains is next. The pickle needed two brains: one picks it up, the other one lays it down.",
+ "full_1191_end": "Number three, and the end: 3 clean burgers with everything in 1,191 tries. That's 1 in about 400, so he can do it, but not every time. He couldn't stay on his feet at the start."
 }
