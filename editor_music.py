@@ -31,35 +31,43 @@ def sounds():
     u = t_(.4); S["whoosh"] = hp(lp(noise(.4), 2600), 300) * np.sin(np.pi * u / .4) ** 2 * .35
     u = t_(.5); S["rewind"] = np.sin(2 * np.pi * (300 * u + 1500 * u * u)) * .18 * np.sign(np.sin(2 * np.pi * 34 * u)) * np.minimum(1, (.5 - u) / .05) + hp(noise(.5), 3000) * .06
     return S
-def make(path, beats, beat, sections, sfx):
+def make(path, beats, beat, sections, sfx, voice=()):
     n = int((beats * beat + .1) * SR); M, D, X = np.zeros(n), np.zeros(n), np.zeros(n); duck = np.ones(n)     # music, drums, sounds
     def put(buf, b, x, g=1.):
         i = int(b * beat * SR); x = x[:max(0, n - i)]; buf[i:i + len(x)] += g * x
     K, C, H, O = kick(), clap(), hat(), hat(.09, .25); dip = t_(.26); dip = 1 - .6 * np.exp(-dip / .09)
+    K4, K1 = lp(K, 400), lp(K, 160)
     for a, z, mode in sections:
+        build = mode == "build"; mode = "full" if build else mode
         for q in range(int(a * 4), int(z * 4)):
-            b = q / 4; k = q % 16; ms, root = CH[int(b // 4) % 4]; first = b == a; late = mode == "full" and a > 200 and z - a > 40 and b >= z - 8
+            b = q / 4; q -= int(a * 4); k = q % 16; ms, root = CH[(q // 16) % 4]; first = q == 0; bar = 4 - (b - a) % 4; late = build and b >= z - 8
             if mode in ("low", "mid"):
-                if k == 0 or first: put(M, b, pad(ms, min(4 - b % 4, z - b) * beat), .11)
+                if k == 0 or first: put(M, b, pad(ms, min(bar, z - b) * beat), .11)
                 if k in (3, 6, 10) : put(M, b, piano(ms, .3, .4), .10 if mode == "low" else .16)
                 if k % 4 == 2: put(D, b, H, .035)
-                if k % 4 == 0: put(D, b, lp(K, 400), .20 if mode == "low" else .34)
+                if k % 4 == 0: put(D, b, K4, .20 if mode == "low" else .34)
                 if mode == "mid" and k in (2, 5, 8, 11, 14): put(M, b, bass(root + 12, .18), .13)
             elif mode == "full":
                 if k in (0, 3, 6, 10, 13): put(M, b, piano(ms, .34), .42)
-                if k == 0 or first: put(M, b, pad(ms, min(4 - b % 4, z - b) * beat), .12)
+                if k == 0 or first: put(M, b, pad(ms, min(bar, z - b) * beat), .12)
                 if k % 4 == 0 and not (late and b >= z - 1): put(D, b, K, .85); i = int(b * beat * SR); m = min(len(dip), n - i); duck[i:i + m] = np.minimum(duck[i:i + m], dip[:m])
                 if k % 8 == 4: put(D, b, C, .42)
                 if k % 4 == 2: put(D, b, O, .20)
                 put(D, b, H, .07 if q % 2 else .10)
                 if k % 4 != 0 and k != 9: put(M, b, bass(root + (12 if k % 4 == 3 else 0), .2), .34)
                 if q % 64 in TUNE: put(M, b, pluck(TUNE[q % 64]), .24); put(M, b + .75, pluck(TUNE[q % 64]), .08)
-                if late and (b >= z - 4 or q % 2 == 0): put(D, b, C, .08 + .3 * (b - z + 8) / 8)
+                if late and (b >= z - 4 or k % 2 == 0): put(D, b, C, .08 + .3 * (b - z + 8) / 8)
             elif mode == "out":                 # only his heart, then a rise into the last cut
-                if q % 8 == 0: put(D, b, lp(K, 160), .5); put(D, b + .3, lp(K, 160), .32)
+                if q % 8 == 0: put(D, b, K1, .5); put(D, b + .3, K1, .32)
         if mode == "out":
             s = 8 * beat; u = t_(s); put(X, z - 8, hp(lp(noise(s), 9000), 1200) * (u / s) ** 3, .22); put(X, z - 8, np.sin(2 * np.pi * (180 * u + 420 * u * u * u / s / s / 3)) * (u / s) ** 2.5, .10)
-    S = sounds(); full = lambda b: any(a <= b < z and m == "full" for a, z, m in sections)
+    v = np.ones(n)                       # quieter while nyla talks
+    for a, z in voice: i, j, r = int(a * beat * SR), int(z * beat * SR), int(.12 * SR); v[i:j] = .32; w0 = v[max(0, i - r):i]; w0[:] = np.minimum(w0, np.linspace(1, .32, len(w0))); w1 = v[j:j + r]; w1[:] = np.linspace(.32, 1, len(w1))
+    loud = np.zeros(n, bool)
+    for a, z, m in sections:
+        if m in ("full", "build", "mid"): loud[int(a * beat * SR):int(z * beat * SR)] = True
+    v[~loud] = 1; M *= v; D *= v
+    S = sounds(); full = lambda b: any(a <= b < z and m in ("full", "build") for a, z, m in sections)
     for b, name in sfx: put(X, b, S[name], .5 if full(b) and name != "bigchop" else .7)
     end = np.ones(n); f = int(2.2 * SR); end[-f:] = np.linspace(1, 0, f) ** 1.5; m = M * duck * end; d = D * end
     w = int(.012 * SR); L = m + d + X; R = np.concatenate([np.zeros(w), .92 * m[:-w]]) * .5 + m * .5 + d + X
