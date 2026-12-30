@@ -7,7 +7,7 @@ import numpy as np
 import editor_music
 ROOT = Path(__file__).parent; W = ROOT / "footage/cut13"; W.mkdir(parents=True, exist_ok=True)
 BEAT = 60 / 126; FPS = 30; fr = lambda b: round(b * BEAT * FPS)
-INK, CREAM = "#231c16", "#f5efe4"; FIRST = {7: 117970}
+INK, CREAM, HALO = "#231c16", "#f5efe4", False; FIRST = {7: 117970}
 SEG, TXT, NUM, SFX, BOX, MUS, CLOCK = [], [], [], [], [], [], []        # pictures, words, corner numbers, sounds. all in beats
 
 def seg(b0, b1, id, shot, keys, cam=None, zoom=((0, 1),), n=None, rng=None, use=None, at=None, side=None, sfx=()):
@@ -137,6 +137,7 @@ def layer(total):
             if fr(b0) <= i < fr(b1):
                 if isinstance(v, tuple): u = min(1, (i - fr(b0) + 1) / max(1, min(5, fr(b1) - fr(b0) - 1)) if b1 - b0 <= 2 and v[0] < v[1] else (i - fr(b0) + 1) / (fr(b1) - fr(b0))); v = round(v[0] + (v[1] - v[0]) * u)
                 x, a = (1868, "r") if b0 >= RIGHT[0] else (1014 if side == "r" else 50, "l"); T.append(dict(s=f"{v:,}", x=x, y=1000, size=46, a=a, c=ink(i, x, 1000, 200, a), o=1))
+        if HALO: [t.update(halo=INK if t["c"] == CREAM else CREAM) for t in T if "s" in t]       # the lesson video: a thin edge around the numbers
         key = hashlib.md5(json.dumps(T).encode()).hexdigest()[:14]; states[key] = T; names.append(key)
     D = W / "text"; D.mkdir(exist_ok=True); (W / "states.json").write_text(json.dumps([dict(name=k, texts=v) for k, v in states.items()]))
     sp.run(["node", "editor_text.mjs", str(W / "states.json"), str(D)], check=True, cwd=ROOT)
