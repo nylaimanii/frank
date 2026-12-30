@@ -23,7 +23,7 @@ def seg(b0, b1, id, shot, keys, cam=None, zoom=((0, 1),), n=None, rng=None, use=
 
 def text(b0, b1, s, x=960, y=930, size=46, a="c", c=INK, fade=.5): TXT.append(dict(b0=b0, b1=b1, s=s, x=x, y=y, size=size, a=a, c=c, fade=fade))
 run = lambda t0, beats: [(0, t0), (beats, t0 + beats * BEAT)]        # normal speed
-ROWS = []
+ROWS = []; RIGHT = [1e9]                        # from this beat on the number sits in the right corner: the dark stove is on the left
 def row(b0, what, line="", b1=None):
     """one line of the script. checks that nyla's line fits, with room to spare: 2.6 words a second, .9 s for every ..., 1.2 s extra"""
     ROWS.append((b0, what, line, b1))
@@ -110,22 +110,33 @@ def knife(o):
     seg(b, b + 13, "L07_0236052480", "board", [(0, 3.3), (6, 6.0), (13, 6.0)], rng=(1.3, 6), at=3.6, zoom=((0, 1), (13, 1.15)), sfx=[("chop", 3.56), ("chop", 4.12)]); text(b + 2, b + 12.5, "knife: 1,383,549 tries", x=500, y=110, size=66)
     MUS.extend(mus); return b + 13
 
+def light(total):
+    """how bright the film is behind the words: every frame, very small and gray"""
+    out = sp.run(["ffmpeg", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(W / "cut.txt"), "-vf", "scale=96:54:flags=area,format=gray", "-r", "30", "-frames:v", str(fr(total)), "-f", "rawvideo", "-"], capture_output=True, check=True, cwd=W).stdout
+    return np.frombuffer(out, np.uint8).reshape(-1, 54, 96)
 def layer(total):
     """the words and the corner number, one picture for every different moment"""
     names, states = [], {}; ease = lambda u: u * u * (3 - 2 * u)
+    L = light(total); starts = sorted({fr(s["b0"]) for s in SEG}); memo = {}
+    def ink(i, x, y, w, a):                 # cream words on dark things, brown on light ones. one colour for each shot
+        k = starts[max(0, int(np.searchsorted(starts, i, "right")) - 1)]; q = (k, x, y, int(w))
+        if q not in memo:
+            z = next((s for s in starts if s > k), len(L)); x0 = x if a == "l" else x - w if a == "r" else x - w / 2; box = L[k:z, max(0, int(y / 20) - 1):int(y / 20) + 2, max(0, int(x0 / 20)):max(1, int((x0 + w) / 20))]
+            g = box.astype(float); memo[q] = CREAM if np.percentile(abs(g - 240), 20) > np.percentile(abs(g - 35), 20) else INK
+        return memo[q]
     for i in range(fr(total)):
         b = i / FPS / BEAT; T = []
-        for t in TXT:
-            if t["b0"] <= b < t["b1"]:
-                o = ease(min(1, (b - t["b0"]) / t["fade"] + .05, (t["b1"] - b) / t["fade"])); T.append(dict(s=t["s"], x=t["x"], y=t["y"], size=t["size"], a=t["a"], c=t["c"], o=round(o * 12) / 12))
         for b0, b1, xywh, c, o in BOX:
             if b0 <= b < b1: T.append(dict(box=xywh, c=c, o=o))
+        for t in TXT:
+            if t["b0"] <= b < t["b1"]:
+                o = ease(min(1, (b - t["b0"]) / t["fade"] + .05, (t["b1"] - b) / t["fade"])); T.append(dict(s=t["s"], x=t["x"], y=t["y"], size=t["size"], a=t["a"], c=ink(i, t["x"], t["y"], len(t["s"]) * t["size"] * .5, t["a"]) if not any(q[0] <= b < q[1] for q in BOX) else t["c"], o=round(o * 12) / 12))
         for b0, b1, h0, h1 in CLOCK:
             if b0 <= b < b1: h = h0 + (h1 - h0) * (b - b0) / (b1 - b0); T.append(dict(clock=[1740, 190, 105, round(h, 2)], c=INK, o=1)); T.append(dict(s=f"{int(h)}:{int(h % 1 * 60):02d} pm", x=1740, y=312, size=44, a="c", c=INK, o=1))
         for b0, b1, v, side in NUM:
             if fr(b0) <= i < fr(b1):
                 if isinstance(v, tuple): u = min(1, (i - fr(b0) + 1) / max(1, min(5, fr(b1) - fr(b0) - 1)) if b1 - b0 <= 2 and v[0] < v[1] else (i - fr(b0) + 1) / (fr(b1) - fr(b0))); v = round(v[0] + (v[1] - v[0]) * u)
-                T.append(dict(s=f"{v:,}", x=1014 if side == "r" else 50, y=1000, size=46, a="l", c=INK, o=1))
+                x, a = (1868, "r") if b0 >= RIGHT[0] else (1014 if side == "r" else 50, "l"); T.append(dict(s=f"{v:,}", x=x, y=1000, size=46, a=a, c=ink(i, x, 1000, 200, a), o=1))
         key = hashlib.md5(json.dumps(T).encode()).hexdigest()[:14]; states[key] = T; names.append(key)
     D = W / "text"; D.mkdir(exist_ok=True); (W / "states.json").write_text(json.dumps([dict(name=k, texts=v) for k, v in states.items()]))
     sp.run(["node", "editor_text.mjs", str(W / "states.json"), str(D)], check=True, cwd=ROOT)
@@ -136,7 +147,7 @@ def main(build=test, name="test_v2", free=False):
     end = build(); sections = sorted(MUS)
     todo = [s["job"] for s in SEG if not Path(s["job"]["out"]).exists()]; print(len(SEG), "pieces,", len(todo), "to film,", round(end * BEAT, 1), "s", flush=True)
     if todo: (W / "list.json").write_text(json.dumps(todo)); sp.run(["node", "editor_film.mjs", str(W / "list.json"), "5"], check=True, cwd=ROOT)
-    names = layer(end); files, pos = [], 0; T = W / f"{name}.txt"; T.write_bytes((W / "text.txt").read_bytes())
+    files, pos = [], 0
     for s in sorted((s for s in SEG if s["side"] != "r"), key=lambda s: s["b0"]):
         assert abs(s["b0"] - pos) < 1e-6, ("hole in the cut at beat", pos, s["b0"]); pos = s["b1"]; f = Path(s["job"]["out"])
         if s["side"]:
@@ -144,7 +155,7 @@ def main(build=test, name="test_v2", free=False):
             if not g.exists(): sp.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(f), "-i", r["job"]["out"], "-filter_complex", f"[0]pad=964:1080:0:0:color=0x{CREAM[1:]}[l];[l][1]hstack", "-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", str(g)], check=True)
             f = g
         files.append(f)
-    (W / "cut.txt").write_text("".join(f"file '{f}'\n" for f in files))
+    (W / "cut.txt").write_text("".join(f"file '{f}'\n" for f in files)); names = layer(end)
     editor_music.make(W / f"{name}.wav", end, BEAT, sections, SFX, [(r[0], r[3]) for r in ROWS if r[2] and r[3]])
     out = ROOT / f"video/{name}.mp4"; tmp = W / f"{name}.part.mp4"
     sp.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(W / "cut.txt"), "-f", "concat", "-safe", "0", "-i", str(W / "text.txt"), "-i", str(W / f"{name}.wav"), "-filter_complex", "[1]fps=30,format=rgba[t];[0][t]overlay=0:0:format=auto:eof_action=repeat,format=yuv420p[v]", "-map", "[v]", "-map", "2:a", "-r", "30", "-frames:v", str(len(names)), "-c:v", "libx264", "-preset", "fast", "-crf", "18", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", str(tmp)], check=True, cwd=W)
